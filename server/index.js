@@ -1,0 +1,612 @@
+import { randomBytes } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { rm, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import cookie from '@fastify/cookie';
+import multipart from '@fastify/multipart';
+import fastifyStatic from '@fastify/static';
+import Fastify from 'fastify';
+import { 创建数据存储, 校验密码 } from './database.js';
+
+const 项目根目录 = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const 客户端目录 = path.join(项目根目录, 'dist', 'client');
+const 数据目录 = path.resolve(process.env.DATA_DIR || path.join(项目根目录, 'data'));
+const 服务端口 = Number(process.env.PORT || 3000);
+const 服务地址 = process.env.HOST || '127.0.0.1';
+const 最大Logo字节数 = 5 * 1024 * 1024;
+const 允许的平台角色 = ['super_admin', 'platform_operator'];
+const 允许的账号状态 = ['enabled', 'disabled'];
+
+const 存储 = 创建数据存储(数据目录);
+const app = Fastify({ logger: false });
+
+await app.register(cookie);
+await app.register(multipart, {
+  limits: {
+    fileSize: 最大Logo字节数,
+    files: 2,
+    fields: 20,
+    fieldSize: 100 * 1024,
+  },
+});
+
+await app.register(fastifyStatic, {
+  root: 存储.Logo目录,
+  prefix: '/uploads/logos/',
+  decorateReply: false,
+  cacheControl: true,
+  maxAge: '1h',
+});
+
+if (existsSync(客户端目录)) {
+  await app.register(fastifyStatic, {
+    root: 客户端目录,
+    prefix: '/',
+    wildcard: false,
+  });
+}
+
+class 业务错误 extends Error {
+  constructor(statusCode, code, message, fieldErrors) {
+    super(message);
+    this.statusCode = statusCode;
+    this.code = code;
+    this.fieldErrors = fieldErrors;
+  }
+}
+
+function 转换为当前用户(记录) {
+  return {
+    id: 记录.id,
+    username: 记录.username,
+    mobile: 记录.mobile ?? null,
+    role: 记录.role,
+    mustChangePassword: Boolean(记录.must_change_password),
+  };
+}
+
+function 转换为平台账号(记录) {
+  if (!记录) return null;
+  return {
+    id: 记录.id,
+    username: 记录.username,
+    mobile: 记录.mobile ?? null,
+    role: 记录.role,
+    status: 记录.status,
+    mustChangePassword: Boolean(记录.must_change_password),
+    createdAt: 记录.created_at,
+    updatedAt: 记录.updated_at,
+  };
+}
+
+function 转换为机构返回值(记录) {
+  if (!记录) return null;
+  return {
+    id: 记录.id,
+    fullName: 记录.full_name,
+    shortName: 记录.short_name,
+    logoUrl: `/uploads/logos/${encodeURIComponent(记录.logo_file)}`,
+    contactName: 记录.contact_name,
+    contactMobile: 记录.contact_mobile,
+    status: 记录.status,
+    remark: 记录.remark,
+    createdAt: 记录.created_at,
+    updatedAt: 记录.updated_at,
+  };
+}
+
+function 转换为审计记录(记录) {
+  let details;
+  try {
+    details = JSON.parse(记录.details_json);
+  } catch {
+    details = {};
+  }
+  return {
+    id: 记录.id,
+    actorUserId: 记录.actor_user_id,
+    actorAccount: 记录.actor_account,
+    actorRole: 记录.actor_role,
+    action: 记录.action,
+    targetType: 记录.target_type,
+    targetId: 记录.target_id,
+    targetAccount: 记录.target_account,
+    details,
+    createdAt: 记录.created_at,
+  };
+}
+
+function 读取当前用户(request) {
+  const 会话令牌 = request.cookies.tcm_session;
+  const 会话 = 存储.查询有效会话(会话令牌);
+  if (!会话) return null;
+  return 转换为当前用户(会话);
+}
+
+async function 要求已登录(request, reply) {
+  const 用户 = 读取当前用户(request);
+  if (!用户) {
+    return reply.code(401).send({ code: 'UNAUTHENTICATED', message: '请先登录后再继续操作' });
+  }
+  request.当前用户 = 用户;
+}
+
+async function 要求可操作(request, reply) {
+  const 登录结果 = await 要求已登录(request, reply);
+  if (reply.sent) return 登录结果;
+  if (request.当前用户.mustChangePassword) {
+    return reply.code(403).send({
+      code: 'PASSWORD_CHANGE_REQUIRED',
+      message: '请先修改初始密码后再继续操作',
+    });
+  }
+}
+
+function 要求角色(...允许角色) {
+  return async (request, reply) => {
+    const 登录结果 = await 要求可操作(request, reply);
+    if (reply.sent) return 登录结果;
+    if (!允许角色.includes(request.当前用户.role)) {
+      return reply.code(403).send({ code: 'FORBIDDEN', message: '没有该操作权限' });
+    }
+  };
+}
+
+function 识别Logo格式(缓冲区) {
+  if (!Buffer.isBuffer(缓冲区) || 缓冲区.length < 4) return null;
+  if (
+    缓冲区.length >= 8 &&
+    缓冲区[0] === 0x89 &&
+    缓冲区[1] === 0x50 &&
+    缓冲区[2] === 0x4e &&
+    缓冲区[3] === 0x47 &&
+    缓冲区[4] === 0x0d &&
+    缓冲区[5] === 0x0a &&
+    缓冲区[6] === 0x1a &&
+    缓冲区[7] === 0x0a
+  ) {
+    return '.png';
+  }
+  if (缓冲区[0] === 0xff && 缓冲区[1] === 0xd8 && 缓冲区[2] === 0xff) return '.jpg';
+  if (
+    缓冲区.length >= 12 &&
+    缓冲区.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    缓冲区.subarray(8, 12).toString('ascii') === 'WEBP'
+  ) {
+    return '.webp';
+  }
+  return null;
+}
+
+async function 读取机构表单(request) {
+  const 字段 = {};
+  let Logo = null;
+  let 文件数量 = 0;
+
+  try {
+    for await (const 部分 of request.parts()) {
+      if (部分.type === 'file') {
+        if (部分.fieldname !== 'logo') {
+          部分.file.resume();
+          continue;
+        }
+        文件数量 += 1;
+        if (文件数量 > 1) {
+          部分.file.resume();
+          throw new 业务错误(400, 'VALIDATION_ERROR', '一次只能上传一张机构 Logo', {
+            logo: '只能上传一张机构 Logo',
+          });
+        }
+        const 内容 = await 部分.toBuffer();
+        if (部分.file.truncated) {
+          throw new 业务错误(400, 'VALIDATION_ERROR', 'Logo 不能超过 5MB', {
+            logo: 'Logo 不能超过 5MB',
+          });
+        }
+        Logo = { buffer: 内容, filename: 部分.filename, mimetype: 部分.mimetype };
+      } else {
+        字段[部分.fieldname] = typeof 部分.value === 'string' ? 部分.value : String(部分.value);
+      }
+    }
+  } catch (错误) {
+    if (错误 instanceof 业务错误) throw 错误;
+    if (错误?.code === 'FST_REQ_FILE_TOO_LARGE') {
+      throw new 业务错误(400, 'VALIDATION_ERROR', 'Logo 不能超过 5MB', {
+        logo: 'Logo 不能超过 5MB',
+      });
+    }
+    throw new 业务错误(400, 'INVALID_FORM_DATA', '表单数据格式不正确，请重新提交');
+  }
+
+  return { 字段, Logo };
+}
+
+function 校验机构输入(字段, Logo) {
+  const 规范化 = {
+    fullName: String(字段.fullName ?? '').trim(),
+    shortName: String(字段.shortName ?? '').trim(),
+    contactName: String(字段.contactName ?? '').trim(),
+    contactMobile: String(字段.contactMobile ?? '').trim(),
+    status: String(字段.status ?? 'enabled').trim() || 'enabled',
+    remark: String(字段.remark ?? '').trim(),
+  };
+  const 字段错误 = {};
+
+  if (!规范化.fullName) 字段错误.fullName = '请填写机构全称';
+  else if (规范化.fullName.length > 30) 字段错误.fullName = '机构全称不能超过 30 个字';
+
+  if (!规范化.shortName) 字段错误.shortName = '请填写机构简称';
+  else if (规范化.shortName.length > 32) 字段错误.shortName = '机构简称不能超过 32 个字';
+
+  if (!规范化.contactName) 字段错误.contactName = '请填写联系人姓名';
+  else if (规范化.contactName.length > 30) 字段错误.contactName = '联系人姓名不能超过 30 个字';
+
+  if (!规范化.contactMobile) 字段错误.contactMobile = '请填写联系人手机号';
+  else if (!/^1[3-9]\d{9}$/.test(规范化.contactMobile)) {
+    字段错误.contactMobile = '请输入正确的中国大陆手机号';
+  }
+
+  if (!['enabled', 'disabled'].includes(规范化.status)) {
+    字段错误.status = '机构状态只能是启用或停用';
+  }
+
+  if (规范化.remark.length > 500) 字段错误.remark = '备注不能超过 500 个字';
+
+  if (!Logo) {
+    字段错误.logo = '请上传机构 Logo';
+  } else if (!Logo.buffer.length || Logo.buffer.length > 最大Logo字节数) {
+    字段错误.logo = 'Logo 不能为空且不能超过 5MB';
+  } else if (!识别Logo格式(Logo.buffer)) {
+    字段错误.logo = 'Logo 仅支持 PNG、JPG、JPEG、WebP 图片';
+  }
+
+  if (Object.keys(字段错误).length) {
+    throw new 业务错误(400, 'VALIDATION_ERROR', '请检查表单中的必填项和格式', 字段错误);
+  }
+
+  return 规范化;
+}
+
+function 校验平台账号创建输入(请求体) {
+  const 输入 = 请求体 && typeof 请求体 === 'object' && !Array.isArray(请求体) ? 请求体 : {};
+  const 规范化 = {
+    mobile: String(输入.mobile ?? '').trim(),
+    role: String(输入.role ?? 'platform_operator').trim(),
+    status: String(输入.status ?? 'enabled').trim(),
+  };
+  const 字段错误 = {};
+
+  if (!规范化.mobile) 字段错误.mobile = '请填写手机号';
+  else if (!/^1[3-9]\d{9}$/.test(规范化.mobile)) {
+    字段错误.mobile = '请输入正确的 11 位手机号';
+  }
+  if (!允许的平台角色.includes(规范化.role)) 字段错误.role = '请选择有效的平台角色';
+  if (!允许的账号状态.includes(规范化.status)) 字段错误.status = '账号状态只能是启用或停用';
+
+  if (Object.keys(字段错误).length) {
+    throw new 业务错误(400, 'VALIDATION_ERROR', '请检查表单中的必填项和格式', 字段错误);
+  }
+  return 规范化;
+}
+
+function 校验平台账号更新输入(请求体) {
+  if (!请求体 || typeof 请求体 !== 'object' || Array.isArray(请求体)) {
+    throw new 业务错误(400, 'VALIDATION_ERROR', '请提交需要修改的账号信息');
+  }
+  const 输入字段 = {};
+  const 字段错误 = {};
+
+  if (Object.hasOwn(请求体, 'mobile')) {
+    输入字段.mobile = String(请求体.mobile ?? '').trim();
+    if (!输入字段.mobile) 字段错误.mobile = '请填写手机号';
+    else if (!/^1[3-9]\d{9}$/.test(输入字段.mobile)) {
+      字段错误.mobile = '请输入正确的 11 位手机号';
+    }
+  }
+  if (Object.hasOwn(请求体, 'role')) {
+    输入字段.role = String(请求体.role ?? '').trim();
+    if (!允许的平台角色.includes(输入字段.role)) 字段错误.role = '请选择有效的平台角色';
+  }
+  if (Object.hasOwn(请求体, 'status')) {
+    输入字段.status = String(请求体.status ?? '').trim();
+    if (!允许的账号状态.includes(输入字段.status)) {
+      字段错误.status = '账号状态只能是启用或停用';
+    }
+  }
+  if (!Object.keys(输入字段).length) {
+    throw new 业务错误(400, 'VALIDATION_ERROR', '请至少修改一项账号信息');
+  }
+  if (Object.keys(字段错误).length) {
+    throw new 业务错误(400, 'VALIDATION_ERROR', '请检查表单中的必填项和格式', 字段错误);
+  }
+  return 输入字段;
+}
+
+function 写入平台账号审计(request, action, 目标, details) {
+  存储.写入审计记录({
+    actorUserId: request.当前用户.id,
+    actorAccount: request.当前用户.mobile || request.当前用户.username,
+    actorRole: request.当前用户.role,
+    action,
+    targetType: 'platform_user',
+    targetId: 目标.id,
+    targetAccount: 目标.mobile || 目标.username,
+    details,
+  });
+}
+
+app.get('/api/health', async () => ({ status: 'ok' }));
+
+app.post('/api/auth/login', async (request, reply) => {
+  const { username, password } = request.body ?? {};
+  if (typeof username !== 'string' || typeof password !== 'string' || !username.trim() || !password) {
+    return reply.code(400).send({ code: 'VALIDATION_ERROR', message: '请输入账号和密码' });
+  }
+
+  const 用户 = 存储.查询用户(username.trim());
+  if (!用户 || 用户.status !== 'enabled' || !校验密码(password, 用户.password_hash)) {
+    return reply.code(401).send({ code: 'INVALID_CREDENTIALS', message: '账号或密码不正确' });
+  }
+
+  const 会话 = 存储.创建会话(用户.id);
+  reply.setCookie('tcm_session', 会话.令牌, {
+    path: '/',
+    httpOnly: true,
+    sameSite: 'strict',
+    secure: process.env.NODE_ENV === 'production',
+    maxAge: 会话.最大有效期秒,
+  });
+
+  return { user: 转换为当前用户(用户) };
+});
+
+app.get('/api/auth/me', { preHandler: 要求已登录 }, async (request) => ({
+  user: request.当前用户,
+}));
+
+app.post('/api/auth/change-password', { preHandler: 要求已登录 }, async (request, reply) => {
+  const { currentPassword, newPassword } = request.body ?? {};
+  const 字段错误 = {};
+
+  if (typeof currentPassword !== 'string' || !currentPassword) {
+    字段错误.currentPassword = '请输入原密码';
+  }
+  if (typeof newPassword !== 'string' || !newPassword) {
+    字段错误.newPassword = '请输入新密码';
+  } else if (newPassword.length < 6 || newPassword.length > 64) {
+    字段错误.newPassword = '新密码长度必须为 6～64 位';
+  }
+
+  if (Object.keys(字段错误).length) {
+    throw new 业务错误(400, 'VALIDATION_ERROR', '请检查密码填写', 字段错误);
+  }
+
+  const 账号 = 存储.查询平台账号密码(request.当前用户.id);
+  if (!账号 || !校验密码(currentPassword, 账号.password_hash)) {
+    throw new 业务错误(400, 'VALIDATION_ERROR', '原密码不正确', {
+      currentPassword: '原密码不正确',
+    });
+  }
+  if (newPassword === currentPassword) {
+    throw new 业务错误(400, 'VALIDATION_ERROR', '新密码不能与原密码相同', {
+      newPassword: '新密码不能与原密码相同',
+    });
+  }
+
+  const 首次改密 = Boolean(账号.must_change_password);
+  存储.修改密码并清除会话(账号.id, newPassword);
+  存储.写入审计记录({
+    actorUserId: 账号.id,
+    actorAccount: 账号.mobile || 账号.username,
+    actorRole: 账号.role,
+    action: 'platform_account.password_changed',
+    targetType: 'platform_user',
+    targetId: 账号.id,
+    targetAccount: 账号.mobile || 账号.username,
+    details: { firstLogin: 首次改密 },
+  });
+  reply.clearCookie('tcm_session', { path: '/' });
+  return { ok: true };
+});
+
+app.get('/api/tenants', { preHandler: 要求角色('super_admin', 'platform_operator') }, async () => ({
+  items: 存储.机构列表().map(转换为机构返回值),
+}));
+
+app.get('/api/tenants/:id', { preHandler: 要求角色('super_admin', 'platform_operator') }, async (request, reply) => {
+  const 编号 = Number(request.params.id);
+  if (!Number.isInteger(编号) || 编号 <= 0) {
+    return reply.code(404).send({ code: 'TENANT_NOT_FOUND', message: '机构不存在' });
+  }
+  const 记录 = 存储.查询机构(编号);
+  if (!记录) {
+    return reply.code(404).send({ code: 'TENANT_NOT_FOUND', message: '机构不存在' });
+  }
+  return { item: 转换为机构返回值(记录) };
+});
+
+app.post('/api/tenants', { preHandler: 要求角色('super_admin', 'platform_operator') }, async (request, reply) => {
+  const { 字段, Logo } = await 读取机构表单(request);
+  const 规范化 = 校验机构输入(字段, Logo);
+
+  if (存储.按全称查询机构(规范化.fullName)) {
+    throw new 业务错误(409, 'TENANT_NAME_DUPLICATE', '机构全称已存在，请更换后重试', {
+      fullName: '机构全称已存在，请更换后重试',
+    });
+  }
+
+  const 扩展名 = 识别Logo格式(Logo.buffer);
+  const Logo文件名 = `${randomBytes(16).toString('hex')}${扩展名}`;
+  const Logo路径 = path.join(存储.Logo目录, Logo文件名);
+  await writeFile(Logo路径, Logo.buffer);
+
+  try {
+    const 记录 = 存储.创建机构({
+      ...规范化,
+      logoFile: Logo文件名,
+    });
+    return reply.code(201).send({ item: 转换为机构返回值(记录) });
+  } catch (错误) {
+    await rm(Logo路径, { force: true });
+    if (String(错误?.message ?? '').includes('UNIQUE constraint failed: tenants.full_name')) {
+      throw new 业务错误(409, 'TENANT_NAME_DUPLICATE', '机构全称已存在，请更换后重试', {
+        fullName: '机构全称已存在，请更换后重试',
+      });
+    }
+    throw 错误;
+  }
+});
+
+app.get('/api/platform-users', { preHandler: 要求角色('super_admin') }, async () => ({
+  items: 存储.平台账号列表().map(转换为平台账号),
+}));
+
+app.post('/api/platform-users', { preHandler: 要求角色('super_admin') }, async (request, reply) => {
+  const 输入 = 校验平台账号创建输入(request.body);
+  if (存储.按手机号查询平台账号(输入.mobile)) {
+    throw new 业务错误(409, 'PLATFORM_ACCOUNT_MOBILE_DUPLICATE', '该手机号已被其他平台账号使用', {
+      mobile: '该手机号已被其他平台账号使用',
+    });
+  }
+
+  try {
+    const 记录 = 存储.创建平台账号(输入);
+    写入平台账号审计(request, 'platform_account.created', 记录, {
+      mobile: 记录.mobile,
+      role: 记录.role,
+      status: 记录.status,
+    });
+    return reply.code(201).send({ item: 转换为平台账号(记录) });
+  } catch (错误) {
+    if (String(错误?.message ?? '').includes('UNIQUE constraint failed: platform_users.mobile')) {
+      throw new 业务错误(409, 'PLATFORM_ACCOUNT_MOBILE_DUPLICATE', '该手机号已被其他平台账号使用', {
+        mobile: '该手机号已被其他平台账号使用',
+      });
+    }
+    throw 错误;
+  }
+});
+
+app.patch('/api/platform-users/:id', { preHandler: 要求角色('super_admin') }, async (request, reply) => {
+  const 编号 = Number(request.params.id);
+  if (!Number.isInteger(编号) || 编号 <= 0) {
+    return reply.code(404).send({ code: 'PLATFORM_ACCOUNT_NOT_FOUND', message: '平台账号不存在' });
+  }
+  const 原账号 = 存储.查询平台账号(编号);
+  if (!原账号) {
+    return reply.code(404).send({ code: 'PLATFORM_ACCOUNT_NOT_FOUND', message: '平台账号不存在' });
+  }
+
+  const 输入 = 校验平台账号更新输入(request.body);
+  if (编号 === request.当前用户.id) {
+    if (Object.hasOwn(输入, 'role') && 输入.role !== 原账号.role) {
+      throw new 业务错误(400, 'VALIDATION_ERROR', '不能修改自己的平台角色', {
+        role: '不能修改自己的平台角色',
+      });
+    }
+    if (Object.hasOwn(输入, 'status') && 输入.status !== 原账号.status) {
+      throw new 业务错误(400, 'VALIDATION_ERROR', '不能修改自己的账号状态', {
+        status: '不能修改自己的账号状态',
+      });
+    }
+  }
+
+  const 新手机号 = 输入.mobile ?? 原账号.mobile ?? null;
+  if (输入.mobile) {
+    const 已占用账号 = 存储.按手机号查询平台账号(输入.mobile);
+    if (已占用账号 && 已占用账号.id !== 编号) {
+      throw new 业务错误(409, 'PLATFORM_ACCOUNT_MOBILE_DUPLICATE', '该手机号已被其他平台账号使用', {
+        mobile: '该手机号已被其他平台账号使用',
+      });
+    }
+  }
+
+  const 新角色 = 输入.role ?? 原账号.role;
+  const 新状态 = 输入.status ?? 原账号.status;
+  const 记录 = 存储.更新平台账号(编号, {
+    mobile: 新手机号,
+    role: 新角色,
+    status: 新状态,
+  });
+
+  if (新手机号 !== (原账号.mobile ?? null)) {
+    写入平台账号审计(request, 'platform_account.updated', 记录, {
+      changedFields: ['mobile'],
+      before: { mobile: 原账号.mobile ?? null },
+      after: { mobile: 新手机号 },
+    });
+  }
+  if (新角色 !== 原账号.role) {
+    写入平台账号审计(request, 'platform_account.role_changed', 记录, {
+      beforeRole: 原账号.role,
+      afterRole: 新角色,
+    });
+  }
+  if (新状态 !== 原账号.status) {
+    写入平台账号审计(request, 'platform_account.status_changed', 记录, {
+      beforeStatus: 原账号.status,
+      afterStatus: 新状态,
+    });
+  }
+  if (新状态 === 'disabled' && 原账号.status !== 'disabled') {
+    存储.清除用户会话(编号);
+  }
+
+  return { item: 转换为平台账号(记录) };
+});
+
+app.get('/api/audit-logs', { preHandler: 要求角色('super_admin') }, async () => ({
+  items: 存储.审计记录列表().map(转换为审计记录),
+}));
+
+app.setErrorHandler((错误, _request, reply) => {
+  if (错误 instanceof 业务错误) {
+    const 响应 = { code: 错误.code, message: 错误.message };
+    if (错误.fieldErrors) 响应.fieldErrors = 错误.fieldErrors;
+    return reply.code(错误.statusCode).send(响应);
+  }
+  if (错误?.code === 'FST_REQ_FILE_TOO_LARGE') {
+    return reply.code(400).send({
+      code: 'VALIDATION_ERROR',
+      message: 'Logo 不能超过 5MB',
+      fieldErrors: { logo: 'Logo 不能超过 5MB' },
+    });
+  }
+  console.error(错误);
+  return reply.code(500).send({ code: 'INTERNAL_ERROR', message: '服务暂时不可用，请稍后重试' });
+});
+
+app.setNotFoundHandler((request, reply) => {
+  if (request.method === 'GET' && !request.url.startsWith('/api/') && existsSync(path.join(客户端目录, 'index.html'))) {
+    return reply.type('text/html; charset=utf-8').sendFile('index.html');
+  }
+  if (request.url.startsWith('/api/')) {
+    return reply.code(404).send({ code: 'NOT_FOUND', message: '接口不存在' });
+  }
+  return reply.code(404).type('text/plain; charset=utf-8').send('页面不存在');
+});
+
+let 正在关闭 = false;
+async function 关闭服务() {
+  if (正在关闭) return;
+  正在关闭 = true;
+  try {
+    await app.close();
+    存储.关闭();
+  } finally {
+    process.exit(0);
+  }
+}
+
+process.on('SIGTERM', 关闭服务);
+process.on('SIGINT', 关闭服务);
+
+try {
+  await app.listen({ port: 服务端口, host: 服务地址 });
+  console.log(`平台管理端已启动：http://${服务地址}:${服务端口}`);
+} catch (错误) {
+  console.error(错误);
+  存储.关闭();
+  process.exit(1);
+}

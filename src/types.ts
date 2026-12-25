@@ -1,0 +1,76 @@
+export type TenantStatus = 'enabled' | 'disabled';
+export type PlatformRole = 'super_admin' | 'platform_operator';
+export type AccountStatus = 'enabled' | 'disabled';
+
+export interface CurrentUser {
+  id: number;
+  username: string;
+  mobile: string | null;
+  role: PlatformRole;
+  mustChangePassword: boolean;
+}
+
+export interface Tenant {
+  id: number;
+  fullName: string;
+  shortName: string;
+  logoUrl: string;
+  contactName: string;
+  contactMobile: string;
+  status: TenantStatus;
+  remark: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PlatformAccount {
+  id: number;
+  username: string;
+  mobile: string | null;
+  role: PlatformRole;
+  status: AccountStatus;
+  mustChangePassword: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AuditLog {
+  id: number;
+  actorUserId: number | null;
+  actorAccount: string;
+  actorRole: PlatformRole;
+  action: string;
+  targetType: string;
+  targetId: number | null;
+  targetAccount: string | null;
+  details: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface TenantListResponse {
+  items: Tenant[];
+}
+
+export interface TenantDetailResponse {
+  item: Tenant;
+}
+
+export interface LoginResponse {
+  user: CurrentUser;
+}
+
+export interface MeResponse {
+  user: CurrentUser;
+}
+
+export interface PlatformAccountListResponse {
+  items: PlatformAccount[];
+}
+
+export interface PlatformAccountResponse {
+  item: PlatformAccount;
+}
+
+export interface AuditLogListResponse {
+  items: AuditLog[];
+}

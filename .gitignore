@@ -1,0 +1,18 @@
+# 依赖与构建产物
+node_modules/
+dist/
+
+# 本地运行数据
+data/
+
+# 本地过程与验证产物
+.scratch/
+artifacts/
+.agents/
+
+# 敏感数据导出
+doc/tcm_system_export_20261223.sql
+
+# 本地环境文件
+.env
+.env.*

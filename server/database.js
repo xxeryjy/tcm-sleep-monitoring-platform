@@ -1,0 +1,315 @@
+import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { mkdirSync } from 'node:fs';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+
+const 会话有效期毫秒 = 7 * 24 * 60 * 60 * 1000;
+
+function 当前时间() {
+  return new Date().toISOString();
+}
+
+function 生成密码摘要(密码) {
+  const 盐 = randomBytes(16);
+  const 摘要 = scryptSync(密码, 盐, 64);
+  return `scrypt$${盐.toString('hex')}$${摘要.toString('hex')}`;
+}
+
+export function 校验密码(密码, 已保存摘要) {
+  const [算法, 盐十六进制, 摘要十六进制] = String(已保存摘要).split('$');
+  if (算法 !== 'scrypt' || !盐十六进制 || !摘要十六进制) return false;
+  const 期望值 = Buffer.from(摘要十六进制, 'hex');
+  const 实际值 = scryptSync(密码, Buffer.from(盐十六进制, 'hex'), 期望值.length);
+  return 期望值.length === 实际值.length && timingSafeEqual(期望值, 实际值);
+}
+
+export function 计算会话摘要(令牌) {
+  return createHash('sha256').update(令牌).digest('hex');
+}
+
+export function 创建数据存储(数据目录) {
+  mkdirSync(数据目录, { recursive: true });
+  const Logo目录 = path.join(数据目录, 'uploads', 'logos');
+  mkdirSync(Logo目录, { recursive: true });
+
+  const 数据库 = new DatabaseSync(path.join(数据目录, 'tcm.sqlite'));
+  数据库.exec(`
+    PRAGMA foreign_keys = ON;
+    PRAGMA journal_mode = WAL;
+
+    CREATE TABLE IF NOT EXISTS platform_users (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      username TEXT NOT NULL UNIQUE,
+      mobile TEXT,
+      password_hash TEXT NOT NULL,
+      role TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'enabled',
+      must_change_password INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS sessions (
+      token_hash TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL,
+      expires_at INTEGER NOT NULL,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (user_id) REFERENCES platform_users(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS tenants (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      full_name TEXT NOT NULL UNIQUE,
+      short_name TEXT NOT NULL,
+      logo_file TEXT NOT NULL,
+      contact_name TEXT NOT NULL,
+      contact_mobile TEXT NOT NULL,
+      status TEXT NOT NULL CHECK (status IN ('enabled', 'disabled')),
+      remark TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS audit_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      actor_user_id INTEGER,
+      actor_account TEXT NOT NULL,
+      actor_role TEXT NOT NULL,
+      action TEXT NOT NULL,
+      target_type TEXT NOT NULL,
+      target_id INTEGER,
+      target_account TEXT,
+      details_json TEXT NOT NULL DEFAULT '{}',
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON audit_logs(created_at DESC);
+  `);
+
+  // 兼容 Ticket 01 已创建的数据库，只补充本 Ticket 所需字段。
+  const 平台账号字段 = new Set(
+    数据库.prepare('PRAGMA table_info(platform_users)').all().map((字段) => 字段.name),
+  );
+  if (!平台账号字段.has('mobile')) {
+    数据库.exec('ALTER TABLE platform_users ADD COLUMN mobile TEXT');
+  }
+  if (!平台账号字段.has('must_change_password')) {
+    数据库.exec(
+      'ALTER TABLE platform_users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0',
+    );
+  }
+  if (!平台账号字段.has('updated_at')) {
+    数据库.exec('ALTER TABLE platform_users ADD COLUMN updated_at TEXT');
+  }
+  数据库.exec(`
+    UPDATE platform_users
+    SET updated_at = created_at
+    WHERE updated_at IS NULL OR updated_at = '';
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_platform_users_mobile ON platform_users(mobile);
+  `);
+
+  const 查询用户语句 = 数据库.prepare(`
+    SELECT id, username, mobile, password_hash, role, status, must_change_password
+    FROM platform_users
+    WHERE username = ? OR mobile = ?
+  `);
+  const 查询平台账号语句 = 数据库.prepare(`
+    SELECT id, username, mobile, role, status, must_change_password, created_at, updated_at
+    FROM platform_users
+    WHERE id = ?
+  `);
+  const 查询平台账号密码语句 = 数据库.prepare(`
+    SELECT id, username, mobile, password_hash, role, status, must_change_password
+    FROM platform_users
+    WHERE id = ?
+  `);
+  const 平台账号列表语句 = 数据库.prepare(`
+    SELECT id, username, mobile, role, status, must_change_password, created_at, updated_at
+    FROM platform_users
+    ORDER BY id ASC
+  `);
+  const 按手机号查询平台账号语句 = 数据库.prepare(`
+    SELECT id, username, mobile, role, status
+    FROM platform_users
+    WHERE mobile = ?
+  `);
+  const 写入初始管理员语句 = 数据库.prepare(`
+    INSERT INTO platform_users (
+      username, mobile, password_hash, role, status, must_change_password, created_at, updated_at
+    ) VALUES (?, NULL, ?, 'super_admin', 'enabled', 0, ?, ?)
+  `);
+  const 新增平台账号语句 = 数据库.prepare(`
+    INSERT INTO platform_users (
+      username, mobile, password_hash, role, status, must_change_password, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, 1, ?, ?)
+  `);
+  const 更新平台账号语句 = 数据库.prepare(`
+    UPDATE platform_users
+    SET username = ?, mobile = ?, role = ?, status = ?, updated_at = ?
+    WHERE id = ?
+  `);
+  const 更新密码语句 = 数据库.prepare(`
+    UPDATE platform_users
+    SET password_hash = ?, must_change_password = 0, updated_at = ?
+    WHERE id = ?
+  `);
+
+  // 固定超级管理员账号仅在首次启动时写入，后续重启保持原记录。
+  if (!查询用户语句.get('admin', 'admin')) {
+    const 时间 = 当前时间();
+    写入初始管理员语句.run('admin', 生成密码摘要('admin123'), 时间, 时间);
+  }
+
+  const 写入会话语句 = 数据库.prepare(
+    'INSERT INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)',
+  );
+  const 查询会话语句 = 数据库.prepare(`
+    SELECT
+      s.expires_at,
+      u.id,
+      u.username,
+      u.mobile,
+      u.role,
+      u.status,
+      u.must_change_password
+    FROM sessions s
+    JOIN platform_users u ON u.id = s.user_id
+    WHERE s.token_hash = ?
+  `);
+  const 删除会话语句 = 数据库.prepare('DELETE FROM sessions WHERE token_hash = ?');
+  const 删除用户会话语句 = 数据库.prepare('DELETE FROM sessions WHERE user_id = ?');
+
+  const 列表机构语句 = 数据库.prepare('SELECT * FROM tenants ORDER BY id DESC');
+  const 机构详情语句 = 数据库.prepare('SELECT * FROM tenants WHERE id = ?');
+  const 按全称查机构语句 = 数据库.prepare('SELECT * FROM tenants WHERE full_name = ?');
+  const 新增机构语句 = 数据库.prepare(`
+    INSERT INTO tenants (
+      full_name, short_name, logo_file, contact_name, contact_mobile,
+      status, remark, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+
+  const 写入审计语句 = 数据库.prepare(`
+    INSERT INTO audit_logs (
+      actor_user_id, actor_account, actor_role, action, target_type,
+      target_id, target_account, details_json, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  const 审计列表语句 = 数据库.prepare(`
+    SELECT
+      id, actor_user_id, actor_account, actor_role, action, target_type,
+      target_id, target_account, details_json, created_at
+    FROM audit_logs
+    ORDER BY id DESC
+  `);
+
+  return {
+    Logo目录,
+    查询用户(账号) {
+      return 查询用户语句.get(账号, 账号);
+    },
+    查询平台账号(编号) {
+      return 查询平台账号语句.get(编号);
+    },
+    查询平台账号密码(编号) {
+      return 查询平台账号密码语句.get(编号);
+    },
+    平台账号列表() {
+      return 平台账号列表语句.all();
+    },
+    按手机号查询平台账号(手机号) {
+      return 按手机号查询平台账号语句.get(手机号);
+    },
+    创建平台账号(账号) {
+      const 时间 = 当前时间();
+      const 结果 = 新增平台账号语句.run(
+        账号.mobile,
+        账号.mobile,
+        生成密码摘要('888888'),
+        账号.role,
+        账号.status,
+        时间,
+        时间,
+      );
+      return 查询平台账号语句.get(Number(结果.lastInsertRowid));
+    },
+    更新平台账号(编号, 账号) {
+      const 当前账号 = 查询平台账号语句.get(编号);
+      if (!当前账号) return null;
+      const 登录名 = 当前账号.username === 'admin' ? 'admin' : 账号.mobile;
+      更新平台账号语句.run(登录名, 账号.mobile, 账号.role, 账号.status, 当前时间(), 编号);
+      return 查询平台账号语句.get(编号);
+    },
+    修改密码并清除会话(用户编号, 新密码) {
+      更新密码语句.run(生成密码摘要(新密码), 当前时间(), 用户编号);
+      删除用户会话语句.run(用户编号);
+    },
+    创建会话(用户编号) {
+      const 令牌 = randomBytes(32).toString('base64url');
+      const 令牌摘要 = 计算会话摘要(令牌);
+      const 过期时间 = Date.now() + 会话有效期毫秒;
+      写入会话语句.run(令牌摘要, 用户编号, 过期时间, 当前时间());
+      return { 令牌, 最大有效期秒: Math.floor(会话有效期毫秒 / 1000) };
+    },
+    查询有效会话(令牌) {
+      if (!令牌) return null;
+      const 令牌摘要 = 计算会话摘要(令牌);
+      const 记录 = 查询会话语句.get(令牌摘要);
+      if (!记录) return null;
+      if (记录.expires_at <= Date.now() || 记录.status !== 'enabled') {
+        删除会话语句.run(令牌摘要);
+        return null;
+      }
+      return 记录;
+    },
+    清除会话(令牌) {
+      if (令牌) 删除会话语句.run(计算会话摘要(令牌));
+    },
+    清除用户会话(用户编号) {
+      删除用户会话语句.run(用户编号);
+    },
+    写入审计记录(记录) {
+      写入审计语句.run(
+        记录.actorUserId ?? null,
+        记录.actorAccount,
+        记录.actorRole,
+        记录.action,
+        记录.targetType,
+        记录.targetId ?? null,
+        记录.targetAccount ?? null,
+        JSON.stringify(记录.details ?? {}),
+        当前时间(),
+      );
+    },
+    审计记录列表() {
+      return 审计列表语句.all();
+    },
+    机构列表() {
+      return 列表机构语句.all();
+    },
+    查询机构(编号) {
+      return 机构详情语句.get(编号);
+    },
+    按全称查询机构(全称) {
+      return 按全称查机构语句.get(全称);
+    },
+    创建机构(机构) {
+      const 时间 = 当前时间();
+      const 结果 = 新增机构语句.run(
+        机构.fullName,
+        机构.shortName,
+        机构.logoFile,
+        机构.contactName,
+        机构.contactMobile,
+        机构.status,
+        机构.remark,
+        时间,
+        时间,
+      );
+      return 机构详情语句.get(Number(结果.lastInsertRowid));
+    },
+    关闭() {
+      数据库.close();
+    },
+  };
+}
