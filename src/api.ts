@@ -8,6 +8,7 @@ import type {
   AccountStatus,
   TenantDetailResponse,
   TenantListResponse,
+  TenantStatus,
 } from './types';
 
 export class ApiError extends Error {
@@ -96,6 +97,14 @@ export function 创建机构(表单: FormData) {
   return 请求<TenantDetailResponse>('/api/tenants', {
     method: 'POST',
     body: 表单,
+  });
+}
+
+export function 更新机构状态(编号: number, 状态: TenantStatus) {
+  return 请求<TenantDetailResponse>(`/api/tenants/${编号}/status`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status: 状态 }),
   });
 }
 

@@ -66,6 +66,17 @@ function 转换为当前用户(记录) {
   };
 }
 
+function 转换为机构当前用户(记录) {
+  return {
+    id: 记录.id,
+    username: 记录.mobile,
+    mobile: 记录.mobile,
+    role: 记录.role,
+    mustChangePassword: false,
+    tenantId: 记录.tenant_id,
+  };
+}
+
 function 转换为平台账号(记录) {
   if (!记录) return null;
   return {
@@ -119,9 +130,21 @@ function 转换为审计记录(记录) {
 
 function 读取当前用户(request) {
   const 会话令牌 = request.cookies.tcm_session;
-  const 会话 = 存储.查询有效会话(会话令牌);
-  if (!会话) return null;
-  return 转换为当前用户(会话);
+  const 平台会话 = 存储.查询有效会话(会话令牌);
+  if (平台会话) return 转换为当前用户(平台会话);
+  const 机构会话 = 存储.查询有效机构用户会话(会话令牌);
+  if (机构会话) return 转换为机构当前用户(机构会话);
+  return null;
+}
+
+function 设置会话Cookie(reply, 会话) {
+  reply.setCookie('tcm_session', 会话.令牌, {
+    path: '/',
+    httpOnly: true,
+    sameSite: 'strict',
+    secure: process.env.NODE_ENV === 'production',
+    maxAge: 会话.最大有效期秒,
+  });
 }
 
 async function 要求已登录(request, reply) {
@@ -344,21 +367,35 @@ app.post('/api/auth/login', async (request, reply) => {
     return reply.code(400).send({ code: 'VALIDATION_ERROR', message: '请输入账号和密码' });
   }
 
-  const 用户 = 存储.查询用户(username.trim());
-  if (!用户 || 用户.status !== 'enabled' || !校验密码(password, 用户.password_hash)) {
-    return reply.code(401).send({ code: 'INVALID_CREDENTIALS', message: '账号或密码不正确' });
+  const 登录账号 = username.trim();
+  const 平台用户 = 存储.查询用户(登录账号);
+  if (平台用户) {
+    if (平台用户.status !== 'enabled' || !校验密码(password, 平台用户.password_hash)) {
+      return reply.code(401).send({ code: 'INVALID_CREDENTIALS', message: '账号或密码不正确' });
+    }
+    const 会话 = 存储.创建会话(平台用户.id);
+    设置会话Cookie(reply, 会话);
+    return { user: 转换为当前用户(平台用户) };
   }
 
-  const 会话 = 存储.创建会话(用户.id);
-  reply.setCookie('tcm_session', 会话.令牌, {
-    path: '/',
-    httpOnly: true,
-    sameSite: 'strict',
-    secure: process.env.NODE_ENV === 'production',
-    maxAge: 会话.最大有效期秒,
-  });
+  const 机构用户 = 存储.按手机号查询机构用户(登录账号);
+  if (!机构用户 || !校验密码(password, 机构用户.password_hash)) {
+    return reply.code(401).send({ code: 'INVALID_CREDENTIALS', message: '账号或密码不正确' });
+  }
+  if (机构用户.tenant_status !== 'enabled') {
+    return reply
+      .code(403)
+      .send({ code: 'TENANT_DISABLED', message: '所属机构已停用，暂时无法登录' });
+  }
+  if (机构用户.status !== 'enabled') {
+    return reply
+      .code(403)
+      .send({ code: 'TENANT_ACCOUNT_DISABLED', message: '该账号已停用，暂时无法登录' });
+  }
 
-  return { user: 转换为当前用户(用户) };
+  const 会话 = 存储.创建机构用户会话(机构用户.id);
+  设置会话Cookie(reply, 会话);
+  return { user: 转换为机构当前用户(机构用户) };
 });
 
 app.get('/api/auth/me', { preHandler: 要求已登录 }, async (request) => ({
@@ -366,6 +403,9 @@ app.get('/api/auth/me', { preHandler: 要求已登录 }, async (request) => ({
 }));
 
 app.post('/api/auth/change-password', { preHandler: 要求已登录 }, async (request, reply) => {
+  if (!['super_admin', 'platform_operator'].includes(request.当前用户.role)) {
+    return reply.code(403).send({ code: 'FORBIDDEN', message: '没有该操作权限' });
+  }
   const { currentPassword, newPassword } = request.body ?? {};
   const 字段错误 = {};
 
@@ -423,6 +463,47 @@ app.get('/api/tenants/:id', { preHandler: 要求角色('super_admin', 'platform_
   if (!记录) {
     return reply.code(404).send({ code: 'TENANT_NOT_FOUND', message: '机构不存在' });
   }
+  return { item: 转换为机构返回值(记录) };
+});
+
+app.patch('/api/tenants/:id/status', { preHandler: 要求角色('super_admin') }, async (request, reply) => {
+  const 编号 = Number(request.params.id);
+  if (!Number.isInteger(编号) || 编号 <= 0) {
+    return reply.code(404).send({ code: 'TENANT_NOT_FOUND', message: '机构不存在' });
+  }
+  const 原机构 = 存储.查询机构(编号);
+  if (!原机构) {
+    return reply.code(404).send({ code: 'TENANT_NOT_FOUND', message: '机构不存在' });
+  }
+
+  const 请求体 =
+    request.body && typeof request.body === 'object' && !Array.isArray(request.body)
+      ? request.body
+      : {};
+  const 目标状态 = String(请求体.status ?? '').trim();
+  if (!['enabled', 'disabled'].includes(目标状态)) {
+    throw new 业务错误(400, 'VALIDATION_ERROR', '机构状态只能是启用或停用', {
+      status: '机构状态只能是启用或停用',
+    });
+  }
+  if (目标状态 === 原机构.status) {
+    return { item: 转换为机构返回值(原机构) };
+  }
+
+  const 记录 = 存储.更新机构状态(编号, 目标状态);
+  存储.写入审计记录({
+    actorUserId: request.当前用户.id,
+    actorAccount: request.当前用户.mobile || request.当前用户.username,
+    actorRole: request.当前用户.role,
+    action: 'tenant.status_changed',
+    targetType: 'tenant',
+    targetId: 编号,
+    targetAccount: 原机构.full_name,
+    details: {
+      beforeStatus: 原机构.status,
+      afterStatus: 目标状态,
+    },
+  });
   return { item: 转换为机构返回值(记录) };
 });
 

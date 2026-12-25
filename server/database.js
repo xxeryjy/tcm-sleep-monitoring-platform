@@ -70,6 +70,26 @@ export function 创建数据存储(数据目录) {
       updated_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS tenant_users (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      tenant_id INTEGER NOT NULL,
+      mobile TEXT NOT NULL UNIQUE,
+      password_hash TEXT NOT NULL,
+      role TEXT NOT NULL CHECK (role IN ('tenant_admin', 'tenant_viewer')),
+      status TEXT NOT NULL DEFAULT 'enabled' CHECK (status IN ('enabled', 'disabled')),
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS tenant_sessions (
+      token_hash TEXT PRIMARY KEY,
+      tenant_user_id INTEGER NOT NULL,
+      expires_at INTEGER NOT NULL,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (tenant_user_id) REFERENCES tenant_users(id) ON DELETE CASCADE
+    );
+
     CREATE TABLE IF NOT EXISTS audit_logs (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       actor_user_id INTEGER,
@@ -84,6 +104,8 @@ export function 创建数据存储(数据目录) {
     );
 
     CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON audit_logs(created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_tenant_users_tenant_id ON tenant_users(tenant_id);
+    CREATE INDEX IF NOT EXISTS idx_tenant_sessions_user_id ON tenant_sessions(tenant_user_id);
   `);
 
   // 兼容 Ticket 01 已创建的数据库，只补充本 Ticket 所需字段。
@@ -182,11 +204,54 @@ export function 创建数据存储(数据目录) {
   const 列表机构语句 = 数据库.prepare('SELECT * FROM tenants ORDER BY id DESC');
   const 机构详情语句 = 数据库.prepare('SELECT * FROM tenants WHERE id = ?');
   const 按全称查机构语句 = 数据库.prepare('SELECT * FROM tenants WHERE full_name = ?');
+  const 更新机构状态语句 = 数据库.prepare(
+    'UPDATE tenants SET status = ?, updated_at = ? WHERE id = ?',
+  );
   const 新增机构语句 = 数据库.prepare(`
     INSERT INTO tenants (
       full_name, short_name, logo_file, contact_name, contact_mobile,
       status, remark, created_at, updated_at
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+
+  const 按手机号查询机构用户语句 = 数据库.prepare(`
+    SELECT
+      u.id,
+      u.tenant_id,
+      u.mobile,
+      u.password_hash,
+      u.role,
+      u.status,
+      u.created_at,
+      u.updated_at,
+      t.status AS tenant_status
+    FROM tenant_users u
+    JOIN tenants t ON t.id = u.tenant_id
+    WHERE u.mobile = ?
+  `);
+  const 写入机构用户会话语句 = 数据库.prepare(
+    'INSERT INTO tenant_sessions (token_hash, tenant_user_id, expires_at, created_at) VALUES (?, ?, ?, ?)',
+  );
+  const 查询机构用户会话语句 = 数据库.prepare(`
+    SELECT
+      s.expires_at,
+      u.id,
+      u.tenant_id,
+      u.mobile,
+      u.role,
+      u.status,
+      t.status AS tenant_status
+    FROM tenant_sessions s
+    JOIN tenant_users u ON u.id = s.tenant_user_id
+    JOIN tenants t ON t.id = u.tenant_id
+    WHERE s.token_hash = ?
+  `);
+  const 删除机构用户会话语句 = 数据库.prepare(
+    'DELETE FROM tenant_sessions WHERE token_hash = ?',
+  );
+  const 删除机构全部用户会话语句 = 数据库.prepare(`
+    DELETE FROM tenant_sessions
+    WHERE tenant_user_id IN (SELECT id FROM tenant_users WHERE tenant_id = ?)
   `);
 
   const 写入审计语句 = 数据库.prepare(`
@@ -268,6 +333,31 @@ export function 创建数据存储(数据目录) {
     清除用户会话(用户编号) {
       删除用户会话语句.run(用户编号);
     },
+    按手机号查询机构用户(手机号) {
+      return 按手机号查询机构用户语句.get(手机号);
+    },
+    创建机构用户会话(用户编号) {
+      const 令牌 = randomBytes(32).toString('base64url');
+      const 令牌摘要 = 计算会话摘要(令牌);
+      const 过期时间 = Date.now() + 会话有效期毫秒;
+      写入机构用户会话语句.run(令牌摘要, 用户编号, 过期时间, 当前时间());
+      return { 令牌, 最大有效期秒: Math.floor(会话有效期毫秒 / 1000) };
+    },
+    查询有效机构用户会话(令牌) {
+      if (!令牌) return null;
+      const 令牌摘要 = 计算会话摘要(令牌);
+      const 记录 = 查询机构用户会话语句.get(令牌摘要);
+      if (!记录) return null;
+      if (
+        记录.expires_at <= Date.now() ||
+        记录.status !== 'enabled' ||
+        记录.tenant_status !== 'enabled'
+      ) {
+        删除机构用户会话语句.run(令牌摘要);
+        return null;
+      }
+      return 记录;
+    },
     写入审计记录(记录) {
       写入审计语句.run(
         记录.actorUserId ?? null,
@@ -289,6 +379,20 @@ export function 创建数据存储(数据目录) {
     },
     查询机构(编号) {
       return 机构详情语句.get(编号);
+    },
+    更新机构状态(编号, 状态) {
+      数据库.exec('BEGIN IMMEDIATE');
+      try {
+        const 结果 = 更新机构状态语句.run(状态, 当前时间(), 编号);
+        if (结果.changes && 状态 === 'disabled') {
+          删除机构全部用户会话语句.run(编号);
+        }
+        数据库.exec('COMMIT');
+        return 机构详情语句.get(编号);
+      } catch (错误) {
+        数据库.exec('ROLLBACK');
+        throw 错误;
+      }
     },
     按全称查询机构(全称) {
       return 按全称查机构语句.get(全称);

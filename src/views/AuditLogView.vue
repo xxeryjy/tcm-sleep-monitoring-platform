@@ -36,6 +36,8 @@ function 操作类型(记录: AuditLog) {
       return 记录.details.afterStatus === 'disabled' ? '停用账号' : '启用账号';
     case 'platform_account.password_changed':
       return '修改账号密码';
+    case 'tenant.status_changed':
+      return 记录.details.afterStatus === 'disabled' ? '停用机构' : '启用机构';
     default:
       return 记录.action;
   }
@@ -54,6 +56,8 @@ function 变更内容(记录: AuditLog) {
       return 详情.firstLogin ? '首次登录修改初始密码' : '修改本人密码';
     case 'platform_account.updated':
       return '修改账号手机号';
+    case 'tenant.status_changed':
+      return `${状态文本(详情.beforeStatus)} → ${状态文本(详情.afterStatus)}`;
     default:
       return '—';
   }
