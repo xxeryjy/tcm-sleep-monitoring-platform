@@ -1,13 +1,16 @@
 export type TenantStatus = 'enabled' | 'disabled';
 export type PlatformRole = 'super_admin' | 'platform_operator';
+export type TenantRole = 'tenant_admin';
+export type UserRole = PlatformRole | TenantRole;
 export type AccountStatus = 'enabled' | 'disabled';
 
 export interface CurrentUser {
   id: number;
   username: string;
   mobile: string | null;
-  role: PlatformRole;
+  role: UserRole;
   mustChangePassword: boolean;
+  tenantId?: number;
 }
 
 export interface Tenant {
@@ -69,6 +72,26 @@ export interface PlatformAccountListResponse {
 
 export interface PlatformAccountResponse {
   item: PlatformAccount;
+}
+
+export interface TenantAccount {
+  id: number;
+  tenantId: number;
+  mobile: string;
+  role: TenantRole;
+  status: AccountStatus;
+  mustChangePassword: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TenantAccountResponse {
+  item: TenantAccount;
+}
+
+export interface TenantWorkspaceResponse {
+  tenant: Tenant;
+  disclaimer: string;
 }
 
 export interface AuditLogListResponse {

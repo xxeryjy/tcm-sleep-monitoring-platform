@@ -1015,3 +1015,152 @@ img {
   gap: 12px;
   margin-top: 26px;
 }
+
+/* Ticket 04：机构管理员与品牌化机构工作区 */
+.tenant-admin-panel {
+  margin-top: 24px;
+  padding: clamp(24px, 4vw, 40px);
+}
+
+.tenant-admin-heading h2 {
+  margin: 0;
+  font-family: "STKaiti", "KaiTi", "Microsoft YaHei", serif;
+  font-size: clamp(1.45rem, 2.6vw, 1.9rem);
+  font-weight: 600;
+}
+
+.tenant-admin-alert {
+  margin-top: 20px;
+  margin-bottom: 0;
+}
+
+.tenant-admin-form {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin-top: 24px;
+}
+
+.tenant-admin-form .field {
+  width: min(100%, 420px);
+}
+
+.tenant-admin-form .button {
+  min-height: 46px;
+  margin-top: 27px;
+}
+
+.tenant-shell {
+  display: flex;
+  flex-direction: column;
+}
+
+.tenant-shell .workspace {
+  flex: 1;
+}
+
+.tenant-brand-logo {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: #fff;
+  object-fit: contain;
+}
+
+.tenant-welcome {
+  padding: clamp(24px, 4vw, 40px);
+  background:
+    linear-gradient(125deg, rgba(47, 106, 93, 0.08), transparent 58%),
+    var(--paper);
+}
+
+.tenant-welcome h2 {
+  margin: 0;
+  font-family: "STKaiti", "KaiTi", "Microsoft YaHei", serif;
+  font-size: clamp(1.6rem, 3vw, 2.2rem);
+  font-weight: 600;
+}
+
+.tenant-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin: 28px 0 0;
+}
+
+.tenant-summary > div {
+  padding: 16px 18px;
+  border: 1px solid #e9e1d4;
+  border-radius: var(--radius-md);
+  background: rgba(252, 249, 243, 0.86);
+}
+
+.tenant-summary dt {
+  margin-bottom: 8px;
+  color: #85847c;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.tenant-summary dd {
+  margin: 0;
+  color: #2e3f3a;
+  font-size: 0.98rem;
+  font-weight: 700;
+}
+
+.tenant-disclaimer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 15px 20px;
+  border-top: 1px solid rgba(207, 196, 179, 0.8);
+  color: #6f6a60;
+  background: rgba(255, 253, 249, 0.88);
+  font-size: 0.86rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.tenant-disclaimer > span {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--cinnabar);
+  background: #f7ebe5;
+  font-size: 0.78rem;
+}
+
+@media (max-width: 900px) {
+  .tenant-summary {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 620px) {
+  .tenant-admin-form {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .tenant-admin-form .field {
+    width: 100%;
+  }
+
+  .tenant-admin-form .button {
+    width: 100%;
+    margin-top: 0;
+  }
+
+  .tenant-disclaimer {
+    align-items: flex-start;
+    text-align: left;
+  }
+}

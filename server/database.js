@@ -77,6 +77,7 @@ export function 创建数据存储(数据目录) {
       password_hash TEXT NOT NULL,
       role TEXT NOT NULL CHECK (role IN ('tenant_admin', 'tenant_viewer')),
       status TEXT NOT NULL DEFAULT 'enabled' CHECK (status IN ('enabled', 'disabled')),
+      must_change_password INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
       FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
@@ -129,6 +130,15 @@ export function 创建数据存储(数据目录) {
     WHERE updated_at IS NULL OR updated_at = '';
     CREATE UNIQUE INDEX IF NOT EXISTS idx_platform_users_mobile ON platform_users(mobile);
   `);
+
+  const 机构账号字段 = new Set(
+    数据库.prepare('PRAGMA table_info(tenant_users)').all().map((字段) => 字段.name),
+  );
+  if (!机构账号字段.has('must_change_password')) {
+    数据库.exec(
+      'ALTER TABLE tenant_users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0',
+    );
+  }
 
   const 查询用户语句 = 数据库.prepare(`
     SELECT id, username, mobile, password_hash, role, status, must_change_password
@@ -222,6 +232,7 @@ export function 创建数据存储(数据目录) {
       u.password_hash,
       u.role,
       u.status,
+      u.must_change_password,
       u.created_at,
       u.updated_at,
       t.status AS tenant_status
@@ -240,11 +251,32 @@ export function 创建数据存储(数据目录) {
       u.mobile,
       u.role,
       u.status,
+      u.must_change_password,
       t.status AS tenant_status
     FROM tenant_sessions s
     JOIN tenant_users u ON u.id = s.tenant_user_id
     JOIN tenants t ON t.id = u.tenant_id
     WHERE s.token_hash = ?
+  `);
+  const 机构用户详情语句 = 数据库.prepare(`
+    SELECT id, tenant_id, mobile, role, status, must_change_password, created_at, updated_at
+    FROM tenant_users
+    WHERE id = ?
+  `);
+  const 新增机构管理员语句 = 数据库.prepare(`
+    INSERT INTO tenant_users (
+      tenant_id, mobile, password_hash, role, status, must_change_password, created_at, updated_at
+    ) VALUES (?, ?, ?, 'tenant_admin', 'enabled', 1, ?, ?)
+  `);
+  const 查询机构账号密码语句 = 数据库.prepare(`
+    SELECT id, tenant_id, mobile, password_hash, role, status, must_change_password
+    FROM tenant_users
+    WHERE id = ?
+  `);
+  const 更新机构密码语句 = 数据库.prepare(`
+    UPDATE tenant_users
+    SET password_hash = ?, must_change_password = 0, updated_at = ?
+    WHERE id = ?
   `);
   const 删除机构用户会话语句 = 数据库.prepare(
     'DELETE FROM tenant_sessions WHERE token_hash = ?',
@@ -253,6 +285,9 @@ export function 创建数据存储(数据目录) {
     DELETE FROM tenant_sessions
     WHERE tenant_user_id IN (SELECT id FROM tenant_users WHERE tenant_id = ?)
   `);
+  const 删除机构用户全部会话语句 = 数据库.prepare(
+    'DELETE FROM tenant_sessions WHERE tenant_user_id = ?',
+  );
 
   const 写入审计语句 = 数据库.prepare(`
     INSERT INTO audit_logs (
@@ -335,6 +370,24 @@ export function 创建数据存储(数据目录) {
     },
     按手机号查询机构用户(手机号) {
       return 按手机号查询机构用户语句.get(手机号);
+    },
+    创建机构管理员(机构编号, 手机号) {
+      const 时间 = 当前时间();
+      const 结果 = 新增机构管理员语句.run(
+        机构编号,
+        手机号,
+        生成密码摘要('888888'),
+        时间,
+        时间,
+      );
+      return 机构用户详情语句.get(Number(结果.lastInsertRowid));
+    },
+    查询机构账号密码(编号) {
+      return 查询机构账号密码语句.get(编号);
+    },
+    修改机构密码并清除会话(用户编号, 新密码) {
+      更新机构密码语句.run(生成密码摘要(新密码), 当前时间(), 用户编号);
+      删除机构用户全部会话语句.run(用户编号);
     },
     创建机构用户会话(用户编号) {
       const 令牌 = randomBytes(32).toString('base64url');

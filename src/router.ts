@@ -1,7 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import AppShell from './components/AppShell.vue';
 import { 当前用户, 确认登录状态 } from './auth';
-import type { PlatformRole } from './types';
+import type { UserRole } from './types';
 import AuditLogView from './views/AuditLogView.vue';
 import ChangePasswordView from './views/ChangePasswordView.vue';
 import LoginView from './views/LoginView.vue';
@@ -10,6 +10,11 @@ import PlatformAccountListView from './views/PlatformAccountListView.vue';
 import TenantCreateView from './views/TenantCreateView.vue';
 import TenantDetailView from './views/TenantDetailView.vue';
 import TenantListView from './views/TenantListView.vue';
+import TenantWorkspaceView from './views/TenantWorkspaceView.vue';
+
+function 登录后首页(角色: UserRole) {
+  return 角色 === 'tenant_admin' ? { name: 'tenant-workspace' } : { name: 'tenants' };
+}
 
 const 路由 = createRouter({
   history: createWebHistory(),
@@ -65,6 +70,12 @@ const 路由 = createRouter({
       ],
     },
     {
+      path: '/tenant',
+      name: 'tenant-workspace',
+      component: TenantWorkspaceView,
+      meta: { requiresAuth: true, roles: ['tenant_admin'] },
+    },
+    {
       path: '/change-password',
       name: 'change-password',
       component: ChangePasswordView,
@@ -87,18 +98,19 @@ const 路由 = createRouter({
   }
   if (目标.name === 'change-password') {
     if (!当前用户.value) return { name: 'login' };
-    if (!当前用户.value.mustChangePassword) return { name: 'tenants' };
+    if (!当前用户.value.mustChangePassword) return 登录后首页(当前用户.value.role);
   }
   if (目标.name === 'login' && 当前用户.value) {
-    return { name: 当前用户.value.mustChangePassword ? 'change-password' : 'tenants' };
+    return 当前用户.value.mustChangePassword
+      ? { name: 'change-password' }
+      : 登录后首页(当前用户.value.role);
   }
 
-  const 允许角色 = 目标.meta.roles as PlatformRole[] | undefined;
+  const 允许角色 = 目标.meta.roles as UserRole[] | undefined;
   if (允许角色 && 当前用户.value && !允许角色.includes(当前用户.value.role)) {
-    return { name: 'tenants' };
+    return 登录后首页(当前用户.value.role);
   }
   return true;
 });
 
 export default 路由;
-

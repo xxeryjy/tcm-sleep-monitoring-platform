@@ -21,7 +21,8 @@ async function 提交登录() {
   正在登录.value = true;
   try {
     const 用户 = await 平台账号登录(账号.value.trim(), 密码.value);
-    await 路由.replace(用户.mustChangePassword ? '/change-password' : '/tenants');
+    const 首页 = 用户.role === 'tenant_admin' ? '/tenant' : '/tenants';
+    await 路由.replace(用户.mustChangePassword ? '/change-password' : 首页);
   } catch (错误) {
     错误信息.value = 错误 instanceof ApiError ? 错误.message : '登录失败，请稍后重试';
   } finally {
@@ -54,9 +55,9 @@ async function 提交登录() {
 
     <section class="login-entry">
       <div class="login-card">
-        <p class="eyebrow">平台内部账号入口</p>
+        <p class="eyebrow">统一账号入口</p>
         <h1>平台管理端登录</h1>
-        <p class="helper-text">请使用平台内部账号进入管理后台。</p>
+        <p class="helper-text">平台内部账号或机构管理员请使用对应账号与密码登录。</p>
 
         <div v-if="已修改密码" class="alert alert-success login-alert" role="status">
           密码修改成功，请重新登录
@@ -94,7 +95,7 @@ async function 提交登录() {
           </button>
         </form>
       </div>
-      <p class="login-footnote">中医馆睡眠监护平台 · 平台管理端</p>
+      <p class="login-footnote">中医馆睡眠监护平台 · 统一账号入口</p>
     </section>
   </main>
 </template>

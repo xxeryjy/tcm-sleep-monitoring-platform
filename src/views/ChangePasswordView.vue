@@ -75,8 +75,8 @@ async function 提交修改() {
       </div>
       <div class="story-content">
         <p class="eyebrow">首次登录保护</p>
-        <h2>先更新初始密码，再进入平台管理端。</h2>
-        <p>新密码长度需为 6～64 位，修改成功后请使用新密码重新登录。</p>
+        <h2>先更新初始密码，再进入管理端。</h2>
+        <p>新密码长度需为 6～64 位，修改成功后当前会话会失效，请使用新密码重新登录。</p>
       </div>
       <div class="story-ornament" aria-hidden="true">
         <span></span>

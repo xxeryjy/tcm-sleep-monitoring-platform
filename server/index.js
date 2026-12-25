@@ -72,8 +72,22 @@ function 转换为机构当前用户(记录) {
     username: 记录.mobile,
     mobile: 记录.mobile,
     role: 记录.role,
-    mustChangePassword: false,
+    mustChangePassword: Boolean(记录.must_change_password),
     tenantId: 记录.tenant_id,
+  };
+}
+
+function 转换为机构账号(记录) {
+  if (!记录) return null;
+  return {
+    id: 记录.id,
+    tenantId: 记录.tenant_id,
+    mobile: 记录.mobile,
+    role: 记录.role,
+    status: 记录.status,
+    mustChangePassword: Boolean(记录.must_change_password),
+    createdAt: 记录.created_at,
+    updatedAt: 记录.updated_at,
   };
 }
 
@@ -313,6 +327,22 @@ function 校验平台账号创建输入(请求体) {
   return 规范化;
 }
 
+function 校验机构管理员创建输入(请求体) {
+  const 输入 = 请求体 && typeof 请求体 === 'object' && !Array.isArray(请求体) ? 请求体 : {};
+  const mobile = String(输入.mobile ?? '').trim();
+  const 字段错误 = {};
+
+  if (!mobile) 字段错误.mobile = '请填写管理员手机号';
+  else if (!/^1[3-9]\d{9}$/.test(mobile)) {
+    字段错误.mobile = '请输入正确的 11 位手机号';
+  }
+
+  if (Object.keys(字段错误).length) {
+    throw new 业务错误(400, 'VALIDATION_ERROR', '请检查管理员手机号', 字段错误);
+  }
+  return { mobile };
+}
+
 function 校验平台账号更新输入(请求体) {
   if (!请求体 || typeof 请求体 !== 'object' || Array.isArray(请求体)) {
     throw new 业务错误(400, 'VALIDATION_ERROR', '请提交需要修改的账号信息');
@@ -403,7 +433,9 @@ app.get('/api/auth/me', { preHandler: 要求已登录 }, async (request) => ({
 }));
 
 app.post('/api/auth/change-password', { preHandler: 要求已登录 }, async (request, reply) => {
-  if (!['super_admin', 'platform_operator'].includes(request.当前用户.role)) {
+  const 是平台账号 = ['super_admin', 'platform_operator'].includes(request.当前用户.role);
+  const 是机构管理员 = request.当前用户.role === 'tenant_admin';
+  if (!是平台账号 && !是机构管理员) {
     return reply.code(403).send({ code: 'FORBIDDEN', message: '没有该操作权限' });
   }
   const { currentPassword, newPassword } = request.body ?? {};
@@ -422,7 +454,9 @@ app.post('/api/auth/change-password', { preHandler: 要求已登录 }, async (re
     throw new 业务错误(400, 'VALIDATION_ERROR', '请检查密码填写', 字段错误);
   }
 
-  const 账号 = 存储.查询平台账号密码(request.当前用户.id);
+  const 账号 = 是平台账号
+    ? 存储.查询平台账号密码(request.当前用户.id)
+    : 存储.查询机构账号密码(request.当前用户.id);
   if (!账号 || !校验密码(currentPassword, 账号.password_hash)) {
     throw new 业务错误(400, 'VALIDATION_ERROR', '原密码不正确', {
       currentPassword: '原密码不正确',
@@ -434,20 +468,35 @@ app.post('/api/auth/change-password', { preHandler: 要求已登录 }, async (re
     });
   }
 
-  const 首次改密 = Boolean(账号.must_change_password);
-  存储.修改密码并清除会话(账号.id, newPassword);
-  存储.写入审计记录({
-    actorUserId: 账号.id,
-    actorAccount: 账号.mobile || 账号.username,
-    actorRole: 账号.role,
-    action: 'platform_account.password_changed',
-    targetType: 'platform_user',
-    targetId: 账号.id,
-    targetAccount: 账号.mobile || 账号.username,
-    details: { firstLogin: 首次改密 },
-  });
+  if (是平台账号) {
+    const 首次改密 = Boolean(账号.must_change_password);
+    存储.修改密码并清除会话(账号.id, newPassword);
+    存储.写入审计记录({
+      actorUserId: 账号.id,
+      actorAccount: 账号.mobile || 账号.username,
+      actorRole: 账号.role,
+      action: 'platform_account.password_changed',
+      targetType: 'platform_user',
+      targetId: 账号.id,
+      targetAccount: 账号.mobile || 账号.username,
+      details: { firstLogin: 首次改密 },
+    });
+  } else {
+    存储.修改机构密码并清除会话(账号.id, newPassword);
+  }
   reply.clearCookie('tcm_session', { path: '/' });
   return { ok: true };
+});
+
+app.get('/api/tenant/workspace', { preHandler: 要求角色('tenant_admin') }, async (request, reply) => {
+  const 机构 = 存储.查询机构(request.当前用户.tenantId);
+  if (!机构) {
+    return reply.code(404).send({ code: 'TENANT_NOT_FOUND', message: '机构不存在' });
+  }
+  return {
+    tenant: 转换为机构返回值(机构),
+    disclaimer: '监测数据仅供参考，不作为临床诊断依据',
+  };
 });
 
 app.get('/api/tenants', { preHandler: 要求角色('super_admin', 'platform_operator') }, async () => ({
@@ -539,14 +588,44 @@ app.post('/api/tenants', { preHandler: 要求角色('super_admin', 'platform_ope
   }
 });
 
+app.post('/api/tenants/:id/admins', { preHandler: 要求角色('super_admin') }, async (request, reply) => {
+  const 机构编号 = Number(request.params.id);
+  if (!Number.isInteger(机构编号) || 机构编号 <= 0) {
+    return reply.code(404).send({ code: 'TENANT_NOT_FOUND', message: '机构不存在' });
+  }
+  const 机构 = 存储.查询机构(机构编号);
+  if (!机构) {
+    return reply.code(404).send({ code: 'TENANT_NOT_FOUND', message: '机构不存在' });
+  }
+
+  const 输入 = 校验机构管理员创建输入(request.body);
+  if (存储.按手机号查询平台账号(输入.mobile) || 存储.按手机号查询机构用户(输入.mobile)) {
+    throw new 业务错误(409, 'TENANT_ACCOUNT_MOBILE_DUPLICATE', '该手机号已被其他账号使用', {
+      mobile: '该手机号已被其他账号使用',
+    });
+  }
+
+  try {
+    const 管理员 = 存储.创建机构管理员(机构编号, 输入.mobile);
+    return reply.code(201).send({ item: 转换为机构账号(管理员) });
+  } catch (错误) {
+    if (String(错误?.message ?? '').includes('UNIQUE constraint failed: tenant_users.mobile')) {
+      throw new 业务错误(409, 'TENANT_ACCOUNT_MOBILE_DUPLICATE', '该手机号已被其他账号使用', {
+        mobile: '该手机号已被其他账号使用',
+      });
+    }
+    throw 错误;
+  }
+});
+
 app.get('/api/platform-users', { preHandler: 要求角色('super_admin') }, async () => ({
   items: 存储.平台账号列表().map(转换为平台账号),
 }));
 
 app.post('/api/platform-users', { preHandler: 要求角色('super_admin') }, async (request, reply) => {
   const 输入 = 校验平台账号创建输入(request.body);
-  if (存储.按手机号查询平台账号(输入.mobile)) {
-    throw new 业务错误(409, 'PLATFORM_ACCOUNT_MOBILE_DUPLICATE', '该手机号已被其他平台账号使用', {
+  if (存储.按手机号查询平台账号(输入.mobile) || 存储.按手机号查询机构用户(输入.mobile)) {
+    throw new 业务错误(409, 'PLATFORM_ACCOUNT_MOBILE_DUPLICATE', '该手机号已被其他账号使用', {
       mobile: '该手机号已被其他平台账号使用',
     });
   }
@@ -596,8 +675,9 @@ app.patch('/api/platform-users/:id', { preHandler: 要求角色('super_admin') }
   const 新手机号 = 输入.mobile ?? 原账号.mobile ?? null;
   if (输入.mobile) {
     const 已占用账号 = 存储.按手机号查询平台账号(输入.mobile);
-    if (已占用账号 && 已占用账号.id !== 编号) {
-      throw new 业务错误(409, 'PLATFORM_ACCOUNT_MOBILE_DUPLICATE', '该手机号已被其他平台账号使用', {
+    const 已占用机构账号 = 存储.按手机号查询机构用户(输入.mobile);
+    if ((已占用账号 && 已占用账号.id !== 编号) || 已占用机构账号) {
+      throw new 业务错误(409, 'PLATFORM_ACCOUNT_MOBILE_DUPLICATE', '该手机号已被其他账号使用', {
         mobile: '该手机号已被其他平台账号使用',
       });
     }

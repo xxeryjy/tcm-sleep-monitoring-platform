@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
-import { ApiError, 获取机构详情, 更新机构状态 } from '../api';
+import { ApiError, 创建机构管理员, 获取机构详情, 更新机构状态 } from '../api';
 import { 当前用户 } from '../auth';
 import type { Tenant, TenantStatus } from '../types';
 
@@ -13,6 +13,11 @@ const 操作错误 = ref('');
 const 操作成功 = ref('');
 const 待确认状态 = ref<TenantStatus | null>(null);
 const 正在更新 = ref(false);
+const 管理员手机号 = ref('');
+const 管理员字段错误 = ref('');
+const 管理员提交错误 = ref('');
+const 管理员创建成功 = ref(false);
+const 正在创建管理员 = ref(false);
 const 是超级管理员 = computed(() => 当前用户.value?.role === 'super_admin');
 
 async function 加载资料() {
@@ -56,6 +61,38 @@ async function 确认切换状态() {
     操作错误.value = 错误 instanceof ApiError ? 错误.message : '机构状态更新失败，请稍后重试';
   } finally {
     正在更新.value = false;
+  }
+}
+
+async function 提交创建管理员() {
+  if (!机构.value) return;
+  管理员字段错误.value = '';
+  管理员提交错误.value = '';
+  管理员创建成功.value = false;
+  const 手机号 = 管理员手机号.value.trim();
+  if (!手机号) {
+    管理员字段错误.value = '请填写管理员手机号';
+    return;
+  }
+  if (!/^1[3-9]\d{9}$/.test(手机号)) {
+    管理员字段错误.value = '请输入正确的 11 位手机号';
+    return;
+  }
+
+  正在创建管理员.value = true;
+  try {
+    await 创建机构管理员(机构.value.id, 手机号);
+    管理员手机号.value = '';
+    管理员创建成功.value = true;
+  } catch (错误) {
+    if (错误 instanceof ApiError) {
+      管理员字段错误.value = 错误.fieldErrors?.mobile ?? '';
+      管理员提交错误.value = 错误.message;
+    } else {
+      管理员提交错误.value = '机构管理员创建失败，请稍后重试';
+    }
+  } finally {
+    正在创建管理员.value = false;
   }
 }
 
@@ -130,6 +167,59 @@ onMounted(加载资料);
         </div>
       </dl>
     </article>
+
+    <section
+      v-if="是超级管理员 && 机构 && !正在加载"
+      class="panel tenant-admin-panel"
+      aria-labelledby="tenant-admin-title"
+    >
+      <header class="tenant-admin-heading">
+        <div>
+          <p class="eyebrow">机构账号</p>
+          <h2 id="tenant-admin-title">机构管理员</h2>
+          <p class="helper-text">
+            为 {{ 机构.shortName }} 开通机构管理员。新账号初始密码为 888888，首次登录后必须修改密码。
+          </p>
+        </div>
+      </header>
+
+      <div v-if="管理员提交错误" class="alert alert-error tenant-admin-alert" role="alert">
+        {{ 管理员提交错误 }}
+      </div>
+      <div v-if="管理员创建成功" class="alert alert-success tenant-admin-alert" role="status">
+        机构管理员创建成功
+      </div>
+
+      <form class="tenant-admin-form" @submit.prevent="提交创建管理员" novalidate>
+        <div class="field">
+          <label for="tenant-admin-mobile">管理员手机号</label>
+          <input
+            id="tenant-admin-mobile"
+            v-model="管理员手机号"
+            name="tenantAdminMobile"
+            type="tel"
+            inputmode="numeric"
+            autocomplete="off"
+            placeholder="请输入 11 位手机号"
+            :aria-invalid="Boolean(管理员字段错误)"
+            :aria-describedby="管理员字段错误 ? 'tenant-admin-mobile-error' : undefined"
+            @input="管理员字段错误 = ''"
+          />
+          <span
+            v-if="管理员字段错误"
+            id="tenant-admin-mobile-error"
+            class="field-error"
+          >{{ 管理员字段错误 }}</span>
+        </div>
+        <button
+          class="button button-primary"
+          type="submit"
+          :disabled="正在创建管理员"
+        >
+          {{ 正在创建管理员 ? '正在创建…' : '创建机构管理员' }}
+        </button>
+      </form>
+    </section>
 
     <div v-if="待确认状态 && 机构" class="dialog-backdrop" @click.self="取消切换状态">
       <section

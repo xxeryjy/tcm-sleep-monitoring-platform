@@ -6,9 +6,11 @@ import type {
   PlatformAccountResponse,
   PlatformRole,
   AccountStatus,
+  TenantAccountResponse,
   TenantDetailResponse,
   TenantListResponse,
   TenantStatus,
+  TenantWorkspaceResponse,
 } from './types';
 
 export class ApiError extends Error {
@@ -98,6 +100,18 @@ export function 创建机构(表单: FormData) {
     method: 'POST',
     body: 表单,
   });
+}
+
+export function 创建机构管理员(机构编号: number, mobile: string) {
+  return 请求<TenantAccountResponse>(`/api/tenants/${机构编号}/admins`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mobile }),
+  });
+}
+
+export function 获取机构工作区() {
+  return 请求<TenantWorkspaceResponse>('/api/tenant/workspace');
 }
 
 export function 更新机构状态(编号: number, 状态: TenantStatus) {
