@@ -609,13 +609,85 @@ export function 评估H12({ 计算日, 报告列表 = [] } = {}) {
   };
 }
 
+export function 评估H06({ 计算日, 报告列表 = [] } = {}) {
+  const 按日 = 建立按日报告映射(报告列表);
+  const 当前报告 = 按日.get(计算日) ?? null;
+  const 证据 = 评估指标分支集合({
+    按日,
+    计算日,
+    指标键: 'sleepDuration',
+    指标编码: 'S',
+    指标名称: '睡眠时长',
+    分支配置: [
+      { 方向: 'UP', 最低变化量: 120, 窗口晚数: 1 },
+      { 方向: 'UP', 最低变化量: 90, 窗口晚数: 2 },
+    ],
+  });
+  const 汇总 = 汇总任一命中分支(证据);
+  return {
+    ...汇总,
+    evidence: 证据,
+    breaches: 汇总.result === true ? 构建越界证据(证据) : [],
+    currentReportId: 当前报告?.id ?? null,
+  };
+}
+
+export function 评估H07({ 计算日, 报告列表 = [] } = {}) {
+  const 按日 = 建立按日报告映射(报告列表);
+  const 当前报告 = 按日.get(计算日) ?? null;
+  const 证据 = 评估指标分支集合({
+    按日,
+    计算日,
+    指标键: 'sleepDuration',
+    指标编码: 'S',
+    指标名称: '睡眠时长',
+    分支配置: [
+      { 方向: 'DOWN', 最低变化量: 120, 窗口晚数: 1 },
+      { 方向: 'DOWN', 最低变化量: 90, 窗口晚数: 2 },
+    ],
+  });
+  const 汇总 = 汇总任一命中分支(证据);
+  return {
+    ...汇总,
+    evidence: 证据,
+    breaches: 汇总.result === true ? 构建越界证据(证据) : [],
+    currentReportId: 当前报告?.id ?? null,
+  };
+}
+
+export function 评估H09({ 计算日, 报告列表 = [] } = {}) {
+  const 按日 = 建立按日报告映射(报告列表);
+  const 当前报告 = 按日.get(计算日) ?? null;
+  const 证据 = 评估指标分支集合({
+    按日,
+    计算日,
+    指标键: 'sleepEfficiency',
+    指标编码: 'E',
+    指标名称: '睡眠效率',
+    分支配置: [
+      { 方向: 'DOWN', 最低变化量: 12, 窗口晚数: 1 },
+      { 方向: 'DOWN', 最低变化量: 8, 窗口晚数: 2 },
+    ],
+  });
+  const 汇总 = 汇总任一命中分支(证据);
+  return {
+    ...汇总,
+    evidence: 证据,
+    breaches: 汇总.result === true ? 构建越界证据(证据) : [],
+    currentReportId: 当前报告?.id ?? null,
+  };
+}
+
 const 默认规则评估器 = {
   H01: 评估H01,
   H02: 评估H02,
   H03: 评估H03,
   H04: 评估H04,
   H05: 评估H05,
+  H06: 评估H06,
+  H07: 评估H07,
   H08: 评估H08,
+  H09: 评估H09,
   H12: 评估H12,
 };
 
