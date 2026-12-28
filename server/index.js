@@ -152,6 +152,39 @@ function 转换外部数据状态(契约) {
   };
 }
 
+function 转换为机构患者(记录, 契约 = null) {
+  const 已关联设备 = 记录.linked_tenant_device_id != null;
+  const 设备MAC = 已关联设备 ? 记录.linked_device_mac : null;
+  const 外部绑定 = 设备MAC ? 契约?.bindings?.get(设备MAC) ?? null : null;
+  return {
+    id: 记录.id,
+    name: 记录.name ?? '',
+    mobile: 记录.mobile ?? null,
+    remark: 记录.remark ?? '',
+    isPlaceholder: Boolean(记录.is_placeholder),
+    deviceLinked: 已关联设备,
+    deviceMac: 设备MAC,
+    onlineStatus: 外部绑定?.onlineStatus ?? 'unknown',
+    lastOnlineAt: 外部绑定?.lastOnlineAt ?? null,
+    lastOnlineTime: 转换最后在线时间(外部绑定?.lastOnlineAt),
+    recentScore: 记录.recent_score === null || 记录.recent_score === undefined
+      ? null
+      : Number(记录.recent_score),
+    boundAt: 记录.bound_at ?? null,
+    device: 已关联设备
+      ? {
+          id: 记录.linked_tenant_device_id,
+          deviceId: 记录.linked_device_id,
+          mac: 记录.linked_device_mac,
+          model: 记录.linked_device_model,
+          name: 记录.linked_device_name,
+        }
+      : null,
+    createdAt: 记录.created_at,
+    updatedAt: 记录.updated_at,
+  };
+}
+
 async function 读取并同步机构设备(机构编号) {
   const 契约 = await 读取外部绑定契约({
     来源: 外部绑定来源,
@@ -854,6 +887,115 @@ function 写入平台账号审计(request, action, 目标, details) {
   });
 }
 
+const 患者排序方式 = new Set([
+  'boundAt_desc',
+  'name_asc',
+  'name_desc',
+  'recentScore_desc',
+  'recentScore_asc',
+]);
+const 中文患者排序器 = new Intl.Collator('zh-CN', { numeric: true, sensitivity: 'base' });
+
+function 校验患者列表查询(查询 = {}) {
+  const 字段错误 = {};
+  const 名称 = String(查询.name ?? '').trim();
+  const 手机号 = String(查询.mobile ?? '').trim();
+  const mac = String(查询.mac ?? '').trim();
+  const 设备关联 = String(查询.deviceLinked ?? 'all').trim() || 'all';
+  const 连接状态 = String(查询.onlineStatus ?? 'all').trim() || 'all';
+  const 排序 = String(查询.sort ?? 'boundAt_desc').trim() || 'boundAt_desc';
+
+  if (!['all', 'linked', 'unlinked'].includes(设备关联)) {
+    字段错误.deviceLinked = '设备关联筛选只能为全部、已关联或未关联';
+  }
+  if (!['all', 'online', 'offline', 'unknown'].includes(连接状态)) {
+    字段错误.onlineStatus = '连接状态筛选只能为全部、在线、离线或未知';
+  }
+  if (!患者排序方式.has(排序)) 字段错误.sort = '患者排序方式不正确';
+
+  let page = 1;
+  if (查询.page !== undefined && 查询.page !== '') {
+    page = Number(查询.page);
+    if (!Number.isInteger(page) || page < 1) 字段错误.page = '页码必须为正整数';
+  }
+  let pageSize = 10;
+  if (查询.pageSize !== undefined && 查询.pageSize !== '') {
+    pageSize = Number(查询.pageSize);
+    if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100) {
+      字段错误.pageSize = '每页数量必须为 1～100 的整数';
+    }
+  }
+
+  if (Object.keys(字段错误).length) {
+    throw new 业务错误(400, 'VALIDATION_ERROR', '患者筛选条件不正确', 字段错误);
+  }
+  return { name: 名称, mobile: 手机号, mac, deviceLinked: 设备关联, onlineStatus: 连接状态, sort: 排序, page, pageSize };
+}
+
+function 比较绑定时间降序(左, 右) {
+  const 左绑定 = 左.boundAt ? Date.parse(左.boundAt) : Number.NaN;
+  const 右绑定 = 右.boundAt ? Date.parse(右.boundAt) : Number.NaN;
+  const 左有效 = Number.isFinite(左绑定);
+  const 右有效 = Number.isFinite(右绑定);
+  if (左有效 !== 右有效) return 左有效 ? -1 : 1;
+  if (左有效 && 右有效 && 左绑定 !== 右绑定) return 右绑定 - 左绑定;
+  const 左创建 = Date.parse(左.createdAt);
+  const 右创建 = Date.parse(右.createdAt);
+  if (Number.isFinite(左创建) && Number.isFinite(右创建) && 左创建 !== 右创建) {
+    return 右创建 - 左创建;
+  }
+  return 右.id - 左.id;
+}
+
+function 比较机构患者(左, 右, 排序) {
+  if (排序 === 'name_asc' || 排序 === 'name_desc') {
+    const 左名称 = 左.name.trim();
+    const 右名称 = 右.name.trim();
+    if (!左名称 !== !右名称) return 左名称 ? -1 : 1;
+    if (左名称 && 右名称) {
+      const 结果 = 中文患者排序器.compare(左名称, 右名称);
+      if (结果 !== 0) return 排序 === 'name_asc' ? 结果 : -结果;
+    }
+    return 比较绑定时间降序(左, 右);
+  }
+  if (排序 === 'recentScore_desc' || 排序 === 'recentScore_asc') {
+    const 左评分 = 左.recentScore;
+    const 右评分 = 右.recentScore;
+    if (左评分 === null && 右评分 === null) return 比较绑定时间降序(左, 右);
+    if (左评分 === null || 右评分 === null) return 左评分 === null ? 1 : -1;
+    if (左评分 !== 右评分) {
+      return 排序 === 'recentScore_desc' ? 右评分 - 左评分 : 左评分 - 右评分;
+    }
+  }
+  return 比较绑定时间降序(左, 右);
+}
+
+function 校验患者编辑输入(请求体) {
+  if (!请求体 || typeof 请求体 !== 'object' || Array.isArray(请求体)) {
+    throw new 业务错误(400, 'VALIDATION_ERROR', '请提交需要修改的患者信息');
+  }
+  const 输入 = {};
+  const 字段错误 = {};
+  const 允许字段 = new Set(['name', 'remark']);
+  for (const 字段 of Object.keys(请求体)) {
+    if (!允许字段.has(字段)) 字段错误[字段] = '该患者字段不允许修改';
+  }
+  if (Object.hasOwn(请求体, 'name')) {
+    if (typeof 请求体.name !== 'string') 字段错误.name = '患者姓名必须为文本';
+    else 输入.name = 请求体.name.trim();
+  }
+  if (Object.hasOwn(请求体, 'remark')) {
+    if (typeof 请求体.remark !== 'string') 字段错误.remark = '备注必须为文本';
+    else 输入.remark = 请求体.remark.trim();
+  }
+  if (!Object.keys(字段错误).length && !Object.keys(输入).length) {
+    throw new 业务错误(400, 'VALIDATION_ERROR', '请至少修改患者姓名或备注');
+  }
+  if (Object.keys(字段错误).length) {
+    throw new 业务错误(400, 'VALIDATION_ERROR', '请检查患者档案内容', 字段错误);
+  }
+  return 输入;
+}
 app.get('/api/health', async () => ({ status: 'ok' }));
 
 app.post('/api/auth/login', async (request, reply) => {
@@ -1000,6 +1142,51 @@ function 拒绝患者手机号写入(reply) {
   });
 }
 
+app.get(
+  '/api/tenant/patients',
+  { preHandler: 要求角色('tenant_admin', 'tenant_viewer') },
+  async (request) => {
+    const 筛选 = 校验患者列表查询(request.query);
+    const 契约 = await 读取外部绑定契约({
+      来源: 外部绑定来源,
+      默认文件: 默认外部绑定文件,
+    });
+    const 名称关键词 = 筛选.name.toLowerCase();
+    const 手机号关键词 = 筛选.mobile.toLowerCase();
+    const mac关键词 = 筛选.mac.toLowerCase();
+    const 已转换列表 = 存储
+      .机构患者列表(request.当前用户.tenantId)
+      .map((记录) => 转换为机构患者(记录, 契约))
+      .filter((患者) => {
+        if (名称关键词 && !患者.name.toLowerCase().includes(名称关键词)) return false;
+        if (手机号关键词 && !(患者.mobile ?? '').toLowerCase().includes(手机号关键词)) return false;
+        if (mac关键词 && !(患者.deviceMac ?? '').toLowerCase().includes(mac关键词)) return false;
+        if (筛选.deviceLinked === 'linked' && !患者.deviceLinked) return false;
+        if (筛选.deviceLinked === 'unlinked' && 患者.deviceLinked) return false;
+        if (筛选.onlineStatus !== 'all' && (!患者.deviceLinked || 患者.onlineStatus !== 筛选.onlineStatus)) return false;
+        return true;
+      });
+
+    const 排序后 = [...已转换列表].sort((左, 右) => 比较机构患者(左, 右, 筛选.sort));
+    const 总数 = 排序后.length;
+    const 关联数量 = 排序后.filter((患者) => 患者.deviceLinked).length;
+    const 起始位置 = (筛选.page - 1) * 筛选.pageSize;
+    return {
+      items: 排序后.slice(起始位置, 起始位置 + 筛选.pageSize),
+      summary: {
+        total: 总数,
+        linked: 关联数量,
+        unlinked: 总数 - 关联数量,
+      },
+      page: 筛选.page,
+      pageSize: 筛选.pageSize,
+      totalPages: Math.max(1, Math.ceil(总数 / 筛选.pageSize)),
+      degraded: 契约.status !== 'ok',
+      externalData: 转换外部数据状态(契约),
+    };
+  },
+);
+
 app.post(
   '/api/tenant/patients',
   { preHandler: 要求角色('tenant_admin') },
@@ -1024,14 +1211,79 @@ app.patch(
   { preHandler: 要求角色('tenant_admin') },
   async (request, reply) => {
     const 编号 = Number(request.params.id);
-    const 患者 = Number.isInteger(编号) && 编号 > 0 ? 存储.查询患者(编号) : null;
-    if (!患者 || 患者.tenant_id !== request.当前用户.tenantId) {
+    const 原患者 =
+      Number.isInteger(编号) && 编号 > 0
+        ? 存储.查询机构患者(request.当前用户.tenantId, 编号)
+        : null;
+    if (!原患者) {
       return reply.code(404).send({ code: 'PATIENT_NOT_FOUND', message: '患者不存在' });
     }
-    return 拒绝患者手机号写入(reply);
+    if (request.body && typeof request.body === 'object' && Object.hasOwn(request.body, 'mobile')) {
+      return 拒绝患者手机号写入(reply);
+    }
+    const 输入 = 校验患者编辑输入(request.body);
+    const 更新后 = 存储.更新机构患者(request.当前用户.tenantId, 编号, 输入);
+    if (!更新后) {
+      return reply.code(404).send({ code: 'PATIENT_NOT_FOUND', message: '患者不存在' });
+    }
+    const 变更字段 = Object.keys(输入);
+    存储.写入审计记录({
+      actorUserId: null,
+      actorAccount: request.当前用户.mobile || request.当前用户.username,
+      actorRole: request.当前用户.role,
+      action: 'tenant_admin.patient.updated',
+      targetType: 'patient',
+      targetId: 编号,
+      targetAccount: 原患者.mobile ?? null,
+      details: {
+        changedFields: 变更字段,
+        before: Object.fromEntries(变更字段.map((字段) => [字段, 原患者[字段]])),
+        after: 输入,
+      },
+    });
+    const 契约 = await 读取外部绑定契约({
+      来源: 外部绑定来源,
+      默认文件: 默认外部绑定文件,
+    });
+    return { item: 转换为机构患者(更新后, 契约) };
   },
 );
 
+app.delete(
+  '/api/tenant/patients/:id',
+  { preHandler: 要求角色('tenant_admin') },
+  async (request, reply) => {
+    const 编号 = Number(request.params.id);
+    const 目标 =
+      Number.isInteger(编号) && 编号 > 0
+        ? 存储.查询机构患者(request.当前用户.tenantId, 编号)
+        : null;
+    if (!目标) {
+      return reply.code(404).send({ code: 'PATIENT_NOT_FOUND', message: '患者不存在' });
+    }
+    const 删除结果 = 存储.删除机构患者(request.当前用户.tenantId, 编号);
+    if (!删除结果) {
+      return reply.code(404).send({ code: 'PATIENT_NOT_FOUND', message: '患者不存在' });
+    }
+    存储.写入审计记录({
+      actorUserId: null,
+      actorAccount: request.当前用户.mobile || request.当前用户.username,
+      actorRole: request.当前用户.role,
+      action: 'tenant_admin.patient.deleted',
+      targetType: 'patient',
+      targetId: 编号,
+      targetAccount: 目标.mobile ?? null,
+      details: {
+        patientId: 编号,
+        name: 目标.name,
+        mobile: 目标.mobile ?? null,
+        remark: 目标.remark ?? '',
+        deviceMac: 目标.linked_device_mac ?? null,
+      },
+    });
+    return { id: 编号, deleted: true };
+  },
+);
 app.post(
   '/api/tenant/devices/import',
   { preHandler: 要求角色('tenant_admin') },

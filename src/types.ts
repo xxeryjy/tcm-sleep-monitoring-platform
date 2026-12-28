@@ -209,3 +209,74 @@ export interface TenantAccountFilters {
   page?: number;
   pageSize?: number;
 }
+
+export type PatientDeviceLinkFilter = 'all' | 'linked' | 'unlinked';
+export type PatientOnlineFilter = 'all' | ExternalOnlineStatus;
+export type PatientSort =
+  | 'boundAt_desc'
+  | 'name_asc'
+  | 'name_desc'
+  | 'recentScore_desc'
+  | 'recentScore_asc';
+
+export interface TenantPatientDevice {
+  id: number;
+  deviceId: number;
+  mac: string;
+  model: string;
+  name: string;
+}
+
+export interface TenantPatient {
+  id: number;
+  name: string;
+  mobile: string | null;
+  remark: string;
+  isPlaceholder: boolean;
+  deviceLinked: boolean;
+  deviceMac: string | null;
+  onlineStatus: ExternalOnlineStatus;
+  lastOnlineAt: string | null;
+  lastOnlineTime: string | null;
+  recentScore: number | null;
+  boundAt: string | null;
+  device: TenantPatientDevice | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TenantPatientSummary {
+  total: number;
+  linked: number;
+  unlinked: number;
+}
+
+export interface TenantPatientListResponse {
+  items: TenantPatient[];
+  summary: TenantPatientSummary;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  degraded: boolean;
+  externalData: ExternalDataState;
+}
+
+export interface TenantPatientFilters {
+  name?: string;
+  mobile?: string;
+  mac?: string;
+  deviceLinked?: PatientDeviceLinkFilter;
+  onlineStatus?: PatientOnlineFilter;
+  sort?: PatientSort;
+  page?: number;
+  pageSize?: number;
+}
+
+export interface TenantPatientResponse {
+  item: TenantPatient;
+}
+
+export interface TenantPatientDeleteResponse {
+  id: number;
+  deleted: boolean;
+}

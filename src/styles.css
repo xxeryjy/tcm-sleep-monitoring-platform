@@ -1453,3 +1453,179 @@ img {
     display: flex;
   }
 }
+
+.button-secondary {
+  color: #4f5b4f;
+  background: #f8f3e8;
+  border-color: var(--line);
+}
+
+.button-secondary:hover:not(:disabled) {
+  background: #f1eadc;
+}
+
+.patient-notice {
+  margin: 0;
+}
+
+.patient-edit-panel {
+  display: grid;
+  gap: 18px;
+}
+
+.patient-edit-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.patient-edit-heading h2 {
+  margin: 4px 0 0;
+}
+
+.patient-edit-grid {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) minmax(220px, 1fr);
+  gap: 16px;
+}
+
+.patient-edit-remark {
+  grid-column: 1 / -1;
+}
+
+.form-field,
+.patient-filter-field {
+  display: grid;
+  gap: 7px;
+}
+
+.form-field label,
+.field-label,
+.patient-filter-field label {
+  color: #5f665f;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.form-field input,
+.form-field textarea,
+.patient-filter-field input,
+.patient-filter-field select {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  color: var(--ink);
+  background: #fffdf9;
+  font: inherit;
+}
+
+.form-field textarea {
+  resize: vertical;
+}
+
+.readonly-value {
+  margin: 0;
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  padding: 9px 12px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 10px;
+  color: #5f665f;
+  background: #f8f5ee;
+}
+
+.patient-edit-actions,
+.patient-pagination {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.patient-list-panel {
+  padding: 0;
+  overflow: hidden;
+}
+
+.patient-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(248, 244, 235, 0.72);
+}
+
+.patient-summary span {
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: #475047;
+  background: #fffdf9;
+  font-size: 0.84rem;
+  font-weight: 800;
+}
+
+.patient-filters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(150px, 1fr));
+  align-items: end;
+  gap: 14px;
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.patient-filter-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.patient-table {
+  min-width: 1180px;
+}
+
+.patient-row-actions {
+  white-space: nowrap;
+}
+
+.patient-row-actions .text-button + .text-button {
+  margin-left: 12px;
+}
+
+.danger-text {
+  color: #a63e30;
+}
+
+.patient-pagination {
+  justify-content: flex-end;
+  padding: 16px 20px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+@media (max-width: 1000px) {
+  .patient-filters {
+    grid-template-columns: repeat(2, minmax(150px, 1fr));
+  }
+}
+
+@media (max-width: 620px) {
+  .patient-edit-grid,
+  .patient-filters {
+    grid-template-columns: 1fr;
+  }
+
+  .patient-edit-remark {
+    grid-column: auto;
+  }
+
+  .patient-edit-actions,
+  .patient-filter-actions,
+  .patient-pagination {
+    flex-wrap: wrap;
+  }
+}

@@ -20,6 +20,10 @@ import type {
   TenantDeviceListResponse,
   TenantDeviceImportResponse,
   TenantDeviceDeleteResponse,
+  TenantPatientDeleteResponse,
+  TenantPatientFilters,
+  TenantPatientListResponse,
+  TenantPatientResponse,
 } from './types';
 
 export class ApiError extends Error {
@@ -245,6 +249,42 @@ export function 导入机构设备清单(文件: File) {
 
 export function 删除机构设备(编号: number) {
   return 请求<TenantDeviceDeleteResponse>(`/api/tenant/devices/${编号}`, {
+    method: 'DELETE',
+  });
+}
+
+function 构造患者查询(筛选: TenantPatientFilters = {}) {
+  const 参数 = new URLSearchParams();
+  if (筛选.name) 参数.set('name', 筛选.name);
+  if (筛选.mobile) 参数.set('mobile', 筛选.mobile);
+  if (筛选.mac) 参数.set('mac', 筛选.mac);
+  if (筛选.deviceLinked && 筛选.deviceLinked !== 'all') {
+    参数.set('deviceLinked', 筛选.deviceLinked);
+  }
+  if (筛选.onlineStatus && 筛选.onlineStatus !== 'all') {
+    参数.set('onlineStatus', 筛选.onlineStatus);
+  }
+  if (筛选.sort) 参数.set('sort', 筛选.sort);
+  if (筛选.page) 参数.set('page', String(筛选.page));
+  if (筛选.pageSize) 参数.set('pageSize', String(筛选.pageSize));
+  const 查询 = 参数.toString();
+  return 查询 ? `?${查询}` : '';
+}
+
+export function 获取机构患者列表(筛选?: TenantPatientFilters) {
+  return 请求<TenantPatientListResponse>(`/api/tenant/patients${构造患者查询(筛选)}`);
+}
+
+export function 更新机构患者(编号: number, 输入: { name?: string; remark?: string }) {
+  return 请求<TenantPatientResponse>(`/api/tenant/patients/${编号}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(输入),
+  });
+}
+
+export function 删除机构患者(编号: number) {
+  return 请求<TenantPatientDeleteResponse>(`/api/tenant/patients/${编号}`, {
     method: 'DELETE',
   });
 }

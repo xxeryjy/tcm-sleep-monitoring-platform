@@ -100,10 +100,23 @@ export function 创建数据存储(数据目录) {
       mobile TEXT,
       remark TEXT NOT NULL DEFAULT '',
       is_placeholder INTEGER NOT NULL DEFAULT 1 CHECK (is_placeholder IN (0, 1)),
+      bound_at TEXT,
+      recent_score REAL,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
       FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE,
       FOREIGN KEY (tenant_device_id) REFERENCES tenant_devices(id) ON DELETE SET NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS patient_remarks (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      tenant_id INTEGER NOT NULL,
+      patient_id INTEGER,
+      content TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE,
+      FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE SET NULL
     );
 
     CREATE TABLE IF NOT EXISTS tenant_users (
@@ -147,6 +160,8 @@ export function 创建数据存储(数据目录) {
     CREATE INDEX IF NOT EXISTS idx_tenant_devices_tenant_id ON tenant_devices(tenant_id);
     CREATE INDEX IF NOT EXISTS idx_patients_tenant_id ON patients(tenant_id);
     CREATE INDEX IF NOT EXISTS idx_patients_tenant_device_id ON patients(tenant_device_id);
+    CREATE INDEX IF NOT EXISTS idx_patient_remarks_patient_id ON patient_remarks(patient_id);
+    CREATE INDEX IF NOT EXISTS idx_patient_remarks_tenant_id ON patient_remarks(tenant_id);
   `);
 
   // 兼容 Ticket 01 已创建的数据库，只补充本 Ticket 所需字段。
@@ -184,6 +199,26 @@ export function 创建数据存储(数据目录) {
       'ALTER TABLE tenant_users ADD COLUMN platform_disabled INTEGER NOT NULL DEFAULT 0',
     );
   }
+
+  const 患者字段 = new Set(
+    数据库.prepare('PRAGMA table_info(patients)').all().map((字段) => 字段.name),
+  );
+  if (!患者字段.has('bound_at')) {
+    数据库.exec('ALTER TABLE patients ADD COLUMN bound_at TEXT');
+  }
+  if (!患者字段.has('recent_score')) {
+    数据库.exec('ALTER TABLE patients ADD COLUMN recent_score REAL');
+  }
+  数据库.exec(`
+    INSERT INTO patient_remarks (tenant_id, patient_id, content, created_at, updated_at)
+    SELECT p.tenant_id, p.id, p.remark, p.updated_at, p.updated_at
+    FROM patients p
+    WHERE TRIM(p.remark) <> ''
+      AND NOT EXISTS (
+        SELECT 1 FROM patient_remarks r
+        WHERE r.patient_id = p.id AND r.content = p.remark
+      );
+  `);
 
   const 查询用户语句 = 数据库.prepare(`
     SELECT id, username, mobile, password_hash, role, status, must_change_password
@@ -472,15 +507,56 @@ export function 创建数据存储(数据目录) {
     SET tenant_device_id = NULL, device_mac = NULL, updated_at = ?
     WHERE id = ? AND tenant_device_id = ?
   `);
+  const 患者关联查询字段 = `
+    p.id, p.tenant_id, p.tenant_device_id, p.device_mac,
+    p.name, p.mobile, p.remark, p.is_placeholder, p.bound_at, p.recent_score,
+    p.created_at, p.updated_at,
+    td.id AS linked_tenant_device_id,
+    d.id AS linked_device_id,
+    d.mac AS linked_device_mac,
+    d.model AS linked_device_model,
+    d.name AS linked_device_name
+  `;
   const 查询患者语句 = 数据库.prepare(`
-    SELECT id, tenant_id, tenant_device_id, device_mac, name, mobile, remark, is_placeholder
-    FROM patients
-    WHERE id = ?
+    SELECT
+      p.id, p.tenant_id, p.tenant_device_id, p.device_mac,
+      p.name, p.mobile, p.remark, p.is_placeholder, p.bound_at, p.recent_score,
+      p.created_at, p.updated_at
+    FROM patients p
+    WHERE p.id = ?
+  `);
+  const 查询机构患者语句 = 数据库.prepare(`
+    SELECT ${患者关联查询字段}
+    FROM patients p
+    LEFT JOIN tenant_devices td ON td.id = p.tenant_device_id AND td.tenant_id = p.tenant_id
+    LEFT JOIN devices d ON d.id = td.device_id
+    WHERE p.id = ? AND p.tenant_id = ?
+  `);
+  const 机构患者列表语句 = 数据库.prepare(`
+    SELECT ${患者关联查询字段}
+    FROM patients p
+    LEFT JOIN tenant_devices td ON td.id = p.tenant_device_id AND td.tenant_id = p.tenant_id
+    LEFT JOIN devices d ON d.id = td.device_id
+    WHERE p.tenant_id = ?
+    ORDER BY p.id DESC
   `);
   const 更新患者外部手机号语句 = 数据库.prepare(`
     UPDATE patients
-    SET mobile = ?, is_placeholder = 0, updated_at = ?
+    SET mobile = ?, is_placeholder = 0, bound_at = COALESCE(bound_at, ?), updated_at = ?
     WHERE id = ? AND (mobile IS NOT ? OR is_placeholder <> 0)
+  `);
+  const 更新患者基本信息语句 = 数据库.prepare(`
+    UPDATE patients
+    SET name = ?, remark = ?, updated_at = ?
+    WHERE id = ? AND tenant_id = ?
+  `);
+  const 新增患者备注语句 = 数据库.prepare(`
+    INSERT INTO patient_remarks (tenant_id, patient_id, content, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?)
+  `);
+  const 删除机构患者语句 = 数据库.prepare(`
+    DELETE FROM patients
+    WHERE id = ? AND tenant_id = ?
   `);
   const 机构设备列表语句 = 数据库.prepare(`
     SELECT
@@ -771,8 +847,47 @@ export function 创建数据存储(数据目录) {
       }
     },
     更新患者外部手机号(编号, 手机号) {
-      更新患者外部手机号语句.run(手机号, 当前时间(), 编号, 手机号);
+      const 时间 = 当前时间();
+      更新患者外部手机号语句.run(手机号, 时间, 时间, 编号, 手机号);
       return 查询患者语句.get(编号);
+    },
+    查询机构患者(机构编号, 患者编号) {
+      return 查询机构患者语句.get(患者编号, 机构编号);
+    },
+    机构患者列表(机构编号) {
+      return 机构患者列表语句.all(机构编号);
+    },
+    更新机构患者(机构编号, 患者编号, 输入) {
+      const 原患者 = 查询机构患者语句.get(患者编号, 机构编号);
+      if (!原患者) return null;
+      const 时间 = 当前时间();
+      const 新姓名 = Object.hasOwn(输入, 'name') ? 输入.name : 原患者.name;
+      const 新备注 = Object.hasOwn(输入, 'remark') ? 输入.remark : 原患者.remark;
+      数据库.exec('BEGIN IMMEDIATE');
+      try {
+        更新患者基本信息语句.run(新姓名, 新备注, 时间, 患者编号, 机构编号);
+        if (Object.hasOwn(输入, 'remark') && 新备注.trim()) {
+          新增患者备注语句.run(机构编号, 患者编号, 新备注, 时间, 时间);
+        }
+        数据库.exec('COMMIT');
+      } catch (错误) {
+        数据库.exec('ROLLBACK');
+        throw 错误;
+      }
+      return 查询机构患者语句.get(患者编号, 机构编号);
+    },
+    删除机构患者(机构编号, 患者编号) {
+      const 目标 = 查询机构患者语句.get(患者编号, 机构编号);
+      if (!目标) return null;
+      数据库.exec('BEGIN IMMEDIATE');
+      try {
+        删除机构患者语句.run(患者编号, 机构编号);
+        数据库.exec('COMMIT');
+      } catch (错误) {
+        数据库.exec('ROLLBACK');
+        throw 错误;
+      }
+      return 目标;
     },
     机构设备列表(机构编号) {
       return 机构设备列表语句.all(机构编号);

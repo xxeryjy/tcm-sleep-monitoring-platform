@@ -8,7 +8,7 @@
     "build": "vite build",
     "start": "node server/index.js",
     "typecheck": "vue-tsc --noEmit",
-    "test:e2e": "npm run test:e2e:ticket-01 && npm run test:e2e:ticket-02 && npm run test:e2e:ticket-03 && npm run test:e2e:ticket-04 && npm run test:e2e:ticket-05 && npm run test:e2e:ticket-06 && npm run test:e2e:ticket-07 && npm run test:e2e:ticket-08 && npm run test:e2e:ticket-09 && npm run test:e2e:ticket-10 && npm run test:e2e:ticket-11",
+    "test:e2e": "npm run test:e2e:ticket-01 && npm run test:e2e:ticket-02 && npm run test:e2e:ticket-03 && npm run test:e2e:ticket-04 && npm run test:e2e:ticket-05 && npm run test:e2e:ticket-06 && npm run test:e2e:ticket-07 && npm run test:e2e:ticket-08 && npm run test:e2e:ticket-09 && npm run test:e2e:ticket-10 && npm run test:e2e:ticket-11 && npm run test:e2e:ticket-12",
     "test": "npm run build && npm run test:e2e",
     "test:e2e:ticket-01": "node tests/acceptance/platform-admin.e2e.mjs",
     "test:e2e:ticket-02": "node tests/acceptance/platform-operators.e2e.mjs",
@@ -21,7 +21,8 @@
     "lint": "eslint . --max-warnings 0",
     "test:e2e:ticket-08": "node tests/acceptance/institution-device-delete.e2e.mjs",
     "test:e2e:ticket-09": "node tests/acceptance/platform-device-delete.e2e.mjs",
-    "test:e2e:ticket-11": "node tests/acceptance/device-side-unbind.e2e.mjs"
+    "test:e2e:ticket-11": "node tests/acceptance/device-side-unbind.e2e.mjs",
+    "test:e2e:ticket-12": "node tests/acceptance/institution-patient-management.e2e.mjs"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.6",
