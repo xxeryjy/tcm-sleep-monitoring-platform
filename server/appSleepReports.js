@@ -72,6 +72,28 @@ function 解析翻身次数(原值) {
   return 原值;
 }
 
+function 转换本地分钟(毫秒, 时区) {
+  if (!Number.isFinite(毫秒)) return null;
+  const 时区文本 =
+    typeof 时区 === 'string' && 时区.trim() ? 时区.trim() : 'Asia/Shanghai';
+  try {
+    const 格式器 = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 时区文本,
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    });
+    const 片段 = 格式器.formatToParts(new Date(毫秒));
+    const 小时 = Number(片段.find((项) => 项.type === 'hour')?.value);
+    const 分钟 = Number(片段.find((项) => 项.type === 'minute')?.value);
+    if (!Number.isInteger(小时) || !Number.isInteger(分钟)) return null;
+    const 当日分钟 = 小时 * 60 + 分钟;
+    return 当日分钟 >= 0 && 当日分钟 <= 1439 ? 当日分钟 : null;
+  } catch {
+    return null;
+  }
+}
+
 function 计算时间差分钟(开始毫秒, 结束毫秒) {
   if (!Number.isFinite(开始毫秒) || !Number.isFinite(结束毫秒) || 结束毫秒 <= 开始毫秒) {
     return null;
@@ -165,17 +187,20 @@ export function 规范化睡眠报告(原始报告) {
     计算时间差分钟(上床毫秒, 离床毫秒) ??
     解析秒时长分钟(原始报告.tib ?? 详情?.tib);
   const 编号 = Number(原始报告.id ?? 0);
+  const 时区 = 原始报告.time_zone ?? 原始报告.timeZone ?? null;
   return {
     id: Number.isFinite(编号) ? 编号 : 0,
     day,
     mac,
-    timeZone: 原始报告.time_zone ?? 原始报告.timeZone ?? null,
+    timeZone: 时区,
     externalDeviceId: Number(原始报告.device_id ?? 原始报告.deviceId ?? 0) || null,
     externalUserId: Number(原始报告.user_id ?? 原始报告.userId ?? 0) || null,
     goBedMs: 上床毫秒,
     leaveBedMs: 离床毫秒,
     sleepStartMs: 入睡毫秒,
     sleepEndMs: 睡醒毫秒,
+    goBedMinute: 转换本地分钟(上床毫秒, 时区),
+    leaveBedMinute: 转换本地分钟(离床毫秒, 时区),
     durationMinutes: 睡眠窗口分钟,
     sleepMinutes: 睡眠分钟,
     tibMinutes: 在床分钟,

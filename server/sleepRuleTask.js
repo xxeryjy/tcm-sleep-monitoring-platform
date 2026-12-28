@@ -166,6 +166,8 @@ function 是规范化报告(报告) {
     'tibMinutes',
     'turnCount',
     'sleepStartMs',
+    'goBedMinute',
+    'leaveBedMinute',
   ].some((键) => Object.hasOwn(报告, 键));
 }
 
@@ -286,6 +288,8 @@ function 取得指标均值(报告, 指标键) {
   if (指标键 === 'turnFrequency') return 计算翻身频率(报告);
   if (指标键 === 'sleepDuration') return 取得有效睡眠分钟(报告);
   if (指标键 === 'sleepEfficiency') return 计算睡眠效率(报告);
+  if (指标键 === 'goBedMinute') return 取得有效时间分钟(报告.goBedMinute);
+  if (指标键 === 'leaveBedMinute') return 取得有效时间分钟(报告.leaveBedMinute);
   const 指标 = 报告[指标键];
   const 数值 = Number(指标?.mean);
   return 指标 && Number.isFinite(数值) ? 数值 : null;
@@ -376,6 +380,127 @@ function 汇总任一命中分支(证据列表) {
     return { result: null, state: 'UNKNOWN' };
   }
   return { result: false, state: 'MISS' };
+}
+
+const 一日分钟数 = 1440;
+const 半日分钟数 = 720;
+const 圆周率二倍 = Math.PI * 2;
+
+function 取得有效时间分钟(原值) {
+  const 数值 = 取有限数(原值);
+  if (数值 === null || 数值 < 0 || 数值 > 1439) return null;
+  return 数值;
+}
+
+function 环形差(目标分钟, 基准分钟) {
+  let 差值 = (目标分钟 - 基准分钟) % 一日分钟数;
+  if (差值 > 半日分钟数) 差值 -= 一日分钟数;
+  if (差值 <= -半日分钟数) 差值 += 一日分钟数;
+  return 差值;
+}
+
+function 环形中位数(分钟列表) {
+  if (!分钟列表.length) return null;
+  let 正弦和 = 0;
+  let 余弦和 = 0;
+  for (const 分钟 of 分钟列表) {
+    const 角度 = (分钟 / 一日分钟数) * 圆周率二倍;
+    正弦和 += Math.sin(角度);
+    余弦和 += Math.cos(角度);
+  }
+  const 参考角 =
+    Math.hypot(正弦和, 余弦和) < 1e-12
+      ? (分钟列表[0] / 一日分钟数) * 圆周率二倍
+      : Math.atan2(正弦和, 余弦和);
+  const 参考分钟 = ((参考角 / 圆周率二倍) * 一日分钟数 + 一日分钟数) % 一日分钟数;
+  const 展开值 = 分钟列表.map((分钟) => 参考分钟 + 环形差(分钟, 参考分钟));
+  const 中位分钟 = 中位数(展开值);
+  return ((中位分钟 % 一日分钟数) + 一日分钟数) % 一日分钟数;
+}
+
+function 计算环形基线门槛(历史值列表, 最低变化量) {
+  const 历史值 = (Array.isArray(历史值列表) ? 历史值列表 : [])
+    .map(取得有效时间分钟)
+    .filter((数值) => 数值 !== null);
+  if (历史值.length < 最少有效历史夜晚) {
+    return {
+      baselineCount: 历史值.length,
+      baseline: null,
+      scale: null,
+      limit: null,
+      reason: 'baseline',
+    };
+  }
+  const 基线 = 环形中位数(历史值);
+  const 绝对偏差 = 历史值.map((数值) => Math.abs(环形差(数值, 基线)));
+  const 波动值 = 1.4826 * 中位数(绝对偏差);
+  const 最低值 = Number.isFinite(Number(最低变化量)) ? Number(最低变化量) : 0;
+  return {
+    baselineCount: 历史值.length,
+    baseline: 基线,
+    scale: 波动值,
+    limit: Math.max(最低值, 2 * 波动值),
+    reason: null,
+  };
+}
+
+function 评估环形方向分支({
+  指标编码,
+  指标名称,
+  方向,
+  最低变化量,
+  最近值列表,
+  历史值列表,
+}) {
+  const 门槛 = 计算环形基线门槛(历史值列表, 最低变化量);
+  const 当前值 = 取得有效时间分钟(最近值列表?.[0]);
+  const 方向数 = 方向 === 'DOWN' ? -1 : 1;
+  const 差值 = 当前值 === null || 门槛.baseline === null
+    ? null
+    : 环形差(当前值, 门槛.baseline);
+  const 证据 = {
+    tag: `${指标编码}:${方向数}:${Number(最低变化量)}:1`,
+    indicatorCode: 指标编码,
+    indicatorName: 指标名称,
+    direction: 方向,
+    windowNights: 1,
+    baselineCount: 门槛.baselineCount,
+    needed: 1,
+    recent: [当前值],
+    baseline: 门槛.baseline,
+    scale: 门槛.scale,
+    limit: 门槛.limit,
+    delta: [差值],
+    reason: 门槛.reason,
+    met: null,
+  };
+  if (门槛.reason === 'baseline') return 证据;
+  if (当前值 === null) return { ...证据, reason: 'coverage' };
+  return {
+    ...证据,
+    reason: null,
+    met: 方向数 * 差值 >= 门槛.limit - 判断容差,
+  };
+}
+
+function 评估环形分支集合({
+  按日,
+  计算日,
+  指标键,
+  指标编码,
+  指标名称,
+  分支配置,
+}) {
+  return 分支配置.map((配置) =>
+    评估环形方向分支({
+      指标编码,
+      指标名称,
+      方向: 配置.方向,
+      最低变化量: 配置.最低变化量,
+      最近值列表: 取得最近窗口指标值(按日, 计算日, 指标键, 1),
+      历史值列表: 取得基线窗口指标值(按日, 计算日, 指标键, 1),
+    }),
+  );
 }
 
 function 按MAC日期去重(报告列表) {
@@ -678,6 +803,89 @@ export function 评估H09({ 计算日, 报告列表 = [] } = {}) {
   };
 }
 
+export function 评估H10({ 计算日, 报告列表 = [] } = {}) {
+  const 按日 = 建立按日报告映射(报告列表);
+  const 当前报告 = 按日.get(计算日) ?? null;
+  const 证据 = [
+    ...评估环形分支集合({
+      按日,
+      计算日,
+      指标键: 'goBedMinute',
+      指标编码: 'B',
+      指标名称: '上床时间',
+      分支配置: [
+        { 方向: 'UP', 最低变化量: 90 },
+        { 方向: 'DOWN', 最低变化量: 90 },
+      ],
+    }),
+    ...评估环形分支集合({
+      按日,
+      计算日,
+      指标键: 'leaveBedMinute',
+      指标编码: 'W',
+      指标名称: '离床时间',
+      分支配置: [
+        { 方向: 'UP', 最低变化量: 90 },
+        { 方向: 'DOWN', 最低变化量: 90 },
+      ],
+    }),
+  ];
+  const 汇总 = 汇总任一命中分支(证据);
+  return {
+    ...汇总,
+    evidence: 证据,
+    breaches: 汇总.result === true ? 构建越界证据(证据) : [],
+    currentReportId: 当前报告?.id ?? null,
+  };
+}
+
+export function 评估H11({ 计算日, 报告列表 = [] } = {}) {
+  const 按日 = 建立按日报告映射(报告列表);
+  const 当前报告 = 按日.get(计算日) ?? null;
+  const 证据 = [
+    ...评估指标分支集合({
+      按日,
+      计算日,
+      指标键: 'heartRate',
+      指标编码: 'H',
+      指标名称: '夜间平均心率',
+      分支配置: [
+        { 方向: 'UP', 最低变化量: 4, 窗口晚数: 3 },
+        { 方向: 'DOWN', 最低变化量: 4, 窗口晚数: 3 },
+      ],
+    }),
+    ...评估指标分支集合({
+      按日,
+      计算日,
+      指标键: 'respiratoryRate',
+      指标编码: 'R',
+      指标名称: '夜间平均呼吸频率',
+      分支配置: [
+        { 方向: 'UP', 最低变化量: 1.5, 窗口晚数: 3 },
+        { 方向: 'DOWN', 最低变化量: 1.5, 窗口晚数: 3 },
+      ],
+    }),
+    ...评估指标分支集合({
+      按日,
+      计算日,
+      指标键: 'sleepDuration',
+      指标编码: 'S',
+      指标名称: '睡眠时长',
+      分支配置: [
+        { 方向: 'UP', 最低变化量: 60, 窗口晚数: 3 },
+        { 方向: 'DOWN', 最低变化量: 60, 窗口晚数: 3 },
+      ],
+    }),
+  ];
+  const 汇总 = 汇总任一命中分支(证据);
+  return {
+    ...汇总,
+    evidence: 证据,
+    breaches: 汇总.result === true ? 构建越界证据(证据) : [],
+    currentReportId: 当前报告?.id ?? null,
+  };
+}
+
 const 默认规则评估器 = {
   H01: 评估H01,
   H02: 评估H02,
@@ -688,6 +896,8 @@ const 默认规则评估器 = {
   H07: 评估H07,
   H08: 评估H08,
   H09: 评估H09,
+  H10: 评估H10,
+  H11: 评估H11,
   H12: 评估H12,
 };
 
