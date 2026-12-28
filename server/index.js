@@ -8,6 +8,7 @@ import multipart from '@fastify/multipart';
 import fastifyStatic from '@fastify/static';
 import Fastify from 'fastify';
 import { 创建数据存储, 校验密码 } from './database.js';
+import { 异常规则目录, 查询异常规则定义 } from './abnormalRules.js';
 import { 读取外部绑定契约, 转换最后在线时间 } from './externalBindings.js';
 import { 读取日报契约, 转换上海日期, 选择绑定后最新日报 } from './appDayReports.js';
 
@@ -96,6 +97,30 @@ function 转换为预设标签(记录) {
     used: Boolean(记录.used_at),
     createdAt: 记录.created_at,
     updatedAt: 记录.updated_at,
+  };
+}
+
+function 构建机构异常规则视图(机构编号) {
+  const 配置映射 = new Map(
+    存储.机构异常规则配置列表(机构编号).map((配置) => [配置.rule_code, 配置]),
+  );
+  const items = 异常规则目录.map((定义) => {
+    const 配置 = 配置映射.get(定义.code) ?? null;
+    return {
+      ...定义,
+      metrics: [...定义.metrics],
+      enabled: 配置 ? Boolean(配置.enabled) : true,
+      configured: Boolean(配置),
+    };
+  });
+  const enabled = items.filter((规则) => 规则.enabled).length;
+  return {
+    items,
+    summary: {
+      total: items.length,
+      enabled,
+      disabled: items.length - enabled,
+    },
   };
 }
 
@@ -1170,6 +1195,25 @@ async function 获取机构患者分页(机构编号, 查询 = {}) {
 }
 const 允许的标签色系 = new Set(['green', 'red']);
 
+function 校验异常规则开关输入(请求体) {
+  if (!请求体 || typeof 请求体 !== 'object' || Array.isArray(请求体)) {
+    throw new 业务错误(400, 'VALIDATION_ERROR', '请提交异常规则开关信息');
+  }
+  const 字段错误 = {};
+  for (const 字段 of Object.keys(请求体)) {
+    if (字段 !== 'enabled') 字段错误[字段] = '异常规则只允许修改开关状态，不能修改阈值或其他字段';
+  }
+  if (!Object.hasOwn(请求体, 'enabled')) {
+    字段错误.enabled = '请选择开启或关闭规则';
+  } else if (typeof 请求体.enabled !== 'boolean') {
+    字段错误.enabled = '规则开关必须为布尔值';
+  }
+  if (Object.keys(字段错误).length) {
+    throw new 业务错误(400, 'VALIDATION_ERROR', '请检查异常规则开关信息', 字段错误);
+  }
+  return { enabled: 请求体.enabled };
+}
+
 function 校验患者标签输入(请求体) {
   if (!请求体 || typeof 请求体 !== 'object' || Array.isArray(请求体)) {
     throw new 业务错误(400, 'VALIDATION_ERROR', '请提交患者标签信息');
@@ -2173,6 +2217,57 @@ app.delete(
       });
     }
     return { id: 标签编号, deleted: true, tenantId: 机构编号 };
+  },
+);
+app.get(
+  '/api/tenants/:id/abnormal-rules',
+  { preHandler: 要求角色('super_admin') },
+  async (request, reply) => {
+    const 机构编号 = Number(request.params.id);
+    if (!Number.isInteger(机构编号) || 机构编号 <= 0 || !存储.查询机构(机构编号)) {
+      return reply.code(404).send({ code: 'TENANT_NOT_FOUND', message: '机构不存在' });
+    }
+    return 构建机构异常规则视图(机构编号);
+  },
+);
+
+app.patch(
+  '/api/tenants/:id/abnormal-rules/:ruleCode',
+  { preHandler: 要求角色('super_admin') },
+  async (request, reply) => {
+    const 机构编号 = Number(request.params.id);
+    if (!Number.isInteger(机构编号) || 机构编号 <= 0 || !存储.查询机构(机构编号)) {
+      return reply.code(404).send({ code: 'TENANT_NOT_FOUND', message: '机构不存在' });
+    }
+    const 规则编号 = String(request.params.ruleCode ?? '').trim().toUpperCase();
+    const 规则定义 = 查询异常规则定义(规则编号);
+    if (!规则定义) {
+      return reply.code(404).send({
+        code: 'ABNORMAL_RULE_NOT_FOUND',
+        message: '异常规则编码不存在，不能新增或修改未知规则',
+      });
+    }
+    const 输入 = 校验异常规则开关输入(request.body);
+    存储.保存机构异常规则配置(机构编号, 规则编号, 输入.enabled);
+    const 视图 = 构建机构异常规则视图(机构编号);
+    存储.写入审计记录({
+      actorUserId: request.当前用户.id,
+      actorAccount: request.当前用户.mobile || request.当前用户.username,
+      actorRole: request.当前用户.role,
+      action: 'platform.abnormal_rule.updated',
+      targetType: 'tenant_abnormal_rule',
+      targetId: 机构编号,
+      targetAccount: 规则编号,
+      details: {
+        tenantId: 机构编号,
+        ruleCode: 规则编号,
+        enabled: 输入.enabled,
+      },
+    });
+    return {
+      item: 视图.items.find((规则) => 规则.code === 规则编号),
+      summary: 视图.summary,
+    };
   },
 );
 app.get('/api/tenants/:id/accounts', { preHandler: 要求角色('super_admin', 'platform_operator') }, async (request, reply) => {

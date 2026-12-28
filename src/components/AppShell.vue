@@ -23,6 +23,7 @@ const 账号标记 = computed(() => (是超级管理员.value ? '管' : '运'));
         <RouterLink to="/devices">设备目录</RouterLink>
         <RouterLink to="/patients">患者管理</RouterLink>
         <RouterLink to="/preset-tags">标签模板</RouterLink>
+        <RouterLink v-if="是超级管理员" to="/abnormal-rules">异常规则</RouterLink>
         <RouterLink v-if="是超级管理员" to="/platform-users">平台账号</RouterLink>
         <RouterLink v-if="是超级管理员" to="/audit-logs">操作审计</RouterLink>
       </nav>

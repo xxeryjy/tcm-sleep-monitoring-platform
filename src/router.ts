@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router';
 import AppShell from './components/AppShell.vue';
 import { 当前用户, 确认登录状态 } from './auth';
 import type { UserRole } from './types';
+import AbnormalRulesView from './views/AbnormalRulesView.vue';
 import AuditLogView from './views/AuditLogView.vue';
 import ChangePasswordView from './views/ChangePasswordView.vue';
 import DeviceCatalogView from './views/DeviceCatalogView.vue';
@@ -68,6 +69,12 @@ const 路由 = createRouter({
           name: 'preset-tags',
           component: PlatformPresetTagsView,
           meta: { roles: ['super_admin', 'platform_operator'] },
+        },
+        {
+          path: 'abnormal-rules',
+          name: 'abnormal-rules',
+          component: AbnormalRulesView,
+          meta: { roles: ['super_admin'] },
         },
         {
           path: 'platform-users',

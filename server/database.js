@@ -171,6 +171,15 @@ export function 创建数据存储(数据目录) {
       FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE CASCADE
     );
 
+    CREATE TABLE IF NOT EXISTS tenant_abnormal_rule_configs (
+      tenant_id INTEGER NOT NULL,
+      rule_code TEXT NOT NULL,
+      enabled INTEGER NOT NULL CHECK (enabled IN (0, 1)),
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (tenant_id, rule_code),
+      FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
+    );
+
     CREATE TABLE IF NOT EXISTS tenant_users (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       tenant_id INTEGER NOT NULL,
@@ -218,6 +227,7 @@ export function 创建数据存储(数据目录) {
     CREATE INDEX IF NOT EXISTS idx_patient_preset_tags_preset_tag_id ON patient_preset_tags(preset_tag_id);
     CREATE INDEX IF NOT EXISTS idx_patient_custom_tags_patient_id ON patient_custom_tags(patient_id);
     CREATE INDEX IF NOT EXISTS idx_patient_custom_tags_tenant_id ON patient_custom_tags(tenant_id);
+    CREATE INDEX IF NOT EXISTS idx_tenant_abnormal_rule_configs_tenant_id ON tenant_abnormal_rule_configs(tenant_id);
   `);
 
   // 兼容 Ticket 01 已创建的数据库，只补充本 Ticket 所需字段。
@@ -590,6 +600,19 @@ export function 创建数据存储(数据目录) {
   const 新增患者自定义标签语句 = 数据库.prepare(`
     INSERT INTO patient_custom_tags (tenant_id, patient_id, name, created_at, updated_at)
     VALUES (?, ?, ?, ?, ?)
+  `);
+  const 机构异常规则配置列表语句 = 数据库.prepare(`
+    SELECT rule_code, enabled, updated_at
+    FROM tenant_abnormal_rule_configs
+    WHERE tenant_id = ?
+    ORDER BY rule_code ASC
+  `);
+  const 保存机构异常规则配置语句 = 数据库.prepare(`
+    INSERT INTO tenant_abnormal_rule_configs (tenant_id, rule_code, enabled, updated_at)
+    VALUES (?, ?, ?, ?)
+    ON CONFLICT(tenant_id, rule_code) DO UPDATE SET
+      enabled = excluded.enabled,
+      updated_at = excluded.updated_at
   `);
 
   const 写入审计语句 = 数据库.prepare(`
@@ -1298,6 +1321,14 @@ export function 创建数据存储(数据目录) {
     },
     删除未使用机构预设标签(机构编号, 标签编号) {
       return 删除未使用机构预设标签语句.run(标签编号, 机构编号).changes > 0;
+    },
+    机构异常规则配置列表(机构编号) {
+      return 机构异常规则配置列表语句.all(机构编号);
+    },
+    保存机构异常规则配置(机构编号, 规则编号, enabled) {
+      const 时间 = 当前时间();
+      保存机构异常规则配置语句.run(机构编号, 规则编号, enabled ? 1 : 0, 时间);
+      return { rule_code: 规则编号, enabled: enabled ? 1 : 0, updated_at: 时间 };
     },
     创建机构(机构) {
       const 时间 = 当前时间();

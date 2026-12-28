@@ -353,3 +353,32 @@ export interface PresetTagInput {
   sortOrder: number;
   enabled: boolean;
 }
+
+export interface AbnormalRule {
+  code: string;
+  eventCode: string;
+  name: string;
+  logicSummary: string;
+  metrics: string[];
+  dataPrerequisites: string;
+  triggerCondition: string;
+  cautions: string;
+  enabled: boolean;
+  configured: boolean;
+}
+
+export interface AbnormalRuleSummary {
+  total: number;
+  enabled: number;
+  disabled: number;
+}
+
+export interface AbnormalRuleListResponse {
+  items: AbnormalRule[];
+  summary: AbnormalRuleSummary;
+}
+
+export interface AbnormalRuleUpdateResponse {
+  item: AbnormalRule;
+  summary: AbnormalRuleSummary;
+}

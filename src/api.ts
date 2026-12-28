@@ -27,6 +27,8 @@ import type {
   TenantPatientResponse,
   PlatformPatientDeleteResponse,
   PatientReportEntryResponse,
+  AbnormalRuleListResponse,
+  AbnormalRuleUpdateResponse,
   PresetTagDeleteResponse,
   PresetTagInput,
   PresetTagListResponse,
@@ -404,6 +406,21 @@ export function 删除机构预设标签(机构编号: number, 标签编号: num
     method: 'DELETE',
   });
 }
+export function 获取机构异常规则(机构编号: number) {
+  return 请求<AbnormalRuleListResponse>(`/api/tenants/${机构编号}/abnormal-rules`);
+}
+
+export function 更新机构异常规则(机构编号: number, 规则编号: string, enabled: boolean) {
+  return 请求<AbnormalRuleUpdateResponse>(
+    `/api/tenants/${机构编号}/abnormal-rules/${规则编号}`,
+    {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled }),
+    },
+  );
+}
+
 export function 获取审计记录() {
   return 请求<AuditLogListResponse>('/api/audit-logs');
 }
