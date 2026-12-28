@@ -126,6 +126,41 @@ export interface TenantWorkbenchOverviewResponse {
   reportData: ExternalDataState;
 }
 
+export interface PlatformWorkbenchSummary {
+  institutions: number;
+  deviceTotal: number;
+  onlineDevices: number;
+  onlineRate: number | null;
+  effectiveMonitoringPatients: number;
+  unreadAbnormalEvents: number;
+}
+
+export interface PlatformTenantOverview {
+  tenantId: number;
+  fullName: string;
+  shortName: string;
+  status: TenantStatus;
+  createdAt: string;
+  deviceTotal: number;
+  onlineDevices: number;
+  onlineRate: number | null;
+  boundPatients: number;
+  unreadAbnormalEvents: number;
+}
+
+export interface PlatformWorkbenchTrendPoint {
+  date: string;
+  count: number;
+}
+
+export interface PlatformWorkbenchOverviewResponse {
+  summary: PlatformWorkbenchSummary;
+  topTenants: PlatformTenantOverview[];
+  trend: PlatformWorkbenchTrendPoint[];
+  degraded: boolean;
+  externalData: ExternalDataState;
+}
+
 export interface AuditLogListResponse {
   items: AuditLog[];
 }

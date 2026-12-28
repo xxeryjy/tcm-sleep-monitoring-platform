@@ -548,11 +548,7 @@ function 写入异常事件审计(request, action, 事件, details) {
   });
 }
 
-async function 读取并同步机构设备(机构编号) {
-  const 契约 = await 读取外部绑定契约({
-    来源: 外部绑定来源,
-    默认文件: 默认外部绑定文件,
-  });
+function 同步机构设备(机构编号, 契约) {
   if (契约.status === 'ok') {
     for (const 记录 of 存储.机构设备列表(机构编号)) {
       const 绑定 = 契约.bindings.get(记录.mac);
@@ -583,7 +579,15 @@ async function 读取并同步机构设备(机构编号) {
       }
     }
   }
-  return { 契约, 记录列表: 存储.机构设备列表(机构编号) };
+  return 存储.机构设备列表(机构编号);
+}
+
+async function 读取并同步机构设备(机构编号) {
+  const 契约 = await 读取外部绑定契约({
+    来源: 外部绑定来源,
+    默认文件: 默认外部绑定文件,
+  });
+  return { 契约, 记录列表: 同步机构设备(机构编号, 契约) };
 }
 
 function 转换为平台账号(记录) {
@@ -1799,6 +1803,93 @@ app.get('/api/tenant/workspace', { preHandler: 要求角色('tenant_admin', 'ten
     disclaimer: '监测数据仅供参考，不作为临床诊断依据',
   };
 });
+
+function 计算在线率(在线设备数, 设备总数) {
+  if (设备总数 <= 0) return null;
+  return Math.round((在线设备数 / 设备总数) * 1000) / 10;
+}
+
+function 比较平台Top机构(左, 右) {
+  if (左.onlineDevices !== 右.onlineDevices) return 右.onlineDevices - 左.onlineDevices;
+  if (左.boundPatients !== 右.boundPatients) return 右.boundPatients - 左.boundPatients;
+  const 左注册时间 = Date.parse(左.createdAt);
+  const 右注册时间 = Date.parse(右.createdAt);
+  if (Number.isFinite(左注册时间) && Number.isFinite(右注册时间) && 左注册时间 !== 右注册时间) {
+    return 右注册时间 - 左注册时间;
+  }
+  return 右.tenantId - 左.tenantId;
+}
+
+async function 构建平台工作台概览() {
+  const 机构列表 = 存储.机构列表();
+  const 绑定契约 = await 读取外部绑定契约({
+    来源: 外部绑定来源,
+    默认文件: 默认外部绑定文件,
+  });
+  const 监测日期 = 转换上海日期(new Date().toISOString());
+  const 机构统计列表 = [];
+  const 全部异常 = [];
+  let 平台设备总数 = 0;
+  let 平台在线设备数 = 0;
+  let 有效在监患者数 = 0;
+  let 平台未读异常数 = 0;
+
+  for (const 机构 of 机构列表) {
+    const 设备记录 = 同步机构设备(机构.id, 绑定契约);
+    const 设备列表 = 设备记录.map((记录) => 转换为机构设备(记录, 绑定契约));
+    const 在线设备数 = 设备列表.filter((设备) => 设备.onlineStatus === 'online').length;
+    const 绑定患者数 = new Set(
+      设备记录
+        .filter((记录) => 记录.patient_id != null && !记录.patient_is_placeholder)
+        .map((记录) => Number(记录.patient_id)),
+    ).size;
+    const 机构异常 = 存储.机构异常事件列表(机构.id).map(转换为机构异常事件);
+    const 未读异常数 = 机构异常.filter((事件) => !事件.isRead).length;
+    平台设备总数 += 设备列表.length;
+    平台在线设备数 += 在线设备数;
+    有效在监患者数 += 绑定患者数;
+    平台未读异常数 += 未读异常数;
+    全部异常.push(...机构异常);
+    机构统计列表.push({
+      tenantId: 机构.id,
+      fullName: 机构.full_name,
+      shortName: 机构.short_name,
+      status: 机构.status,
+      createdAt: 机构.created_at,
+      deviceTotal: 设备列表.length,
+      onlineDevices: 在线设备数,
+      onlineRate: 计算在线率(在线设备数, 设备列表.length),
+      boundPatients: 绑定患者数,
+      unreadAbnormalEvents: 未读异常数,
+    });
+  }
+
+  const 趋势日期 = Array.from({ length: 7 }, (_, 索引) => 偏移上海日期(监测日期, 索引 - 6));
+  const 日期计数 = new Map();
+  for (const 事件 of 全部异常) {
+    日期计数.set(事件.evalDate, (日期计数.get(事件.evalDate) ?? 0) + 1);
+  }
+  return {
+    summary: {
+      institutions: 机构列表.length,
+      deviceTotal: 平台设备总数,
+      onlineDevices: 平台在线设备数,
+      onlineRate: 计算在线率(平台在线设备数, 平台设备总数),
+      effectiveMonitoringPatients: 有效在监患者数,
+      unreadAbnormalEvents: 平台未读异常数,
+    },
+    topTenants: [...机构统计列表].sort(比较平台Top机构).slice(0, 10),
+    trend: 趋势日期.map((日期) => ({ date: 日期, count: 日期计数.get(日期) ?? 0 })),
+    degraded: 绑定契约.status !== 'ok',
+    externalData: 转换外部数据状态(绑定契约),
+  };
+}
+
+app.get(
+  '/api/platform/workbench/overview',
+  { preHandler: 要求角色('super_admin', 'platform_operator') },
+  async () => await 构建平台工作台概览(),
+);
 
 app.get(
   '/api/tenant/workbench/overview',

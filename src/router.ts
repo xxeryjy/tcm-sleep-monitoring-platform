@@ -6,6 +6,7 @@ import AbnormalRulesView from './views/AbnormalRulesView.vue';
 import AuditLogView from './views/AuditLogView.vue';
 import ChangePasswordView from './views/ChangePasswordView.vue';
 import DeviceCatalogView from './views/DeviceCatalogView.vue';
+import PlatformWorkbenchView from './views/PlatformWorkbenchView.vue';
 import LoginView from './views/LoginView.vue';
 import PlatformAccountFormView from './views/PlatformAccountFormView.vue';
 import PlatformAccountListView from './views/PlatformAccountListView.vue';
@@ -35,6 +36,12 @@ const 路由 = createRouter({
       meta: { requiresAuth: true },
       children: [
         { path: '', redirect: '/tenants' },
+        {
+          path: 'workbench',
+          name: 'platform-workbench',
+          component: PlatformWorkbenchView,
+          meta: { roles: ['super_admin', 'platform_operator'] },
+        },
         {
           path: 'devices',
           name: 'devices',

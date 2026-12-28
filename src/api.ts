@@ -3,6 +3,7 @@ import type {
   LoginResponse,
   MeResponse,
   PlatformAccountListResponse,
+  PlatformWorkbenchOverviewResponse,
   PlatformAccountResponse,
   PlatformRole,
   AccountStatus,
@@ -112,6 +113,10 @@ export function 修改密码(currentPassword: string, newPassword: string) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ currentPassword, newPassword }),
   });
+}
+
+export function 获取平台工作台概览() {
+  return 请求<PlatformWorkbenchOverviewResponse>('/api/platform/workbench/overview');
 }
 
 export function 获取机构列表() {

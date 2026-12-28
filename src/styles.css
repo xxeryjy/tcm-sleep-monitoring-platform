@@ -2606,3 +2606,197 @@ img {
     flex: 1;
   }
 }
+
+/* Ticket 26：平台工作台与多机构运营总览 */
+.platform-workbench-page {
+  display: grid;
+  gap: 20px;
+}
+
+.platform-workbench-page .page-heading {
+  margin-bottom: 0;
+}
+
+.platform-workbench-page > .alert {
+  margin: 0;
+}
+
+.platform-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.platform-kpi {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 22px;
+}
+
+.platform-kpi-label {
+  color: var(--muted);
+  font-size: 0.88rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.platform-kpi-value {
+  color: #263c36;
+  font-size: clamp(2rem, 4vw, 2.8rem);
+  font-weight: 800;
+  line-height: 1;
+}
+
+.platform-kpi-value small {
+  margin-left: 5px;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.platform-kpi-rate {
+  color: var(--jade);
+  font-size: 0.92rem;
+  font-weight: 800;
+}
+
+.platform-kpi-subtext {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.platform-kpi-alert {
+  border-color: rgba(181, 72, 54, 0.48);
+  background:
+    linear-gradient(145deg, rgba(181, 72, 54, 0.12), transparent 62%),
+    var(--paper);
+}
+
+.platform-kpi-alert .platform-kpi-value {
+  color: var(--cinnabar-dark);
+}
+
+.platform-panel {
+  min-width: 0;
+  padding: 22px;
+}
+
+.platform-panel-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.platform-panel-heading h2 {
+  margin: 0;
+  font-family: "STKaiti", "KaiTi", "Microsoft YaHei", serif;
+  font-size: 1.42rem;
+  font-weight: 600;
+}
+
+.platform-panel-heading .helper-text {
+  margin-top: 4px;
+}
+
+.platform-panel .state-box {
+  min-height: 190px;
+}
+
+.platform-top-table {
+  min-width: 920px;
+}
+
+.platform-rank {
+  width: 28px;
+  height: 28px;
+  display: inline-grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--muted);
+  background: #f8f4eb;
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.platform-rank-top {
+  border-color: rgba(181, 72, 54, 0.32);
+  color: var(--cinnabar-dark);
+  background: #f9e9e4;
+}
+
+.platform-trend-empty {
+  margin-bottom: 4px;
+}
+
+.platform-trend-bars {
+  min-height: 250px;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(64px, 1fr));
+  align-items: stretch;
+  gap: clamp(10px, 2vw, 24px);
+  margin: 12px 0 0;
+  padding: 12px 8px 0;
+  overflow-x: auto;
+  list-style: none;
+}
+
+.platform-trend-bar {
+  min-width: 64px;
+  display: grid;
+  grid-template-rows: 22px 168px 24px;
+  gap: 8px;
+  align-items: end;
+  color: var(--muted);
+  text-align: center;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.platform-trend-value {
+  color: #35463f;
+  font-size: 0.86rem;
+  font-weight: 800;
+}
+
+.platform-trend-track {
+  height: 168px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  border-bottom: 1px solid var(--line-strong);
+  background: linear-gradient(to top, rgba(47, 106, 93, 0.04), transparent 70%);
+}
+
+.platform-trend-column {
+  width: min(58%, 44px);
+  min-height: 0;
+  border-radius: 8px 8px 0 0;
+  background: linear-gradient(180deg, #4d8172, var(--jade));
+  box-shadow: 0 5px 16px rgba(47, 106, 93, 0.16);
+}
+
+.platform-trend-date {
+  white-space: nowrap;
+}
+
+@media (max-width: 1080px) {
+  .platform-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
+  .platform-kpis {
+    grid-template-columns: 1fr;
+  }
+
+  .platform-panel-heading {
+    flex-direction: column;
+  }
+}
