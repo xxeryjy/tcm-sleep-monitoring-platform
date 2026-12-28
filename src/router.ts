@@ -3,6 +3,7 @@ import AppShell from './components/AppShell.vue';
 import { 当前用户, 确认登录状态 } from './auth';
 import type { UserRole } from './types';
 import AbnormalRulesView from './views/AbnormalRulesView.vue';
+import AccountPasswordView from './views/AccountPasswordView.vue';
 import AuditLogView from './views/AuditLogView.vue';
 import ChangePasswordView from './views/ChangePasswordView.vue';
 import DeviceCatalogView from './views/DeviceCatalogView.vue';
@@ -108,37 +109,42 @@ const 路由 = createRouter({
           component: AuditLogView,
           meta: { roles: ['super_admin'] },
         },
+        {
+          path: 'tenant',
+          name: 'tenant-workspace',
+          component: TenantWorkspaceView,
+          meta: { roles: ['tenant_admin', 'tenant_viewer'] },
+        },
+        {
+          path: 'tenant/devices',
+          name: 'tenant-devices',
+          component: TenantDevicesView,
+          meta: { roles: ['tenant_admin', 'tenant_viewer'] },
+        },
+        {
+          path: 'tenant/patients',
+          name: 'tenant-patients',
+          component: TenantPatientsView,
+          meta: { roles: ['tenant_admin', 'tenant_viewer'] },
+        },
+        {
+          path: 'tenant/abnormal-events',
+          name: 'tenant-abnormal-events',
+          component: TenantAbnormalEventsView,
+          meta: { roles: ['tenant_admin', 'tenant_viewer'] },
+        },
+        {
+          path: 'tenant/accounts',
+          name: 'tenant-accounts',
+          component: TenantAccountListView,
+          meta: { roles: ['tenant_admin'] },
+        },
+        {
+          path: 'account/password',
+          name: 'account-password',
+          component: AccountPasswordView,
+        },
       ],
-    },
-    {
-      path: '/tenant',
-      name: 'tenant-workspace',
-      component: TenantWorkspaceView,
-      meta: { requiresAuth: true, roles: ['tenant_admin', 'tenant_viewer'] },
-    },
-    {
-      path: '/tenant/devices',
-      name: 'tenant-devices',
-      component: TenantDevicesView,
-      meta: { requiresAuth: true, roles: ['tenant_admin', 'tenant_viewer'] },
-    },
-    {
-      path: '/tenant/patients',
-      name: 'tenant-patients',
-      component: TenantPatientsView,
-      meta: { requiresAuth: true, roles: ['tenant_admin', 'tenant_viewer'] },
-    },
-    {
-      path: '/tenant/abnormal-events',
-      name: 'tenant-abnormal-events',
-      component: TenantAbnormalEventsView,
-      meta: { requiresAuth: true, roles: ['tenant_admin', 'tenant_viewer'] },
-    },
-    {
-      path: '/tenant/accounts',
-      name: 'tenant-accounts',
-      component: TenantAccountListView,
-      meta: { requiresAuth: true, roles: ['tenant_admin'] },
     },
     {
       path: '/change-password',

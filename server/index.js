@@ -1659,6 +1659,17 @@ app.get('/api/auth/me', { preHandler: 要求已登录 }, async (request) => ({
   user: request.当前用户,
 }));
 
+app.post('/api/auth/logout', { preHandler: 要求已登录 }, async (request, reply) => {
+  const 会话令牌 = request.cookies.tcm_session;
+  if (['super_admin', 'platform_operator'].includes(request.当前用户.role)) {
+    存储.清除会话(会话令牌);
+  } else {
+    存储.清除机构用户会话(会话令牌);
+  }
+  reply.clearCookie('tcm_session', { path: '/' });
+  return { ok: true };
+});
+
 app.post('/api/auth/change-password', { preHandler: 要求已登录 }, async (request, reply) => {
   const 是平台账号 = ['super_admin', 'platform_operator'].includes(request.当前用户.role);
   const 是机构账号 = ['tenant_admin', 'tenant_viewer'].includes(request.当前用户.role);

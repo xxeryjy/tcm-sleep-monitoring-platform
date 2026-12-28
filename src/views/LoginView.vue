@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ApiError } from '../api';
 import { 平台账号登录 } from '../auth';
@@ -11,6 +11,10 @@ const 密码 = ref('');
 const 错误信息 = ref('');
 const 正在登录 = ref(false);
 const 已修改密码 = 当前路由.query.passwordChanged === '1';
+
+onMounted(() => {
+  document.title = '统一登录 · 睡眠监护平台';
+});
 
 async function 提交登录() {
   错误信息.value = '';

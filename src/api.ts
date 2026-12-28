@@ -107,6 +107,12 @@ export async function 获取当前用户() {
   }
 }
 
+export function 退出登录() {
+  return 请求<{ ok: boolean }>('/api/auth/logout', {
+    method: 'POST',
+  });
+}
+
 export function 修改密码(currentPassword: string, newPassword: string) {
   return 请求<{ ok: boolean }>('/api/auth/change-password', {
     method: 'POST',

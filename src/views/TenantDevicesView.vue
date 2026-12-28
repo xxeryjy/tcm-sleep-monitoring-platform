@@ -25,7 +25,6 @@ const 选中文件 = ref<File | null>(null);
 const 文件输入 = ref<HTMLInputElement | null>(null);
 const 外部数据状态 = ref<ExternalDataState | null>(null);
 const 在线排序 = ref<'default' | 'desc' | 'asc'>('default');
-const 免责声明 = '监测数据仅供参考，不作为临床诊断依据';
 
 const 排序后设备列表 = computed(() => {
   if (在线排序.value === 'default') return 设备列表.value;
@@ -125,38 +124,6 @@ onMounted(加载页面);
 </script>
 
 <template>
-  <div class="app-shell tenant-shell">
-    <header class="topbar">
-      <div class="brand" aria-label="机构品牌">
-        <img
-          v-if="工作区"
-          class="tenant-brand-logo"
-          :src="工作区.tenant.logoUrl"
-          :alt="`${工作区.tenant.shortName} Logo`"
-        />
-        <span v-else class="brand-seal" aria-hidden="true">机</span>
-        <span class="brand-copy">
-          <strong>{{ 工作区 ? `${工作区.tenant.shortName}睡眠监护` : '机构睡眠监护' }}</strong>
-          <small>机构管理端</small>
-        </span>
-      </div>
-
-      <nav class="main-nav" aria-label="机构主导航">
-        <RouterLink to="/tenant">机构工作台</RouterLink>
-        <RouterLink to="/tenant/devices">设备管理</RouterLink>
-        <RouterLink to="/tenant/patients">患者管理</RouterLink>
-        <RouterLink to="/tenant/abnormal-events">异常事件</RouterLink>
-        <RouterLink v-if="是机构管理员" to="/tenant/accounts">账号管理</RouterLink>
-      </nav>
-
-      <div class="account-chip" aria-label="当前登录账号">
-        <span class="account-mark" aria-hidden="true">{{ 是机构管理员 ? '机' : '只' }}</span>
-        <span>{{ 当前用户?.mobile || 当前用户?.username || '' }}</span>
-        <span v-if="!是机构管理员" class="read-only-chip">只读账号</span>
-      </div>
-    </header>
-
-    <main class="workspace tenant-workspace">
       <div v-if="正在加载" class="panel state-box">正在加载机构设备…</div>
 
       <div v-else-if="加载错误" class="panel state-box">
@@ -310,11 +277,4 @@ onMounted(加载页面);
           </div>
         </section>
       </section>
-    </main>
-
-    <footer class="tenant-disclaimer" role="note">
-      <span aria-hidden="true">!</span>
-      {{ 免责声明 }}
-    </footer>
-  </div>
 </template>
