@@ -160,13 +160,30 @@ async function 读取并同步机构设备(机构编号) {
   if (契约.status === 'ok') {
     for (const 记录 of 存储.机构设备列表(机构编号)) {
       const 绑定 = 契约.bindings.get(记录.mac);
-      if (绑定?.mobile && 记录.patient_id != null) {
-        if (
-          记录.patient_mobile !== 绑定.mobile ||
-          Boolean(记录.patient_is_placeholder)
-        ) {
-          存储.更新患者外部手机号(记录.patient_id, 绑定.mobile);
+      const 目标手机号 = 绑定?.mobile ?? null;
+
+      if (目标手机号) {
+        if (记录.patient_id == null) {
+          const 占位患者 = 存储.创建机构设备占位患者(机构编号, 记录.id, 记录.mac);
+          存储.更新患者外部手机号(占位患者.id, 目标手机号);
+        } else if (记录.patient_is_placeholder) {
+          存储.更新患者外部手机号(记录.patient_id, 目标手机号);
+        } else if (记录.patient_mobile !== 目标手机号) {
+          const 新占位患者 = 存储.解绑机构设备患者并建立占位(
+            机构编号,
+            记录.id,
+            记录.patient_id,
+            记录.mac,
+          );
+          存储.更新患者外部手机号(新占位患者.id, 目标手机号);
         }
+        continue;
+      }
+
+      if (记录.patient_id == null) {
+        存储.创建机构设备占位患者(机构编号, 记录.id, 记录.mac);
+      } else if (!记录.patient_is_placeholder) {
+        存储.解绑机构设备患者并建立占位(机构编号, 记录.id, 记录.patient_id, 记录.mac);
       }
     }
   }

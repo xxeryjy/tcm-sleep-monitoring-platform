@@ -467,6 +467,11 @@ export function 创建数据存储(数据目录) {
       is_placeholder, created_at, updated_at
     ) VALUES (?, ?, ?, '', NULL, '', 1, ?, ?)
   `);
+  const 归档患者设备关联语句 = 数据库.prepare(`
+    UPDATE patients
+    SET tenant_device_id = NULL, device_mac = NULL, updated_at = ?
+    WHERE id = ? AND tenant_device_id = ?
+  `);
   const 查询患者语句 = 数据库.prepare(`
     SELECT id, tenant_id, tenant_device_id, device_mac, name, mobile, remark, is_placeholder
     FROM patients
@@ -746,6 +751,24 @@ export function 创建数据存储(数据目录) {
     },
     查询患者(编号) {
       return 查询患者语句.get(编号);
+    },
+    创建机构设备占位患者(机构编号, 机构设备编号, mac) {
+      const 时间 = 当前时间();
+      const 结果 = 新增占位患者语句.run(机构编号, 机构设备编号, mac, 时间, 时间);
+      return 查询患者语句.get(Number(结果.lastInsertRowid));
+    },
+    解绑机构设备患者并建立占位(机构编号, 机构设备编号, 患者编号, mac) {
+      数据库.exec('BEGIN IMMEDIATE');
+      try {
+        const 时间 = 当前时间();
+        归档患者设备关联语句.run(时间, 患者编号, 机构设备编号);
+        const 结果 = 新增占位患者语句.run(机构编号, 机构设备编号, mac, 时间, 时间);
+        数据库.exec('COMMIT');
+        return 查询患者语句.get(Number(结果.lastInsertRowid));
+      } catch (错误) {
+        数据库.exec('ROLLBACK');
+        throw 错误;
+      }
     },
     更新患者外部手机号(编号, 手机号) {
       更新患者外部手机号语句.run(手机号, 当前时间(), 编号, 手机号);
