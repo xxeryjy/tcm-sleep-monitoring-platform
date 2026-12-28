@@ -180,6 +180,11 @@ export interface TenantDeviceDeleteResponse {
   mac: string;
 }
 
+export interface DeviceDeleteResponse {
+  id: number;
+  mac: string;
+}
+
 export interface TenantDeviceIgnoredRow {
   line: number;
   mac: string;

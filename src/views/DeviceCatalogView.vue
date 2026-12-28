@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue';
-import { ApiError, 新增设备, 更新设备, 导入设备清单, 获取设备目录 } from '../api';
+import { computed, onMounted, reactive, ref } from 'vue';
+import { ApiError, 新增设备, 更新设备, 导入设备清单, 获取设备目录, 删除全局设备 } from '../api';
+import { 当前用户 } from '../auth';
 import type { Device } from '../types';
 
 const 设备列表 = ref<Device[]>([]);
+const 是超级管理员 = computed(() => 当前用户.value?.role === 'super_admin');
 const 正在加载 = ref(true);
+const 正在删除编号 = ref<number | null>(null);
 const 正在提交 = ref(false);
 const 正在导入 = ref(false);
 const 加载错误 = ref('');
@@ -31,6 +34,21 @@ async function 加载设备() {
     加载错误.value = 错误文本(错误, '设备目录加载失败，请稍后重试');
   } finally {
     正在加载.value = false;
+  }
+}
+
+async function 删除单个设备(设备: Device) {
+  操作错误.value = '';
+  操作提示.value = '';
+  正在删除编号.value = 设备.id;
+  try {
+    await 删除全局设备(设备.id);
+    操作提示.value = `已删除设备 ${设备.mac}`;
+    await 加载设备();
+  } catch (错误) {
+    操作错误.value = 错误文本(错误, '删除设备失败，请稍后重试');
+  } finally {
+    正在删除编号.value = null;
   }
 }
 
@@ -186,7 +204,18 @@ onMounted(加载设备);
               </td>
               <td>{{ 设备.updatedAt.slice(0, 10) }}</td>
               <td>
-                <button class="text-button" type="button" @click="打开编辑对话框(设备)">编辑</button>
+                <span class="action-group">
+                  <button class="text-button" type="button" @click="打开编辑对话框(设备)">编辑</button>
+                  <button
+                    v-if="是超级管理员"
+                    class="text-button"
+                    type="button"
+                    :disabled="正在删除编号 === 设备.id"
+                    @click="删除单个设备(设备)"
+                  >
+                    {{ 正在删除编号 === 设备.id ? '正在删除…' : '删除' }}
+                  </button>
+                </span>
               </td>
             </tr>
             <tr v-if="!设备列表.length">

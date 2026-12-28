@@ -9,6 +9,7 @@ import type {
   TenantAccountListResponse,
   TenantAccountResponse,
   TenantAccountFilters,
+  DeviceDeleteResponse,
   DeviceImportResponse,
   DeviceListResponse,
   DeviceResponse,
@@ -211,6 +212,12 @@ export function 更新设备(编号: number, 输入: Partial<设备输入>) {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(输入),
+  });
+}
+
+export function 删除全局设备(编号: number) {
+  return 请求<DeviceDeleteResponse>(`/api/devices/${编号}`, {
+    method: 'DELETE',
   });
 }
 

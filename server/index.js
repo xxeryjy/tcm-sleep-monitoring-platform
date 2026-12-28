@@ -1291,6 +1291,22 @@ app.patch(
   },
 );
 
+app.delete(
+  '/api/devices/:id',
+  { preHandler: 要求角色('super_admin') },
+  async (request, reply) => {
+    const 编号 = Number(request.params.id);
+    if (!Number.isInteger(编号) || 编号 <= 0) {
+      return reply.code(404).send({ code: 'DEVICE_NOT_FOUND', message: '设备不存在' });
+    }
+    const 删除结果 = 存储.删除全局设备(编号);
+    if (!删除结果) {
+      return reply.code(404).send({ code: 'DEVICE_NOT_FOUND', message: '设备不存在' });
+    }
+    return 删除结果;
+  },
+);
+
 app.get('/api/tenants', { preHandler: 要求角色('super_admin', 'platform_operator') }, async () => ({
   items: 存储.机构列表().map(转换为机构返回值),
 }));
