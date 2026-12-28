@@ -59,6 +59,26 @@ function 解析详情(原值) {
   }
 }
 
+function 解析秒时长分钟(原值) {
+  if (原值 === undefined || 原值 === null || 原值 === '') return null;
+  const 数值 = Number(原值);
+  if (!Number.isFinite(数值) || 数值 < 0) return null;
+  return 数值 / 60;
+}
+
+function 解析翻身次数(原值) {
+  if (typeof 原值 !== 'number') return null;
+  if (!Number.isSafeInteger(原值) || 原值 < 0) return null;
+  return 原值;
+}
+
+function 计算时间差分钟(开始毫秒, 结束毫秒) {
+  if (!Number.isFinite(开始毫秒) || !Number.isFinite(结束毫秒) || 结束毫秒 <= 开始毫秒) {
+    return null;
+  }
+  return (结束毫秒 - 开始毫秒) / 60_000;
+}
+
 function 计算指标统计(数组, 起始毫秒, 入睡毫秒, 睡醒毫秒, 采样间隔秒) {
   if (
     !Array.isArray(数组) ||
@@ -130,6 +150,20 @@ export function 规范化睡眠报告(原始报告) {
     详情?.respiratoryRates ??
     null;
 
+  const 原始翻身次数 =
+    原始报告.turn_count ??
+    原始报告.turnCount ??
+    详情?.turn_count ??
+    详情?.turnCount;
+  const 睡眠窗口分钟 =
+    计算时间差分钟(入睡毫秒, 睡醒毫秒) ??
+    解析秒时长分钟(原始报告.duration ?? 详情?.duration);
+  const 睡眠分钟 =
+    计算时间差分钟(入睡毫秒, 睡醒毫秒) ??
+    解析秒时长分钟(原始报告.sleep ?? 详情?.sleep);
+  const 在床分钟 =
+    计算时间差分钟(上床毫秒, 离床毫秒) ??
+    解析秒时长分钟(原始报告.tib ?? 详情?.tib);
   const 编号 = Number(原始报告.id ?? 0);
   return {
     id: Number.isFinite(编号) ? 编号 : 0,
@@ -142,6 +176,10 @@ export function 规范化睡眠报告(原始报告) {
     leaveBedMs: 离床毫秒,
     sleepStartMs: 入睡毫秒,
     sleepEndMs: 睡醒毫秒,
+    durationMinutes: 睡眠窗口分钟,
+    sleepMinutes: 睡眠分钟,
+    tibMinutes: 在床分钟,
+    turnCount: 解析翻身次数(原始翻身次数),
     heartRate: 计算指标统计(心率数组, 上床毫秒, 入睡毫秒, 睡醒毫秒, 采样间隔秒),
     respiratoryRate: 计算指标统计(
       呼吸数组,

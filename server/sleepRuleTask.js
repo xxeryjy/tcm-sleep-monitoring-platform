@@ -149,22 +149,144 @@ function 评估方向分支({
 }
 
 function 是规范化报告(报告) {
-  return Boolean(
-    报告 &&
-      typeof 报告 === 'object' &&
-      Object.hasOwn(报告, 'heartRate') &&
-      Object.hasOwn(报告, 'respiratoryRate') &&
-      Object.hasOwn(报告, 'mac') &&
-      Object.hasOwn(报告, 'day'),
-  );
+  if (!报告 || typeof 报告 !== 'object' || Array.isArray(报告)) return false;
+  if (!Object.hasOwn(报告, 'mac') || !Object.hasOwn(报告, 'day')) return false;
+  if (
+    Object.hasOwn(报告, 'turn_count') ||
+    Object.hasOwn(报告, 'go_bed') ||
+    Object.hasOwn(报告, 'sleep_start')
+  ) {
+    return false;
+  }
+  return [
+    'heartRate',
+    'respiratoryRate',
+    'durationMinutes',
+    'sleepMinutes',
+    'tibMinutes',
+    'turnCount',
+    'sleepStartMs',
+  ].some((键) => Object.hasOwn(报告, 键));
 }
 
 function 取得规范报告(报告) {
   return 是规范化报告(报告) ? 报告 : 规范化睡眠报告(报告);
 }
 
+function 取有限数(原值) {
+  if (原值 === null || 原值 === undefined || 原值 === '') return null;
+  const 数值 = Number(原值);
+  return Number.isFinite(数值) ? 数值 : null;
+}
+
+function 取得睡眠窗口分钟(报告) {
+  if (Object.hasOwn(报告, 'durationMinutes')) {
+    return 取有限数(报告.durationMinutes);
+  }
+  const 入睡毫秒 = 取有限数(报告.sleepStartMs);
+  const 睡醒毫秒 = 取有限数(报告.sleepEndMs);
+  if (入睡毫秒 !== null && 睡醒毫秒 !== null && 睡醒毫秒 > 入睡毫秒) {
+    return (睡醒毫秒 - 入睡毫秒) / 60_000;
+  }
+  if (Object.hasOwn(报告, 'duration')) return 取有限数(报告.duration);
+  return null;
+}
+
+function 取得睡眠分钟(报告) {
+  if (Object.hasOwn(报告, 'sleepMinutes')) return 取有限数(报告.sleepMinutes);
+  if (Object.hasOwn(报告, 'sleep')) return 取有限数(报告.sleep);
+  return 取得睡眠窗口分钟(报告);
+}
+
+function 取得在床分钟(报告) {
+  if (Object.hasOwn(报告, 'tibMinutes')) return 取有限数(报告.tibMinutes);
+  if (Object.hasOwn(报告, 'tib')) return 取有限数(报告.tib);
+  const 上床毫秒 = 取有限数(报告.goBedMs);
+  const 离床毫秒 = 取有限数(报告.leaveBedMs);
+  if (上床毫秒 !== null && 离床毫秒 !== null && 离床毫秒 > 上床毫秒) {
+    return (离床毫秒 - 上床毫秒) / 60_000;
+  }
+  return null;
+}
+
+function 取得翻身次数(报告) {
+  if (!Object.hasOwn(报告, 'turnCount')) return null;
+  const 值 = 报告.turnCount;
+  if (typeof 值 !== 'number') return null;
+  if (!Number.isSafeInteger(值) || 值 < 0) return null;
+  return 值;
+}
+
+function 取得有效睡眠分钟(报告) {
+  const 睡眠分钟 = 取得睡眠分钟(报告);
+  if (睡眠分钟 === null || 睡眠分钟 < 0 || 睡眠分钟 > 1440) return null;
+  if (
+    Object.hasOwn(报告, 'durationMinutes') ||
+    Object.hasOwn(报告, 'duration')
+  ) {
+    const 窗口分钟 = Object.hasOwn(报告, 'durationMinutes')
+      ? 取有限数(报告.durationMinutes)
+      : 取有限数(报告.duration);
+    if (
+      窗口分钟 === null ||
+      窗口分钟 < 1 ||
+      窗口分钟 > 1440 ||
+      睡眠分钟 > 窗口分钟 + 判断容差
+    ) {
+      return null;
+    }
+  }
+  if (Object.hasOwn(报告, 'tibMinutes') || Object.hasOwn(报告, 'tib')) {
+    const 在床分钟 = Object.hasOwn(报告, 'tibMinutes')
+      ? 取有限数(报告.tibMinutes)
+      : 取有限数(报告.tib);
+    if (
+      在床分钟 === null ||
+      在床分钟 < 1 ||
+      在床分钟 > 1440 ||
+      睡眠分钟 > 在床分钟 + 判断容差
+    ) {
+      return null;
+    }
+  }
+  return 睡眠分钟;
+}
+
+function 计算翻身频率(报告) {
+  const 窗口分钟 = 取得睡眠窗口分钟(报告);
+  if (
+    窗口分钟 === null ||
+    窗口分钟 < 180 - 判断容差 ||
+    窗口分钟 > 1440 + 判断容差
+  ) {
+    return null;
+  }
+  const 翻身次数 = 取得翻身次数(报告);
+  if (翻身次数 === null) return null;
+  return 翻身次数 / (窗口分钟 / 60);
+}
+
+function 计算睡眠效率(报告) {
+  const 睡眠分钟 = 取得有效睡眠分钟(报告);
+  if (睡眠分钟 === null) return null;
+  const 在床分钟 = 取得在床分钟(报告);
+  if (
+    在床分钟 === null ||
+    在床分钟 < 1 ||
+    在床分钟 > 1440 ||
+    睡眠分钟 > 在床分钟 + 判断容差
+  ) {
+    return null;
+  }
+  return (睡眠分钟 / 在床分钟) * 100;
+}
+
 function 取得指标均值(报告, 指标键) {
-  const 指标 = 报告?.[指标键];
+  if (!报告) return null;
+  if (指标键 === 'turnFrequency') return 计算翻身频率(报告);
+  if (指标键 === 'sleepDuration') return 取得有效睡眠分钟(报告);
+  if (指标键 === 'sleepEfficiency') return 计算睡眠效率(报告);
+  const 指标 = 报告[指标键];
   const 数值 = Number(指标?.mean);
   return 指标 && Number.isFinite(数值) ? 数值 : null;
 }
@@ -385,11 +507,116 @@ export function 评估H04({ 计算日, 报告列表 = [] } = {}) {
   };
 }
 
+export function 评估H05({ 计算日, 报告列表 = [] } = {}) {
+  const 按日 = 建立按日报告映射(报告列表);
+  const 当前报告 = 按日.get(计算日) ?? null;
+  const 翻身证据 = 评估指标分支集合({
+    按日,
+    计算日,
+    指标键: 'turnFrequency',
+    指标编码: 'T',
+    指标名称: '翻身频率',
+    分支配置: [{ 方向: 'UP', 最低变化量: 0.5, 窗口晚数: 1 }],
+  });
+  const 睡眠证据 = [
+    ...评估指标分支集合({
+      按日,
+      计算日,
+      指标键: 'sleepDuration',
+      指标编码: 'S',
+      指标名称: '睡眠时长',
+      分支配置: [{ 方向: 'DOWN', 最低变化量: 60, 窗口晚数: 1 }],
+    }),
+    ...评估指标分支集合({
+      按日,
+      计算日,
+      指标键: 'sleepEfficiency',
+      指标编码: 'E',
+      指标名称: '睡眠效率',
+      分支配置: [{ 方向: 'DOWN', 最低变化量: 8, 窗口晚数: 1 }],
+    }),
+  ];
+  const 睡眠汇总 = 汇总任一命中分支(睡眠证据);
+  const 翻身分支 = 翻身证据[0];
+  let 结果 = null;
+  if (翻身分支.met !== null && 睡眠汇总.result !== null) {
+    结果 = Boolean(翻身分支.met && 睡眠汇总.result);
+  }
+  const 证据 = [翻身分支, ...睡眠证据];
+  return {
+    result: 结果,
+    state: 结果 === true ? 'HIT' : 结果 === false ? 'MISS' : 'UNKNOWN',
+    evidence: 证据,
+    breaches: 结果 === true ? 构建越界证据(证据) : [],
+    currentReportId: 当前报告?.id ?? null,
+  };
+}
+
+export function 评估H08({ 计算日, 报告列表 = [] } = {}) {
+  const 按日 = 建立按日报告映射(报告列表);
+  const 当前报告 = 按日.get(计算日) ?? null;
+  const 证据 = [
+    ...评估指标分支集合({
+      按日,
+      计算日,
+      指标键: 'turnFrequency',
+      指标编码: 'T',
+      指标名称: '翻身频率',
+      分支配置: [{ 方向: 'UP', 最低变化量: 0.5, 窗口晚数: 1 }],
+    }),
+    ...评估指标分支集合({
+      按日,
+      计算日,
+      指标键: 'heartRate',
+      指标编码: 'H',
+      指标名称: '夜间平均心率',
+      分支配置: [{ 方向: 'UP', 最低变化量: 5, 窗口晚数: 1 }],
+    }),
+  ];
+  let 结果 = null;
+  if (证据.every((分支) => 分支.met !== null)) {
+    结果 = 证据.every((分支) => 分支.met === true);
+  }
+  return {
+    result: 结果,
+    state: 结果 === true ? 'HIT' : 结果 === false ? 'MISS' : 'UNKNOWN',
+    evidence: 证据,
+    breaches: 结果 === true ? 构建越界证据(证据) : [],
+    currentReportId: 当前报告?.id ?? null,
+  };
+}
+
+export function 评估H12({ 计算日, 报告列表 = [] } = {}) {
+  const 按日 = 建立按日报告映射(报告列表);
+  const 当前报告 = 按日.get(计算日) ?? null;
+  const 证据 = 评估指标分支集合({
+    按日,
+    计算日,
+    指标键: 'turnFrequency',
+    指标编码: 'T',
+    指标名称: '翻身频率',
+    分支配置: [
+      { 方向: 'DOWN', 最低变化量: 0.3, 窗口晚数: 1 },
+      { 方向: 'DOWN', 最低变化量: 0.2, 窗口晚数: 2 },
+    ],
+  });
+  const 汇总 = 汇总任一命中分支(证据);
+  return {
+    ...汇总,
+    evidence: 证据,
+    breaches: 汇总.result === true ? 构建越界证据(证据) : [],
+    currentReportId: 当前报告?.id ?? null,
+  };
+}
+
 const 默认规则评估器 = {
   H01: 评估H01,
   H02: 评估H02,
   H03: 评估H03,
   H04: 评估H04,
+  H05: 评估H05,
+  H08: 评估H08,
+  H12: 评估H12,
 };
 
 function 标准化评估结果(原始结果) {
