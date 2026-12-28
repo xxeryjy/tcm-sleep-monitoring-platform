@@ -8,6 +8,7 @@ import DeviceCatalogView from './views/DeviceCatalogView.vue';
 import LoginView from './views/LoginView.vue';
 import PlatformAccountFormView from './views/PlatformAccountFormView.vue';
 import PlatformAccountListView from './views/PlatformAccountListView.vue';
+import PlatformPatientManagementView from './views/PlatformPatientManagementView.vue';
 import TenantCreateView from './views/TenantCreateView.vue';
 import TenantAccountListView from './views/TenantAccountListView.vue';
 import TenantDetailView from './views/TenantDetailView.vue';
@@ -53,6 +54,12 @@ const 路由 = createRouter({
           path: 'tenants/:id',
           name: 'tenant-detail',
           component: TenantDetailView,
+          meta: { roles: ['super_admin', 'platform_operator'] },
+        },
+        {
+          path: 'patients',
+          name: 'patients',
+          component: PlatformPatientManagementView,
           meta: { roles: ['super_admin', 'platform_operator'] },
         },
         {

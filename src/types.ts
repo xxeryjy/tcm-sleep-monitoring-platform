@@ -280,3 +280,8 @@ export interface TenantPatientDeleteResponse {
   id: number;
   deleted: boolean;
 }
+export interface PlatformPatientDeleteResponse {
+  id: number;
+  deleted: boolean;
+  tenantId: number;
+}

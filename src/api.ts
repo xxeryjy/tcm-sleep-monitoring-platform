@@ -24,6 +24,7 @@ import type {
   TenantPatientFilters,
   TenantPatientListResponse,
   TenantPatientResponse,
+  PlatformPatientDeleteResponse,
 } from './types';
 
 export class ApiError extends Error {
@@ -285,6 +286,24 @@ export function 更新机构患者(编号: number, 输入: { name?: string; rema
 
 export function 删除机构患者(编号: number) {
   return 请求<TenantPatientDeleteResponse>(`/api/tenant/patients/${编号}`, {
+    method: 'DELETE',
+  });
+}
+function 构造平台患者查询(机构编号: number, 筛选: TenantPatientFilters = {}) {
+  const 基础查询 = 构造患者查询(筛选);
+  const 参数 = new URLSearchParams(基础查询);
+  参数.set('tenantId', String(机构编号));
+  return `?${参数.toString()}`;
+}
+
+export function 获取平台患者列表(机构编号: number, 筛选?: TenantPatientFilters) {
+  return 请求<TenantPatientListResponse>(
+    `/api/platform/patients${构造平台患者查询(机构编号, 筛选)}`,
+  );
+}
+
+export function 删除平台患者(编号: number) {
+  return 请求<PlatformPatientDeleteResponse>(`/api/platform/patients/${编号}`, {
     method: 'DELETE',
   });
 }

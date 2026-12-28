@@ -515,7 +515,9 @@ export function 创建数据存储(数据目录) {
     d.id AS linked_device_id,
     d.mac AS linked_device_mac,
     d.model AS linked_device_model,
-    d.name AS linked_device_name
+    d.name AS linked_device_name,
+    t.full_name AS tenant_full_name,
+    t.short_name AS tenant_short_name
   `;
   const 查询患者语句 = 数据库.prepare(`
     SELECT
@@ -528,13 +530,23 @@ export function 创建数据存储(数据目录) {
   const 查询机构患者语句 = 数据库.prepare(`
     SELECT ${患者关联查询字段}
     FROM patients p
+    LEFT JOIN tenants t ON t.id = p.tenant_id
     LEFT JOIN tenant_devices td ON td.id = p.tenant_device_id AND td.tenant_id = p.tenant_id
     LEFT JOIN devices d ON d.id = td.device_id
     WHERE p.id = ? AND p.tenant_id = ?
   `);
+  const 查询任意机构患者语句 = 数据库.prepare(`
+    SELECT ${患者关联查询字段}
+    FROM patients p
+    LEFT JOIN tenants t ON t.id = p.tenant_id
+    LEFT JOIN tenant_devices td ON td.id = p.tenant_device_id AND td.tenant_id = p.tenant_id
+    LEFT JOIN devices d ON d.id = td.device_id
+    WHERE p.id = ?
+  `);
   const 机构患者列表语句 = 数据库.prepare(`
     SELECT ${患者关联查询字段}
     FROM patients p
+    LEFT JOIN tenants t ON t.id = p.tenant_id
     LEFT JOIN tenant_devices td ON td.id = p.tenant_device_id AND td.tenant_id = p.tenant_id
     LEFT JOIN devices d ON d.id = td.device_id
     WHERE p.tenant_id = ?
@@ -558,6 +570,7 @@ export function 创建数据存储(数据目录) {
     DELETE FROM patients
     WHERE id = ? AND tenant_id = ?
   `);
+  const 删除任意机构患者语句 = 数据库.prepare('DELETE FROM patients WHERE id = ?');
   const 机构设备列表语句 = 数据库.prepare(`
     SELECT
       td.id,
@@ -854,6 +867,9 @@ export function 创建数据存储(数据目录) {
     查询机构患者(机构编号, 患者编号) {
       return 查询机构患者语句.get(患者编号, 机构编号);
     },
+    查询任意机构患者(患者编号) {
+      return 查询任意机构患者语句.get(患者编号);
+    },
     机构患者列表(机构编号) {
       return 机构患者列表语句.all(机构编号);
     },
@@ -882,6 +898,19 @@ export function 创建数据存储(数据目录) {
       数据库.exec('BEGIN IMMEDIATE');
       try {
         删除机构患者语句.run(患者编号, 机构编号);
+        数据库.exec('COMMIT');
+      } catch (错误) {
+        数据库.exec('ROLLBACK');
+        throw 错误;
+      }
+      return 目标;
+    },
+    删除任意机构患者(患者编号) {
+      const 目标 = 查询任意机构患者语句.get(患者编号);
+      if (!目标) return null;
+      数据库.exec('BEGIN IMMEDIATE');
+      try {
+        删除任意机构患者语句.run(患者编号);
         数据库.exec('COMMIT');
       } catch (错误) {
         数据库.exec('ROLLBACK');
