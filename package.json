@@ -8,7 +8,7 @@
     "build": "vite build",
     "start": "node server/index.js",
     "typecheck": "vue-tsc --noEmit",
-    "test:e2e": "npm run test:e2e:ticket-01 && npm run test:e2e:ticket-02 && npm run test:e2e:ticket-03 && npm run test:e2e:ticket-04 && npm run test:e2e:ticket-05 && npm run test:e2e:ticket-06 && npm run test:e2e:ticket-07 && npm run test:e2e:ticket-08 && npm run test:e2e:ticket-09 && npm run test:e2e:ticket-10 && npm run test:e2e:ticket-11 && npm run test:e2e:ticket-12 && npm run test:e2e:ticket-13 && npm run test:e2e:ticket-14 && npm run test:e2e:ticket-15",
+    "test:e2e": "npm run test:e2e:ticket-01 && npm run test:e2e:ticket-02 && npm run test:e2e:ticket-03 && npm run test:e2e:ticket-04 && npm run test:e2e:ticket-05 && npm run test:e2e:ticket-06 && npm run test:e2e:ticket-07 && npm run test:e2e:ticket-08 && npm run test:e2e:ticket-09 && npm run test:e2e:ticket-10 && npm run test:e2e:ticket-11 && npm run test:e2e:ticket-12 && npm run test:e2e:ticket-13 && npm run test:e2e:ticket-14 && npm run test:e2e:ticket-15 && npm run test:e2e:ticket-16",
     "test": "npm run build && npm run test:e2e",
     "test:e2e:ticket-01": "node tests/acceptance/platform-admin.e2e.mjs",
     "test:e2e:ticket-02": "node tests/acceptance/platform-operators.e2e.mjs",
@@ -25,7 +25,8 @@
     "test:e2e:ticket-12": "node tests/acceptance/institution-patient-management.e2e.mjs",
     "test:e2e:ticket-13": "node tests/acceptance/platform-patient-delete.e2e.mjs",
     "test:e2e:ticket-14": "node tests/acceptance/patient-sleep-report.e2e.mjs",
-    "test:e2e:ticket-15": "node tests/acceptance/platform-preset-tags.e2e.mjs"
+    "test:e2e:ticket-15": "node tests/acceptance/platform-preset-tags.e2e.mjs",
+    "test:e2e:ticket-16": "node tests/acceptance/patient-tags.e2e.mjs"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.6",

@@ -143,10 +143,32 @@ export function 创建数据存储(数据目录) {
       color TEXT NOT NULL CHECK (color IN ('green', 'red')),
       sort_order INTEGER NOT NULL DEFAULT 0,
       enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
+      used_at TEXT,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
       UNIQUE (tenant_id, name),
       FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS patient_preset_tags (
+      patient_id INTEGER NOT NULL,
+      preset_tag_id INTEGER NOT NULL,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (patient_id, preset_tag_id),
+      FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE CASCADE,
+      FOREIGN KEY (preset_tag_id) REFERENCES tenant_preset_tags(id) ON DELETE RESTRICT
+    );
+
+    CREATE TABLE IF NOT EXISTS patient_custom_tags (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      tenant_id INTEGER NOT NULL,
+      patient_id INTEGER NOT NULL,
+      name TEXT NOT NULL COLLATE NOCASE,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      UNIQUE (patient_id, name),
+      FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE,
+      FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE CASCADE
     );
 
     CREATE TABLE IF NOT EXISTS tenant_users (
@@ -193,6 +215,9 @@ export function 创建数据存储(数据目录) {
     CREATE INDEX IF NOT EXISTS idx_patient_remarks_patient_id ON patient_remarks(patient_id);
     CREATE INDEX IF NOT EXISTS idx_patient_remarks_tenant_id ON patient_remarks(tenant_id);
     CREATE INDEX IF NOT EXISTS idx_tenant_preset_tags_tenant_id ON tenant_preset_tags(tenant_id);
+    CREATE INDEX IF NOT EXISTS idx_patient_preset_tags_preset_tag_id ON patient_preset_tags(preset_tag_id);
+    CREATE INDEX IF NOT EXISTS idx_patient_custom_tags_patient_id ON patient_custom_tags(patient_id);
+    CREATE INDEX IF NOT EXISTS idx_patient_custom_tags_tenant_id ON patient_custom_tags(tenant_id);
   `);
 
   // 兼容 Ticket 01 已创建的数据库，只补充本 Ticket 所需字段。
@@ -229,6 +254,13 @@ export function 创建数据存储(数据目录) {
     数据库.exec(
       'ALTER TABLE tenant_users ADD COLUMN platform_disabled INTEGER NOT NULL DEFAULT 0',
     );
+  }
+
+  const 机构标签字段 = new Set(
+    数据库.prepare('PRAGMA table_info(tenant_preset_tags)').all().map((字段) => 字段.name),
+  );
+  if (!机构标签字段.has('used_at')) {
+    数据库.exec('ALTER TABLE tenant_preset_tags ADD COLUMN used_at TEXT');
   }
 
   const 默认模板数 = Number(
@@ -498,13 +530,13 @@ export function 创建数据存储(数据目录) {
     WHERE id = ?
   `);
   const 机构预设标签列表语句 = 数据库.prepare(`
-    SELECT id, tenant_id, name, color, sort_order, enabled, created_at, updated_at
+    SELECT id, tenant_id, name, color, sort_order, enabled, used_at, created_at, updated_at
     FROM tenant_preset_tags
     WHERE tenant_id = ?
     ORDER BY sort_order ASC, id ASC
   `);
   const 查询机构预设标签语句 = 数据库.prepare(`
-    SELECT id, tenant_id, name, color, sort_order, enabled, created_at, updated_at
+    SELECT id, tenant_id, name, color, sort_order, enabled, used_at, created_at, updated_at
     FROM tenant_preset_tags
     WHERE id = ? AND tenant_id = ?
   `);
@@ -517,6 +549,47 @@ export function 创建数据存储(数据目录) {
     UPDATE tenant_preset_tags
     SET name = ?, color = ?, sort_order = ?, enabled = ?, updated_at = ?
     WHERE id = ? AND tenant_id = ?
+  `);
+  const 删除未使用机构预设标签语句 = 数据库.prepare(`
+    DELETE FROM tenant_preset_tags
+    WHERE id = ? AND tenant_id = ? AND used_at IS NULL
+  `);
+  const 机构患者可见预设标签语句 = 数据库.prepare(`
+    SELECT pt.patient_id, t.id, t.name, t.color, t.sort_order
+    FROM patient_preset_tags pt
+    JOIN tenant_preset_tags t ON t.id = pt.preset_tag_id
+    WHERE t.tenant_id = ? AND t.enabled = 1
+    ORDER BY t.sort_order ASC, t.id ASC
+  `);
+  const 患者自定义标签列表语句 = 数据库.prepare(`
+    SELECT id, patient_id, name
+    FROM patient_custom_tags
+    WHERE tenant_id = ?
+    ORDER BY id ASC
+  `);
+  const 删除患者当前可选预设标签语句 = 数据库.prepare(`
+    DELETE FROM patient_preset_tags
+    WHERE patient_id = ?
+      AND preset_tag_id IN (
+        SELECT id FROM tenant_preset_tags WHERE tenant_id = ? AND enabled = 1
+      )
+  `);
+  const 新增患者预设标签关联语句 = 数据库.prepare(`
+    INSERT OR IGNORE INTO patient_preset_tags (patient_id, preset_tag_id, created_at)
+    VALUES (?, ?, ?)
+  `);
+  const 标记机构预设标签已使用语句 = 数据库.prepare(`
+    UPDATE tenant_preset_tags
+    SET used_at = COALESCE(used_at, ?)
+    WHERE id = ? AND tenant_id = ?
+  `);
+  const 删除患者自定义标签语句 = 数据库.prepare(`
+    DELETE FROM patient_custom_tags
+    WHERE patient_id = ? AND tenant_id = ?
+  `);
+  const 新增患者自定义标签语句 = 数据库.prepare(`
+    INSERT INTO patient_custom_tags (tenant_id, patient_id, name, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?)
   `);
 
   const 写入审计语句 = 数据库.prepare(`
@@ -972,6 +1045,12 @@ export function 创建数据存储(数据目录) {
     机构患者列表(机构编号) {
       return 机构患者列表语句.all(机构编号);
     },
+    机构患者可见预设标签(机构编号) {
+      return 机构患者可见预设标签语句.all(机构编号);
+    },
+    机构患者自定义标签列表(机构编号) {
+      return 患者自定义标签列表语句.all(机构编号);
+    },
     更新机构患者(机构编号, 患者编号, 输入) {
       const 原患者 = 查询机构患者语句.get(患者编号, 机构编号);
       if (!原患者) return null;
@@ -983,6 +1062,28 @@ export function 创建数据存储(数据目录) {
         更新患者基本信息语句.run(新姓名, 新备注, 时间, 患者编号, 机构编号);
         if (Object.hasOwn(输入, 'remark') && 新备注.trim()) {
           新增患者备注语句.run(机构编号, 患者编号, 新备注, 时间, 时间);
+        }
+        数据库.exec('COMMIT');
+      } catch (错误) {
+        数据库.exec('ROLLBACK');
+        throw 错误;
+      }
+      return 查询机构患者语句.get(患者编号, 机构编号);
+    },
+    更新机构患者标签(机构编号, 患者编号, 标签输入) {
+      const 原患者 = 查询机构患者语句.get(患者编号, 机构编号);
+      if (!原患者) return null;
+      const 时间 = 当前时间();
+      数据库.exec('BEGIN IMMEDIATE');
+      try {
+        删除患者当前可选预设标签语句.run(患者编号, 机构编号);
+        for (const 标签编号 of 标签输入.presetTagIds) {
+          新增患者预设标签关联语句.run(患者编号, 标签编号, 时间);
+          标记机构预设标签已使用语句.run(时间, 标签编号, 机构编号);
+        }
+        删除患者自定义标签语句.run(患者编号, 机构编号);
+        for (const 名称 of 标签输入.customTags) {
+          新增患者自定义标签语句.run(机构编号, 患者编号, 名称, 时间, 时间);
         }
         数据库.exec('COMMIT');
       } catch (错误) {
@@ -1194,6 +1295,9 @@ export function 创建数据存储(数据目录) {
         机构编号,
       );
       return 查询机构预设标签语句.get(标签编号, 机构编号);
+    },
+    删除未使用机构预设标签(机构编号, 标签编号) {
+      return 删除未使用机构预设标签语句.run(标签编号, 机构编号).changes > 0;
     },
     创建机构(机构) {
       const 时间 = 当前时间();

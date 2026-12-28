@@ -233,12 +233,21 @@ export interface PatientSleepReport {
   score: number;
 }
 
+export interface PatientPresetTag {
+  id: number;
+  name: string;
+  color: PresetTagColor;
+  sortOrder: number;
+}
+
 export interface TenantPatient {
   id: number;
   name: string;
   mobile: string | null;
   remark: string;
   isPlaceholder: boolean;
+  presetTags: PatientPresetTag[];
+  customTags: string[];
   deviceLinked: boolean;
   deviceMac: string | null;
   onlineStatus: ExternalOnlineStatus;
@@ -263,6 +272,7 @@ export interface TenantPatientSummary {
 export interface TenantPatientListResponse {
   items: TenantPatient[];
   summary: TenantPatientSummary;
+  tagOptions: PatientPresetTag[];
   page: number;
   pageSize: number;
   totalPages: number;
@@ -277,6 +287,7 @@ export interface TenantPatientFilters {
   mac?: string;
   deviceLinked?: PatientDeviceLinkFilter;
   onlineStatus?: PatientOnlineFilter;
+  presetTagId?: number;
   sort?: PatientSort;
   page?: number;
   pageSize?: number;
@@ -284,6 +295,11 @@ export interface TenantPatientFilters {
 
 export interface TenantPatientResponse {
   item: TenantPatient;
+}
+
+export interface PatientTagUpdateInput {
+  presetTagIds: number[];
+  customTags: string[];
 }
 
 export interface TenantPatientDeleteResponse {
@@ -312,6 +328,7 @@ export interface PresetTag {
   color: PresetTagColor;
   sortOrder: number;
   enabled: boolean;
+  used: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -322,6 +339,12 @@ export interface PresetTagListResponse {
 
 export interface PresetTagResponse {
   item: PresetTag;
+}
+
+export interface PresetTagDeleteResponse {
+  id: number;
+  deleted: boolean;
+  tenantId: number;
 }
 
 export interface PresetTagInput {

@@ -20,12 +20,14 @@ import type {
   TenantDeviceListResponse,
   TenantDeviceImportResponse,
   TenantDeviceDeleteResponse,
+  PatientTagUpdateInput,
   TenantPatientDeleteResponse,
   TenantPatientFilters,
   TenantPatientListResponse,
   TenantPatientResponse,
   PlatformPatientDeleteResponse,
   PatientReportEntryResponse,
+  PresetTagDeleteResponse,
   PresetTagInput,
   PresetTagListResponse,
   PresetTagResponse,
@@ -269,6 +271,7 @@ function 构造患者查询(筛选: TenantPatientFilters = {}) {
   if (筛选.onlineStatus && 筛选.onlineStatus !== 'all') {
     参数.set('onlineStatus', 筛选.onlineStatus);
   }
+  if (筛选.presetTagId) 参数.set('presetTagId', String(筛选.presetTagId));
   if (筛选.sort) 参数.set('sort', 筛选.sort);
   if (筛选.page) 参数.set('page', String(筛选.page));
   if (筛选.pageSize) 参数.set('pageSize', String(筛选.pageSize));
@@ -286,6 +289,14 @@ export function 获取患者最新日报(编号: number) {
 export function 更新机构患者(编号: number, 输入: { name?: string; remark?: string }) {
   return 请求<TenantPatientResponse>(`/api/tenant/patients/${编号}`, {
     method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(输入),
+  });
+}
+
+export function 更新机构患者标签(编号: number, 输入: PatientTagUpdateInput) {
+  return 请求<TenantPatientResponse>(`/api/tenant/patients/${编号}/tags`, {
+    method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(输入),
   });
@@ -385,6 +396,12 @@ export function 更新机构预设标签(
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(输入),
+  });
+}
+
+export function 删除机构预设标签(机构编号: number, 标签编号: number) {
+  return 请求<PresetTagDeleteResponse>(`/api/tenants/${机构编号}/preset-tags/${标签编号}`, {
+    method: 'DELETE',
   });
 }
 export function 获取审计记录() {

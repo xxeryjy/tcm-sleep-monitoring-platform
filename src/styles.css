@@ -1584,7 +1584,113 @@ img {
 }
 
 .patient-table {
-  min-width: 1180px;
+  min-width: 1360px;
+}
+
+.patient-tags-cell {
+  min-width: 190px;
+}
+
+.patient-tag-list,
+.patient-custom-tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.patient-custom-tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border: 1px solid #d9cbb0;
+  border-radius: 999px;
+  color: #675b43;
+  background: #f8f1e2;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.patient-custom-tag-chip button {
+  padding: 0;
+  border: 0;
+  color: #9b3f33;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.patient-tag-editor {
+  display: grid;
+  gap: 14px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.patient-tag-editor h3 {
+  margin: 0 0 4px;
+}
+
+.patient-tag-editor .helper-text {
+  margin: 0;
+}
+
+.patient-preset-tag-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fbf8f1;
+}
+
+.patient-preset-tag-options legend {
+  padding: 0 6px;
+  color: #5f665f;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.patient-tag-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+}
+
+.patient-tag-option input {
+  width: 16px;
+  height: 16px;
+  accent-color: #47654b;
+}
+
+.patient-custom-tag-editor {
+  display: grid;
+  gap: 7px;
+}
+
+.patient-custom-tag-editor > label {
+  color: #5f665f;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.patient-custom-tag-input-row {
+  display: flex;
+  gap: 10px;
+}
+
+.patient-custom-tag-input-row input {
+  flex: 1;
+  min-height: 42px;
+  padding: 9px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  color: var(--ink);
+  background: #fffdf9;
+  font: inherit;
 }
 
 .patient-row-actions {
@@ -1624,6 +1730,7 @@ img {
   }
 
   .patient-edit-actions,
+  .patient-custom-tag-input-row,
   .patient-filter-actions,
   .patient-pagination {
     flex-wrap: wrap;

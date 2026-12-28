@@ -4,6 +4,7 @@ import {
   ApiError,
   新增平台默认标签模板,
   新增机构预设标签,
+  删除机构预设标签,
   更新平台默认标签模板,
   更新机构预设标签,
   获取平台默认标签模板,
@@ -20,6 +21,7 @@ const 正在加载 = ref(true);
 const 正在加载机构标签 = ref(false);
 const 正在保存 = ref(false);
 const 正在切换编号 = ref<number | null>(null);
+const 正在删除编号 = ref<number | null>(null);
 const 加载错误 = ref('');
 const 操作错误 = ref('');
 const 操作提示 = ref('');
@@ -169,6 +171,23 @@ async function 切换标签状态(范围: 'template' | 'tenant', 标签: PresetT
     操作错误.value = 错误文本(错误, '标签状态更新失败，请稍后重试');
   } finally {
     正在切换编号.value = null;
+  }
+}
+
+async function 删除机构标签(标签: PresetTag) {
+  if (!选中机构编号.value || 标签.used) return;
+  正在删除编号.value = 标签.id;
+  操作错误.value = '';
+  操作提示.value = '';
+  try {
+    const 机构编号 = Number(选中机构编号.value);
+    await 删除机构预设标签(机构编号, 标签.id);
+    机构标签.value = (await 获取机构预设标签(机构编号)).items;
+    操作提示.value = '标签已删除';
+  } catch (错误) {
+    操作错误.value = 错误文本(错误, '标签删除失败，请稍后重试');
+  } finally {
+    正在删除编号.value = null;
   }
 }
 
@@ -342,6 +361,7 @@ onMounted(加载页面);
                   <span class="status-badge" :class="标签.enabled ? 'status-enabled' : 'status-disabled'">
                     {{ 标签.enabled ? '启用' : '停用' }}
                   </span>
+                  <span v-if="标签.used" class="table-subtext">已使用，仅可停用</span>
                 </td>
                 <td class="preset-tag-actions">
                   <button class="text-button" type="button" @click="打开编辑('tenant', 标签)">编辑</button>
@@ -352,6 +372,15 @@ onMounted(加载页面);
                     @click="切换标签状态('tenant', 标签)"
                   >
                     {{ 标签.enabled ? '停用' : '启用' }}
+                  </button>
+                  <button
+                    v-if="!标签.used"
+                    class="text-button danger-text"
+                    type="button"
+                    :disabled="正在删除编号 === 标签.id"
+                    @click="删除机构标签(标签)"
+                  >
+                    {{ 正在删除编号 === 标签.id ? '正在删除…' : '删除' }}
                   </button>
                 </td>
               </tr>

@@ -93,9 +93,45 @@ function 转换为预设标签(记录) {
     color: 记录.color,
     sortOrder: Number(记录.sort_order),
     enabled: Boolean(记录.enabled),
+    used: Boolean(记录.used_at),
     createdAt: 记录.created_at,
     updatedAt: 记录.updated_at,
   };
+}
+
+function 转换为患者预设标签(记录) {
+  return {
+    id: 记录.id,
+    name: 记录.name,
+    color: 记录.color,
+    sortOrder: Number(记录.sort_order),
+  };
+}
+
+function 构建机构患者标签视图(机构编号) {
+  const 预设标签映射 = new Map();
+  for (const 记录 of 存储.机构患者可见预设标签(机构编号)) {
+    const 标签列表 = 预设标签映射.get(记录.patient_id) ?? [];
+    标签列表.push(转换为患者预设标签(记录));
+    预设标签映射.set(记录.patient_id, 标签列表);
+  }
+  const 自定义标签映射 = new Map();
+  for (const 记录 of 存储.机构患者自定义标签列表(机构编号)) {
+    const 标签列表 = 自定义标签映射.get(记录.patient_id) ?? [];
+    标签列表.push(记录.name);
+    自定义标签映射.set(记录.patient_id, 标签列表);
+  }
+  return (患者编号) => ({
+    presetTags: 预设标签映射.get(患者编号) ?? [],
+    customTags: 自定义标签映射.get(患者编号) ?? [],
+  });
+}
+
+function 获取机构患者标签选项(机构编号) {
+  return 存储
+    .机构预设标签列表(机构编号)
+    .filter((记录) => Boolean(记录.enabled))
+    .map(转换为患者预设标签);
 }
 
 function 转换为机构账号(记录) {
@@ -197,7 +233,7 @@ function 附加患者日报状态(患者, 日报契约) {
   };
 }
 
-function 转换为机构患者(记录, 契约 = null) {
+function 转换为机构患者(记录, 契约 = null, 标签 = null) {
   const 已关联设备 = 记录.linked_tenant_device_id != null;
   const 设备MAC = 已关联设备 ? 记录.linked_device_mac : null;
   const 外部绑定 = 设备MAC ? 契约?.bindings?.get(设备MAC) ?? null : null;
@@ -207,6 +243,8 @@ function 转换为机构患者(记录, 契约 = null) {
     mobile: 记录.mobile ?? null,
     remark: 记录.remark ?? '',
     isPlaceholder: Boolean(记录.is_placeholder),
+    presetTags: 标签?.presetTags ?? [],
+    customTags: 标签?.customTags ?? [],
     deviceLinked: 已关联设备,
     deviceMac: 设备MAC,
     onlineStatus: 外部绑定?.onlineStatus ?? 'unknown',
@@ -949,6 +987,14 @@ function 校验患者列表查询(查询 = {}) {
   const 设备关联 = String(查询.deviceLinked ?? 'all').trim() || 'all';
   const 连接状态 = String(查询.onlineStatus ?? 'all').trim() || 'all';
   const 排序 = String(查询.sort ?? 'boundAt_desc').trim() || 'boundAt_desc';
+  let presetTagId = null;
+  if (查询.presetTagId !== undefined && 查询.presetTagId !== '') {
+    presetTagId = Number(查询.presetTagId);
+    if (!Number.isInteger(presetTagId) || presetTagId <= 0) {
+      字段错误.presetTagId = '预设标签筛选条件不正确';
+      presetTagId = null;
+    }
+  }
 
   if (!['all', 'linked', 'unlinked'].includes(设备关联)) {
     字段错误.deviceLinked = '设备关联筛选只能为全部、已关联或未关联';
@@ -974,7 +1020,17 @@ function 校验患者列表查询(查询 = {}) {
   if (Object.keys(字段错误).length) {
     throw new 业务错误(400, 'VALIDATION_ERROR', '患者筛选条件不正确', 字段错误);
   }
-  return { name: 名称, mobile: 手机号, mac, deviceLinked: 设备关联, onlineStatus: 连接状态, sort: 排序, page, pageSize };
+  return {
+    name: 名称,
+    mobile: 手机号,
+    mac,
+    deviceLinked: 设备关联,
+    onlineStatus: 连接状态,
+    sort: 排序,
+    presetTagId,
+    page,
+    pageSize,
+  };
 }
 
 function 比较绑定时间降序(左, 右) {
@@ -1043,6 +1099,16 @@ function 校验患者编辑输入(请求体) {
 }
 async function 获取机构患者分页(机构编号, 查询 = {}) {
   const 筛选 = 校验患者列表查询(查询);
+  if (筛选.presetTagId !== null) {
+    const 筛选标签 = 存储.查询机构预设标签(机构编号, 筛选.presetTagId);
+    if (!筛选标签 || !筛选标签.enabled) {
+      throw new 业务错误(400, 'VALIDATION_ERROR', '患者筛选条件不正确', {
+        presetTagId: '请选择本机构启用的预设标签',
+      });
+    }
+  }
+  const 标签视图 = 构建机构患者标签视图(机构编号);
+  const 标签选项 = 获取机构患者标签选项(机构编号);
   const [契约, 日报契约] = await Promise.all([
     读取外部绑定契约({
       来源: 外部绑定来源,
@@ -1058,7 +1124,9 @@ async function 获取机构患者分页(机构编号, 查询 = {}) {
   const mac关键词 = 筛选.mac.toLowerCase();
   const 已转换列表 = 存储
     .机构患者列表(机构编号)
-    .map((记录) => 附加患者日报状态(转换为机构患者(记录, 契约), 日报契约))
+    .map((记录) =>
+      附加患者日报状态(转换为机构患者(记录, 契约, 标签视图(记录.id)), 日报契约),
+    )
     .filter((患者) => {
       if (名称关键词 && !患者.name.toLowerCase().includes(名称关键词)) return false;
       if (手机号关键词 && !(患者.mobile ?? '').toLowerCase().includes(手机号关键词)) return false;
@@ -1068,6 +1136,12 @@ async function 获取机构患者分页(机构编号, 查询 = {}) {
       if (
         筛选.onlineStatus !== 'all' &&
         (!患者.deviceLinked || 患者.onlineStatus !== 筛选.onlineStatus)
+      ) {
+        return false;
+      }
+      if (
+        筛选.presetTagId !== null &&
+        !患者.presetTags.some((标签) => 标签.id === 筛选.presetTagId)
       ) {
         return false;
       }
@@ -1085,6 +1159,7 @@ async function 获取机构患者分页(机构编号, 查询 = {}) {
       linked: 关联数量,
       unlinked: 总数 - 关联数量,
     },
+    tagOptions: 标签选项,
     page: 筛选.page,
     pageSize: 筛选.pageSize,
     totalPages: Math.max(1, Math.ceil(总数 / 筛选.pageSize)),
@@ -1094,6 +1169,71 @@ async function 获取机构患者分页(机构编号, 查询 = {}) {
   };
 }
 const 允许的标签色系 = new Set(['green', 'red']);
+
+function 校验患者标签输入(请求体) {
+  if (!请求体 || typeof 请求体 !== 'object' || Array.isArray(请求体)) {
+    throw new 业务错误(400, 'VALIDATION_ERROR', '请提交患者标签信息');
+  }
+  const 字段错误 = {};
+  const 允许字段 = new Set(['presetTagIds', 'customTags']);
+  for (const 字段 of Object.keys(请求体)) {
+    if (!允许字段.has(字段)) 字段错误[字段] = '不支持修改该患者标签字段';
+  }
+
+  let presetTagIds = [];
+  if (!Array.isArray(请求体.presetTagIds)) {
+    字段错误.presetTagIds = '预设标签编号必须为数组';
+  } else {
+    const 已见编号 = new Set();
+    for (const 原始编号 of 请求体.presetTagIds) {
+      const 编号 = Number(原始编号);
+      if (!Number.isInteger(编号) || 编号 <= 0) {
+        字段错误.presetTagIds = '预设标签编号必须为正整数';
+        break;
+      }
+      if (已见编号.has(编号)) {
+        字段错误.presetTagIds = '预设标签不能重复选择';
+        break;
+      }
+      已见编号.add(编号);
+      presetTagIds.push(编号);
+    }
+  }
+
+  let customTags = [];
+  if (!Array.isArray(请求体.customTags)) {
+    字段错误.customTags = '自定义标签必须为数组';
+  } else {
+    const 已见名称 = new Set();
+    for (const 原始名称 of 请求体.customTags) {
+      if (typeof 原始名称 !== 'string') {
+        字段错误.customTags = '自定义标签必须为文本';
+        break;
+      }
+      const 名称 = 原始名称.trim();
+      if (!名称) {
+        字段错误.customTags = '自定义标签不能为空';
+        break;
+      }
+      if (名称.length > 24) {
+        字段错误.customTags = '自定义标签不能超过 24 个字符';
+        break;
+      }
+      const 比较键 = 名称.toLocaleLowerCase();
+      if (已见名称.has(比较键)) {
+        字段错误.customTags = '同一患者的自定义标签不能重复';
+        break;
+      }
+      已见名称.add(比较键);
+      customTags.push(名称);
+    }
+  }
+
+  if (Object.keys(字段错误).length) {
+    throw new 业务错误(400, 'VALIDATION_ERROR', '请检查患者标签信息', 字段错误);
+  }
+  return { presetTagIds, customTags };
+}
 
 function 校验预设标签输入(请求体, 是否更新 = false) {
   if (!请求体 || typeof 请求体 !== 'object' || Array.isArray(请求体)) {
@@ -1453,7 +1593,62 @@ app.patch(
       来源: 外部绑定来源,
       默认文件: 默认外部绑定文件,
     });
-    return { item: 转换为机构患者(更新后, 契约) };
+    const 标签视图 = 构建机构患者标签视图(request.当前用户.tenantId);
+    return { item: 转换为机构患者(更新后, 契约, 标签视图(编号)) };
+  },
+);
+
+app.put(
+  '/api/tenant/patients/:id/tags',
+  { preHandler: 要求角色('tenant_admin') },
+  async (request, reply) => {
+    const 编号 = Number(request.params.id);
+    const 原患者 =
+      Number.isInteger(编号) && 编号 > 0
+        ? 存储.查询机构患者(request.当前用户.tenantId, 编号)
+        : null;
+    if (!原患者) {
+      return reply.code(404).send({ code: 'PATIENT_NOT_FOUND', message: '患者不存在' });
+    }
+    const 输入 = 校验患者标签输入(request.body);
+    for (const 标签编号 of 输入.presetTagIds) {
+      const 标签 = 存储.查询机构预设标签(request.当前用户.tenantId, 标签编号);
+      if (!标签) {
+        throw new 业务错误(400, 'VALIDATION_ERROR', '患者标签不在本机构预设范围内', {
+          presetTagIds: '包含不属于本机构的预设标签',
+        });
+      }
+      if (!标签.enabled) {
+        return reply.code(409).send({
+          code: 'PRESET_TAG_DISABLED',
+          message: '已停用标签不能分配给患者，只能选择启用标签',
+        });
+      }
+    }
+    const 更新前标签视图 = 构建机构患者标签视图(request.当前用户.tenantId)(编号);
+    const 更新后 = 存储.更新机构患者标签(request.当前用户.tenantId, 编号, 输入);
+    if (!更新后) {
+      return reply.code(404).send({ code: 'PATIENT_NOT_FOUND', message: '患者不存在' });
+    }
+    存储.写入审计记录({
+      actorUserId: null,
+      actorAccount: request.当前用户.mobile || request.当前用户.username,
+      actorRole: request.当前用户.role,
+      action: 'tenant_admin.patient.tags_updated',
+      targetType: 'patient',
+      targetId: 编号,
+      targetAccount: 原患者.mobile ?? null,
+      details: {
+        before: 更新前标签视图,
+        after: 输入,
+      },
+    });
+    const 契约 = await 读取外部绑定契约({
+      来源: 外部绑定来源,
+      默认文件: 默认外部绑定文件,
+    });
+    const 更新后标签视图 = 构建机构患者标签视图(request.当前用户.tenantId)(编号);
+    return { item: 转换为机构患者(更新后, 契约, 更新后标签视图) };
   },
 );
 
@@ -1945,6 +2140,39 @@ app.patch(
       }),
     );
     return { item: 转换为预设标签(更新后) };
+  },
+);
+
+app.delete(
+  '/api/tenants/:id/preset-tags/:tagId',
+  { preHandler: 要求角色('super_admin', 'platform_operator') },
+  async (request, reply) => {
+    const 机构编号 = Number(request.params.id);
+    const 标签编号 = Number(request.params.tagId);
+    const 原标签 =
+      Number.isInteger(机构编号) &&
+      机构编号 > 0 &&
+      Number.isInteger(标签编号) &&
+      标签编号 > 0
+        ? 存储.查询机构预设标签(机构编号, 标签编号)
+        : null;
+    if (!原标签) {
+      return reply.code(404).send({ code: 'PRESET_TAG_NOT_FOUND', message: '机构预设标签不存在' });
+    }
+    if (原标签.used_at) {
+      return reply.code(409).send({
+        code: 'PRESET_TAG_USED',
+        message: '该标签已被患者使用，只能停用，不能物理删除',
+      });
+    }
+    const 已删除 = 存储.删除未使用机构预设标签(机构编号, 标签编号);
+    if (!已删除) {
+      return reply.code(409).send({
+        code: 'PRESET_TAG_USED',
+        message: '该标签已被患者使用，只能停用，不能物理删除',
+      });
+    }
+    return { id: 标签编号, deleted: true, tenantId: 机构编号 };
   },
 );
 app.get('/api/tenants/:id/accounts', { preHandler: 要求角色('super_admin', 'platform_operator') }, async (request, reply) => {

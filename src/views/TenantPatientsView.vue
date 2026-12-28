@@ -4,6 +4,7 @@ import {
   ApiError,
   删除机构患者,
   更新机构患者,
+  更新机构患者标签,
   获取机构工作区,
   获取机构患者列表,
   获取患者最新日报,
@@ -13,6 +14,7 @@ import type {
   ExternalDataState,
   ExternalOnlineStatus,
   PatientDeviceLinkFilter,
+  PatientPresetTag,
   PatientOnlineFilter,
   PatientSort,
   TenantPatient,
@@ -22,6 +24,7 @@ import type {
 
 const 工作区 = ref<TenantWorkspaceResponse | null>(null);
 const 患者列表 = ref<TenantPatient[]>([]);
+const 可用预设标签 = ref<PatientPresetTag[]>([]);
 const 统计 = ref<TenantPatientSummary>({ total: 0, linked: 0, unlinked: 0 });
 const 分页 = ref({ page: 1, pageSize: 10, totalPages: 1 });
 const 外部数据状态 = ref<ExternalDataState | null>(null);
@@ -37,13 +40,20 @@ const 手机号筛选 = ref('');
 const MAC筛选 = ref('');
 const 设备关联筛选 = ref<PatientDeviceLinkFilter>('all');
 const 连接状态筛选 = ref<PatientOnlineFilter>('all');
+const 预设标签筛选 = ref<number | ''>('');
 const 患者排序 = ref<PatientSort>('boundAt_desc');
 const 每页数量 = ref(10);
 const 当前页码 = ref(1);
 const 编辑患者 = ref<TenantPatient | null>(null);
 const 编辑姓名 = ref('');
 const 编辑备注 = ref('');
+const 编辑预设标签编号 = ref<number[]>([]);
+const 编辑自定义标签 = ref<string[]>([]);
+const 自定义标签输入 = ref('');
+const 标签提示 = ref('');
+const 标签错误 = ref('');
 const 正在保存 = ref(false);
+const 正在保存标签 = ref(false);
 const 正在删除编号 = ref<number | null>(null);
 const 免责声明 = '监测数据仅供参考，不作为临床诊断依据';
 const 页码文本 = computed(() => `第 ${分页.value.page} / ${分页.value.totalPages} 页`);
@@ -85,11 +95,13 @@ async function 加载患者列表() {
     mac: MAC筛选.value.trim(),
     deviceLinked: 设备关联筛选.value,
     onlineStatus: 连接状态筛选.value,
+    presetTagId: 预设标签筛选.value || undefined,
     sort: 患者排序.value,
     page: 当前页码.value,
     pageSize: 每页数量.value,
   });
   患者列表.value = 结果.items;
+  可用预设标签.value = 结果.tagOptions;
   统计.value = 结果.summary;
   分页.value = { page: 结果.page, pageSize: 结果.pageSize, totalPages: 结果.totalPages };
   当前页码.value = 结果.page;
@@ -153,6 +165,7 @@ async function 重置筛选() {
   MAC筛选.value = '';
   设备关联筛选.value = 'all';
   连接状态筛选.value = 'all';
+  预设标签筛选.value = '';
   患者排序.value = 'boundAt_desc';
   每页数量.value = 10;
   await 执行列表操作(true);
@@ -162,13 +175,74 @@ function 打开编辑(患者: TenantPatient) {
   编辑患者.value = 患者;
   编辑姓名.value = 患者.name;
   编辑备注.value = 患者.remark;
+  编辑预设标签编号.value = 患者.presetTags.map((标签) => 标签.id);
+  编辑自定义标签.value = [...患者.customTags];
+  自定义标签输入.value = '';
+  标签提示.value = '';
+  标签错误.value = '';
   操作错误.value = '';
   操作提示.value = '';
 }
 
 function 取消编辑() {
   编辑患者.value = null;
+  编辑预设标签编号.value = [];
+  编辑自定义标签.value = [];
+  自定义标签输入.value = '';
+  标签提示.value = '';
+  标签错误.value = '';
   操作错误.value = '';
+}
+
+function 添加自定义标签() {
+  标签提示.value = '';
+  标签错误.value = '';
+  const 名称 = 自定义标签输入.value.trim();
+  if (!名称) {
+    标签错误.value = '请输入自定义标签';
+    return;
+  }
+  if (名称.length > 24) {
+    标签错误.value = '自定义标签不能超过 24 个字符';
+    return;
+  }
+  if (编辑自定义标签.value.includes(名称)) {
+    标签错误.value = '该自定义标签已存在';
+    return;
+  }
+  编辑自定义标签.value.push(名称);
+  自定义标签输入.value = '';
+}
+
+function 移除自定义标签(名称: string) {
+  编辑自定义标签.value = 编辑自定义标签.value.filter((标签) => 标签 !== 名称);
+  标签提示.value = '';
+  标签错误.value = '';
+}
+
+async function 保存患者标签() {
+  if (!编辑患者.value) return;
+  正在保存标签.value = true;
+  标签提示.value = '';
+  标签错误.value = '';
+  操作错误.value = '';
+  操作提示.value = '';
+  try {
+    const 结果 = await 更新机构患者标签(编辑患者.value.id, {
+      presetTagIds: [...编辑预设标签编号.value],
+      customTags: [...编辑自定义标签.value],
+    });
+    编辑患者.value = 结果.item;
+    编辑预设标签编号.value = 结果.item.presetTags.map((标签) => 标签.id);
+    编辑自定义标签.value = [...结果.item.customTags];
+    自定义标签输入.value = '';
+    标签提示.value = '患者标签已保存';
+    await 加载患者列表();
+  } catch (错误) {
+    标签错误.value = 错误文本(错误, '患者标签保存失败，请稍后重试');
+  } finally {
+    正在保存标签.value = false;
+  }
 }
 
 async function 保存患者() {
@@ -256,8 +330,8 @@ onMounted(加载页面);
             <p class="helper-text">
               {{
                 是机构管理员
-                  ? '维护患者姓名和备注、筛选与删除本机构患者档案；手机号由设备侧绑定同步，只读展示。'
-                  : '当前账号仅可只读查看本机构患者档案。'
+                  ? '维护患者姓名、备注和标签，按本机构预设标签筛选患者；手机号由设备侧绑定同步，只读展示。'
+                  : '当前账号仅可只读查看本机构患者档案与标签。'
               }}
             </p>
           </div>
@@ -321,6 +395,55 @@ onMounted(加载页面);
               取消
             </button>
           </div>
+          <section class="patient-tag-editor" aria-label="患者标签">
+            <div>
+              <h3>患者标签</h3>
+              <p class="helper-text">预设标签可多选；自定义标签仅属于当前患者，最多 24 个字符。</p>
+            </div>
+            <fieldset class="patient-preset-tag-options">
+              <legend>本机构预设标签</legend>
+              <p v-if="!可用预设标签.length" class="helper-text">当前没有可选择的启用标签</p>
+              <label v-for="标签 in 可用预设标签" :key="标签.id" class="patient-tag-option">
+                <input v-model="编辑预设标签编号" type="checkbox" :value="标签.id" />
+                <span class="tag-color-badge" :class="`tag-color-${标签.color}`">{{ 标签.name }}</span>
+              </label>
+            </fieldset>
+            <div class="patient-custom-tag-editor">
+              <label for="patient-custom-tag">自定义标签</label>
+              <div class="patient-custom-tag-input-row">
+                <input
+                  id="patient-custom-tag"
+                  v-model="自定义标签输入"
+                  type="text"
+                  maxlength="24"
+                  placeholder="输入当前患者专属标签"
+                  @keyup.enter="添加自定义标签"
+                />
+                <button class="button button-secondary" type="button" @click="添加自定义标签">
+                  添加自定义标签
+                </button>
+              </div>
+              <div v-if="编辑自定义标签.length" class="patient-custom-tag-list" aria-label="当前患者自定义标签">
+                <span v-for="名称 in 编辑自定义标签" :key="名称" class="patient-custom-tag-chip">
+                  <span>{{ 名称 }}</span>
+                  <button
+                    type="button"
+                    :aria-label="`移除自定义标签 ${名称}`"
+                    @click="移除自定义标签(名称)"
+                  >
+                    移除
+                  </button>
+                </span>
+              </div>
+            </div>
+            <div v-if="标签错误" class="field-error" role="alert">{{ 标签错误 }}</div>
+            <div v-if="标签提示" class="alert alert-success" role="status">{{ 标签提示 }}</div>
+            <div class="patient-edit-actions">
+              <button class="button" type="button" :disabled="正在保存标签" @click="保存患者标签">
+                {{ 正在保存标签 ? '正在保存…' : '保存标签' }}
+              </button>
+            </div>
+          </section>
         </section>
 
         <section class="panel patient-list-panel">
@@ -361,6 +484,15 @@ onMounted(加载页面);
               </select>
             </div>
             <div class="patient-filter-field">
+              <label for="patient-filter-preset-tag">按预设标签筛选</label>
+              <select id="patient-filter-preset-tag" v-model="预设标签筛选">
+                <option value="">全部</option>
+                <option v-for="标签 in 可用预设标签" :key="标签.id" :value="标签.id">
+                  {{ 标签.name }}
+                </option>
+              </select>
+            </div>
+            <div class="patient-filter-field">
               <label for="patient-sort">患者排序</label>
               <select id="patient-sort" v-model="患者排序" @change="更改排序或每页数量">
                 <option value="boundAt_desc">默认：绑定时间降序</option>
@@ -392,6 +524,7 @@ onMounted(加载页面);
                   <th scope="col">姓名</th>
                   <th scope="col">手机号</th>
                   <th scope="col">备注</th>
+                  <th scope="col">标签</th>
                   <th scope="col">设备关联</th>
                   <th scope="col">设备 MAC</th>
                   <th scope="col">连接状态</th>
@@ -408,6 +541,22 @@ onMounted(加载页面);
                   </td>
                   <td>{{ 患者.mobile || '—' }}</td>
                   <td>{{ 患者.remark || '—' }}</td>
+                  <td class="patient-tags-cell">
+                    <div v-if="患者.presetTags.length || 患者.customTags.length" class="patient-tag-list">
+                      <span
+                        v-for="标签 in 患者.presetTags"
+                        :key="`preset-${标签.id}`"
+                        class="tag-color-badge"
+                        :class="`tag-color-${标签.color}`"
+                      >
+                        {{ 标签.name }}
+                      </span>
+                      <span v-for="名称 in 患者.customTags" :key="`custom-${名称}`" class="patient-custom-tag-chip">
+                        {{ 名称 }}
+                      </span>
+                    </div>
+                    <span v-else>—</span>
+                  </td>
                   <td>{{ 患者.deviceLinked ? '已关联' : '未关联' }}</td>
                   <td>{{ 患者.deviceMac || '—' }}</td>
                   <td>
@@ -443,7 +592,7 @@ onMounted(加载页面);
                   </td>
                 </tr>
                 <tr v-if="!患者列表.length">
-                  <td :colspan="是机构管理员 ? 9 : 8" class="empty-cell">暂无符合条件的患者档案</td>
+                  <td :colspan="是机构管理员 ? 10 : 9" class="empty-cell">暂无符合条件的患者档案</td>
                 </tr>
               </tbody>
             </table>
