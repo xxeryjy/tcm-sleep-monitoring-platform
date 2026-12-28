@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import { ApiError, 获取机构工作区, 获取机构设备, 导入机构设备清单 } from '../api';
+import { ApiError, 获取机构工作区, 获取机构设备, 导入机构设备清单, 删除机构设备 } from '../api';
 import { 当前用户 } from '../auth';
 import type {
   ExternalDataState,
@@ -18,6 +18,9 @@ const 正在导入 = ref(false);
 const 加载错误 = ref('');
 const 导入错误 = ref('');
 const 导入结果 = ref<TenantDeviceImportResponse | null>(null);
+const 删除错误 = ref('');
+const 操作提示 = ref('');
+const 正在删除编号 = ref<number | null>(null);
 const 选中文件 = ref<File | null>(null);
 const 文件输入 = ref<HTMLInputElement | null>(null);
 const 外部数据状态 = ref<ExternalDataState | null>(null);
@@ -82,6 +85,8 @@ function 选择导入文件(事件: Event) {
 async function 提交导入() {
   导入错误.value = '';
   导入结果.value = null;
+  删除错误.value = '';
+  操作提示.value = '';
   if (!选中文件.value) {
     导入错误.value = '请选择要导入的 CSV 文件';
     return;
@@ -98,6 +103,21 @@ async function 提交导入() {
     导入错误.value = 错误文本(错误, '机构设备导入失败，请检查文件内容');
   } finally {
     正在导入.value = false;
+  }
+}
+
+async function 删除单个设备(设备: TenantDevice) {
+  删除错误.value = '';
+  操作提示.value = '';
+  正在删除编号.value = 设备.id;
+  try {
+    await 删除机构设备(设备.id);
+    操作提示.value = `已删除设备 ${设备.mac}，设备占用已释放`;
+    await 加载设备列表();
+  } catch (错误) {
+    删除错误.value = 错误文本(错误, '删除设备失败，请稍后重试');
+  } finally {
+    正在删除编号.value = null;
   }
 }
 
@@ -163,6 +183,12 @@ onMounted(加载页面);
           role="alert"
         >
           {{ 外部数据状态.message || '外部设备数据暂时不可用，在线状态暂显示为未知' }}
+        </div>
+        <div v-if="操作提示" class="alert alert-success device-external-alert" role="status">
+          {{ 操作提示 }}
+        </div>
+        <div v-if="删除错误" class="alert alert-error device-external-alert" role="alert">
+          {{ 删除错误 }}
         </div>
 
         <section
@@ -236,6 +262,7 @@ onMounted(加载页面);
                   <th scope="col">在线状态</th>
                   <th scope="col">最后在线时间</th>
                   <th scope="col">导入时间</th>
+                  <th v-if="是机构管理员" scope="col">操作</th>
                 </tr>
               </thead>
               <tbody>
@@ -262,9 +289,19 @@ onMounted(加载页面);
                     <span v-else class="table-subtext">—</span>
                   </td>
                   <td>{{ 设备.createdAt.slice(0, 10) }}</td>
+                  <td v-if="是机构管理员">
+                    <button
+                      class="text-button"
+                      type="button"
+                      :disabled="正在删除编号 === 设备.id"
+                      @click="删除单个设备(设备)"
+                    >
+                      {{ 正在删除编号 === 设备.id ? '正在删除…' : '删除' }}
+                    </button>
+                  </td>
                 </tr>
                 <tr v-if="!排序后设备列表.length">
-                  <td colspan="8" class="empty-cell">暂无已导入设备</td>
+                  <td :colspan="是机构管理员 ? 9 : 8" class="empty-cell">暂无已导入设备</td>
                 </tr>
               </tbody>
             </table>

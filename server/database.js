@@ -497,6 +497,23 @@ export function 创建数据存储(数据目录) {
     WHERE td.tenant_id = ?
     ORDER BY td.id DESC
   `);
+  const 查询机构设备语句 = 数据库.prepare(`
+    SELECT td.id, td.tenant_id, td.device_id, d.mac
+    FROM tenant_devices td
+    JOIN devices d ON d.id = td.device_id
+    WHERE td.id = ? AND td.tenant_id = ?
+  `);
+  const 清空机构设备患者关联语句 = 数据库.prepare(`
+    UPDATE patients
+    SET tenant_device_id = NULL, device_mac = NULL, updated_at = ?
+    WHERE tenant_device_id = ?
+  `);
+  const 释放设备占用语句 = 数据库.prepare(`
+    UPDATE devices
+    SET tenant_id = NULL, updated_at = ?
+    WHERE id = ?
+  `);
+  const 删除机构设备语句 = 数据库.prepare('DELETE FROM tenant_devices WHERE id = ?');
 
   return {
     Logo目录,
@@ -727,6 +744,22 @@ export function 创建数据存储(数据目录) {
     },
     机构设备列表(机构编号) {
       return 机构设备列表语句.all(机构编号);
+    },
+    删除机构设备(机构编号, 机构设备编号) {
+      const 目标 = 查询机构设备语句.get(机构设备编号, 机构编号);
+      if (!目标) return null;
+      数据库.exec('BEGIN IMMEDIATE');
+      try {
+        const 时间 = 当前时间();
+        清空机构设备患者关联语句.run(时间, 目标.id);
+        释放设备占用语句.run(时间, 目标.device_id);
+        删除机构设备语句.run(目标.id);
+        数据库.exec('COMMIT');
+      } catch (错误) {
+        数据库.exec('ROLLBACK');
+        throw 错误;
+      }
+      return { id: 目标.id, deviceId: 目标.device_id, mac: 目标.mac };
     },
     导入机构设备(机构编号, 候选列表) {
       const 已导入编号 = [];

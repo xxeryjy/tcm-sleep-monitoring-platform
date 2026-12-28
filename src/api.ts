@@ -18,6 +18,7 @@ import type {
   TenantWorkspaceResponse,
   TenantDeviceListResponse,
   TenantDeviceImportResponse,
+  TenantDeviceDeleteResponse,
 } from './types';
 
 export class ApiError extends Error {
@@ -232,6 +233,12 @@ export function 导入机构设备清单(文件: File) {
   return 请求<TenantDeviceImportResponse>('/api/tenant/devices/import', {
     method: 'POST',
     body: 表单,
+  });
+}
+
+export function 删除机构设备(编号: number) {
+  return 请求<TenantDeviceDeleteResponse>(`/api/tenant/devices/${编号}`, {
+    method: 'DELETE',
   });
 }
 

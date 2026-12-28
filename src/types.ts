@@ -174,6 +174,12 @@ export interface TenantDeviceListResponse {
   externalData: ExternalDataState;
 }
 
+export interface TenantDeviceDeleteResponse {
+  id: number;
+  deviceId: number;
+  mac: string;
+}
+
 export interface TenantDeviceIgnoredRow {
   line: number;
   mac: string;

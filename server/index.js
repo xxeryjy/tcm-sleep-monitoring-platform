@@ -960,6 +960,22 @@ app.get(
   },
 );
 
+app.delete(
+  '/api/tenant/devices/:id',
+  { preHandler: 要求角色('tenant_admin') },
+  async (request, reply) => {
+    const 编号 = Number(request.params.id);
+    if (!Number.isInteger(编号) || 编号 <= 0) {
+      return reply.code(404).send({ code: 'TENANT_DEVICE_NOT_FOUND', message: '机构设备不存在' });
+    }
+    const 删除结果 = 存储.删除机构设备(request.当前用户.tenantId, 编号);
+    if (!删除结果) {
+      return reply.code(404).send({ code: 'TENANT_DEVICE_NOT_FOUND', message: '机构设备不存在' });
+    }
+    return 删除结果;
+  },
+);
+
 function 拒绝患者手机号写入(reply) {
   return reply.code(403).send({
     code: 'PATIENT_MOBILE_READONLY',
