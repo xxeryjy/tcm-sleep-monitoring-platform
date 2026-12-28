@@ -1343,3 +1343,61 @@ img {
     flex: 1;
   }
 }
+
+.device-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.device-import-panel {
+  display: grid;
+  grid-template-columns: minmax(240px, 1fr) minmax(360px, 1.2fr);
+  align-items: center;
+  gap: 24px;
+}
+
+.device-import-controls {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+}
+
+.device-import-file {
+  display: grid;
+  flex: 1;
+  gap: 7px;
+}
+
+.device-import-file label {
+  color: #5f665f;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.device-import-file input {
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: #fffdf9;
+  font: inherit;
+}
+
+.device-table {
+  min-width: 900px;
+}
+
+@media (max-width: 820px) {
+  .device-heading,
+  .device-import-panel,
+  .device-import-controls {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .device-import-panel {
+    display: flex;
+  }
+}

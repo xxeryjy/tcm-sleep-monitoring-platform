@@ -9,6 +9,9 @@ import type {
   TenantAccountListResponse,
   TenantAccountResponse,
   TenantAccountFilters,
+  DeviceImportResponse,
+  DeviceListResponse,
+  DeviceResponse,
   TenantDetailResponse,
   TenantListResponse,
   TenantStatus,
@@ -179,6 +182,41 @@ export function 更新机构状态(编号: number, 状态: TenantStatus) {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ status: 状态 }),
+  });
+}
+
+export interface 设备输入 {
+  mac: string;
+  model: string;
+  name: string;
+}
+
+export function 获取设备目录() {
+  return 请求<DeviceListResponse>('/api/devices');
+}
+
+export function 新增设备(输入: 设备输入) {
+  return 请求<DeviceResponse>('/api/devices', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(输入),
+  });
+}
+
+export function 更新设备(编号: number, 输入: Partial<设备输入>) {
+  return 请求<DeviceResponse>('/api/devices/' + 编号, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(输入),
+  });
+}
+
+export function 导入设备清单(文件: File) {
+  const 表单 = new FormData();
+  表单.append('file', 文件);
+  return 请求<DeviceImportResponse>('/api/devices/import', {
+    method: 'POST',
+    body: 表单,
   });
 }
 

@@ -4,6 +4,7 @@ import { 当前用户, 确认登录状态 } from './auth';
 import type { UserRole } from './types';
 import AuditLogView from './views/AuditLogView.vue';
 import ChangePasswordView from './views/ChangePasswordView.vue';
+import DeviceCatalogView from './views/DeviceCatalogView.vue';
 import LoginView from './views/LoginView.vue';
 import PlatformAccountFormView from './views/PlatformAccountFormView.vue';
 import PlatformAccountListView from './views/PlatformAccountListView.vue';
@@ -28,6 +29,12 @@ const 路由 = createRouter({
       meta: { requiresAuth: true },
       children: [
         { path: '', redirect: '/tenants' },
+        {
+          path: 'devices',
+          name: 'devices',
+          component: DeviceCatalogView,
+          meta: { roles: ['super_admin', 'platform_operator'] },
+        },
         {
           path: 'tenants',
           name: 'tenants',

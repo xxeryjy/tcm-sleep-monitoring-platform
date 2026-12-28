@@ -92,6 +92,27 @@ function 转换为机构账号(记录) {
   };
 }
 
+function 转换为设备(记录) {
+  if (!记录) return null;
+  return {
+    id: 记录.id,
+    mac: 记录.mac,
+    model: 记录.model,
+    name: 记录.name,
+    tenantId: 记录.tenant_id ?? null,
+    tenantName: 记录.tenant_full_name ?? null,
+    importedTenant: 记录.tenant_id
+      ? {
+          id: 记录.tenant_id,
+          fullName: 记录.tenant_full_name,
+          shortName: 记录.tenant_short_name,
+        }
+      : null,
+    createdAt: 记录.created_at,
+    updatedAt: 记录.updated_at,
+  };
+}
+
 function 转换为平台账号(记录) {
   if (!记录) return null;
   return {
@@ -453,6 +474,169 @@ function 获取机构账号分页(原始列表, 筛选) {
   };
 }
 
+function 校验设备输入(请求体, 允许部分更新 = false) {
+  const 输入 = 请求体 && typeof 请求体 === 'object' && !Array.isArray(请求体) ? 请求体 : {};
+  const 规范化 = {};
+  const 字段错误 = {};
+
+  if (!允许部分更新 || Object.hasOwn(输入, 'mac')) {
+    规范化.mac = String(输入.mac ?? '').trim().toUpperCase();
+    if (!规范化.mac) 字段错误.mac = '请填写设备 MAC';
+    else if (!/^[A-Z0-9]{12}$/.test(规范化.mac)) {
+      字段错误.mac = '设备 MAC 必须为 12 位英文字母或阿拉伯数字';
+    }
+  }
+  if (!允许部分更新 || Object.hasOwn(输入, 'model')) {
+    规范化.model = String(输入.model ?? '').trim();
+    if (!规范化.model) 字段错误.model = '请填写设备型号';
+    else if (规范化.model.length > 32) 字段错误.model = '设备型号长度必须为 1～32 个字符';
+  }
+  if (Object.hasOwn(输入, 'name')) {
+    规范化.name = String(输入.name ?? '').trim();
+  } else if (!允许部分更新) {
+    规范化.name = '';
+  }
+
+  if (允许部分更新 && !Object.keys(规范化).length) {
+    throw new 业务错误(400, 'VALIDATION_ERROR', '请至少修改一项设备信息');
+  }
+  if (Object.keys(字段错误).length) {
+    throw new 业务错误(400, 'VALIDATION_ERROR', '请检查设备信息', 字段错误);
+  }
+  return 规范化;
+}
+
+function 设备默认名称(mac) {
+  return `睡眠看护器 ${mac.slice(-4)}`;
+}
+
+function 解析设备CSV(原文) {
+  const 文本 = 原文.replace(/^\uFEFF/, '');
+  const 行列表 = [];
+  let 当前行 = [];
+  let 当前字段 = '';
+  let 处于引号内 = false;
+
+  for (let 索引 = 0; 索引 < 文本.length; 索引 += 1) {
+    const 字符 = 文本[索引];
+    if (处于引号内) {
+      if (字符 === '"' && 文本[索引 + 1] === '"') {
+        当前字段 += '"';
+        索引 += 1;
+      } else if (字符 === '"') {
+        处于引号内 = false;
+      } else {
+        当前字段 += 字符;
+      }
+      continue;
+    }
+    if (字符 === '"' && 当前字段 === '') {
+      处于引号内 = true;
+    } else if (字符 === ',') {
+      当前行.push(当前字段);
+      当前字段 = '';
+    } else if (字符 === '\r' || 字符 === '\n') {
+      当前行.push(当前字段);
+      行列表.push(当前行);
+      当前行 = [];
+      当前字段 = '';
+      if (字符 === '\r' && 文本[索引 + 1] === '\n') 索引 += 1;
+    } else {
+      当前字段 += 字符;
+    }
+  }
+  if (处于引号内) {
+    throw new 业务错误(400, 'VALIDATION_ERROR', '设备清单 CSV 中存在未闭合的引号', {
+      file: '设备清单 CSV 格式不正确',
+    });
+  }
+  当前行.push(当前字段);
+  行列表.push(当前行);
+  return 行列表.filter((行) => 行.some((字段) => 字段.trim() !== ''));
+}
+
+function 解析设备导入文件(原文) {
+  const 行列表 = 解析设备CSV(原文);
+  if (!行列表.length) {
+    throw new 业务错误(400, 'VALIDATION_ERROR', '设备清单文件为空', {
+      file: '请上传包含设备数据的 CSV 文件',
+    });
+  }
+
+  const 表头别名 = {
+    mac: new Set(['mac', 'mac地址', '设备mac', '设备mac地址']),
+    model: new Set(['model', '型号', '设备型号']),
+    name: new Set(['name', '名称', '设备名称']),
+  };
+  const 规范化表头 = 行列表[0].map((字段) => 字段.trim().toLowerCase().replace(/\s+/g, ''));
+  const 已知表头 = 规范化表头.some(
+    (字段) =>
+      表头别名.mac.has(字段) ||
+      表头别名.model.has(字段) ||
+      表头别名.name.has(字段),
+  );
+  let MAC列 = 0;
+  let 型号列 = 1;
+  let 名称列 = 2;
+  let 数据起始行 = 0;
+
+  if (已知表头) {
+    MAC列 = 规范化表头.findIndex((字段) => 表头别名.mac.has(字段));
+    型号列 = 规范化表头.findIndex((字段) => 表头别名.model.has(字段));
+    名称列 = 规范化表头.findIndex((字段) => 表头别名.name.has(字段));
+    if (MAC列 < 0 || 型号列 < 0) {
+      throw new 业务错误(400, 'VALIDATION_ERROR', '设备清单缺少 MAC 或型号列', {
+        file: 'CSV 表头需包含 MAC、型号，名称列可选',
+      });
+    }
+    数据起始行 = 1;
+  }
+  if (行列表.length <= 数据起始行) {
+    throw new 业务错误(400, 'VALIDATION_ERROR', '设备清单没有可导入的数据行', {
+      file: '请至少提供一行设备数据',
+    });
+  }
+
+  const 已见MAC = new Map();
+  return 行列表.slice(数据起始行).map((行, 偏移) => {
+    const 行号 = 数据起始行 + 偏移 + 1;
+    let 输入;
+    try {
+      输入 = 校验设备输入(
+        {
+          mac: 行[MAC列] ?? '',
+          model: 行[型号列] ?? '',
+          name: 名称列 >= 0 ? (行[名称列] ?? '') : '',
+        },
+        false,
+      );
+    } catch (错误) {
+      if (错误 instanceof 业务错误) {
+        const 原因 = Object.values(错误.fieldErrors ?? {}).join('；') || 错误.message;
+        throw new 业务错误(400, 'VALIDATION_ERROR', `设备清单第 ${行号} 行格式不正确：${原因}`, {
+          file: `第 ${行号} 行：${原因}`,
+        });
+      }
+      throw 错误;
+    }
+    if (已见MAC.has(输入.mac)) {
+      throw new 业务错误(
+        409,
+        'DEVICE_MAC_DUPLICATE',
+        `设备清单第 ${行号} 行与第 ${已见MAC.get(输入.mac)} 行的 MAC 重复`,
+        { file: `第 ${行号} 行 MAC 在文件内重复` },
+      );
+    }
+    已见MAC.set(输入.mac, 行号);
+    return {
+      mac: 输入.mac,
+      model: 输入.model,
+      name: 输入.name || 设备默认名称(输入.mac),
+      行号,
+    };
+  });
+}
+
 function 断言机构账号手机号未占用(手机号, 排除账号编号 = null) {
   const 平台账号 = 存储.按手机号查询平台账号(手机号);
   const 机构账号 = 存储.按手机号查询机构用户(手机号);
@@ -737,6 +921,135 @@ app.post(
   },
 );
 
+app.get(
+  '/api/devices',
+  { preHandler: 要求角色('super_admin', 'platform_operator') },
+  async () => ({ items: 存储.设备列表().map(转换为设备) }),
+);
+
+app.post(
+  '/api/devices',
+  { preHandler: 要求角色('super_admin', 'platform_operator') },
+  async (request, reply) => {
+    const 输入 = 校验设备输入(request.body);
+    if (存储.按MAC查询设备(输入.mac)) {
+      throw new 业务错误(409, 'DEVICE_MAC_DUPLICATE', '该 MAC 已存在，请勿重复添加', {
+        mac: '该 MAC 已存在于全局设备目录',
+      });
+    }
+    try {
+      const 设备 = 存储.创建设备({
+        mac: 输入.mac,
+        model: 输入.model,
+        name: 输入.name || 设备默认名称(输入.mac),
+      });
+      return reply.code(201).send({ item: 转换为设备(设备) });
+    } catch (错误) {
+      if (String(错误?.message ?? '').includes('UNIQUE constraint failed: devices.mac')) {
+        throw new 业务错误(409, 'DEVICE_MAC_DUPLICATE', '该 MAC 已存在，请勿重复添加', {
+          mac: '该 MAC 已存在于全局设备目录',
+        });
+      }
+      throw 错误;
+    }
+  },
+);
+
+app.post(
+  '/api/devices/import',
+  { preHandler: 要求角色('super_admin', 'platform_operator') },
+  async (request, reply) => {
+    if (!request.isMultipart()) {
+      throw new 业务错误(400, 'VALIDATION_ERROR', '请使用文件上传方式导入设备清单', {
+        file: '请上传 CSV 文件',
+      });
+    }
+    const 上传文件 = await request.file();
+    if (!上传文件) {
+      throw new 业务错误(400, 'VALIDATION_ERROR', '请选择要导入的设备清单文件', {
+        file: '请上传 CSV 文件',
+      });
+    }
+    const 文件内容 = await 上传文件.toBuffer();
+    let 原文;
+    try {
+      原文 = new TextDecoder('utf-8', { fatal: true }).decode(文件内容);
+    } catch {
+      throw new 业务错误(400, 'VALIDATION_ERROR', '设备清单文件必须使用 UTF-8 编码', {
+        file: '请使用 UTF-8 编码的 CSV 文件',
+      });
+    }
+    const 设备列表 = 解析设备导入文件(原文);
+    for (const 设备 of 设备列表) {
+      if (存储.按MAC查询设备(设备.mac)) {
+        throw new 业务错误(
+          409,
+          'DEVICE_MAC_DUPLICATE',
+          `设备清单第 ${设备.行号} 行的 MAC 已存在于全局设备目录`,
+          { file: `第 ${设备.行号} 行 MAC 已存在` },
+        );
+      }
+    }
+    try {
+      const 已创建设备 = 存储.批量创建设备(设备列表);
+      return reply.code(201).send({
+        items: 已创建设备.map(转换为设备),
+        importedCount: 已创建设备.length,
+      });
+    } catch (错误) {
+      if (String(错误?.message ?? '').includes('UNIQUE constraint failed: devices.mac')) {
+        throw new 业务错误(409, 'DEVICE_MAC_DUPLICATE', '设备清单中存在已导入的 MAC', {
+          file: '设备清单包含全局目录中已有的 MAC',
+        });
+      }
+      throw 错误;
+    }
+  },
+);
+
+app.patch(
+  '/api/devices/:id',
+  { preHandler: 要求角色('super_admin', 'platform_operator') },
+  async (request, reply) => {
+    const 编号 = Number(request.params.id);
+    if (!Number.isInteger(编号) || 编号 <= 0) {
+      return reply.code(404).send({ code: 'DEVICE_NOT_FOUND', message: '设备不存在' });
+    }
+    const 原设备 = 存储.查询设备(编号);
+    if (!原设备) {
+      return reply.code(404).send({ code: 'DEVICE_NOT_FOUND', message: '设备不存在' });
+    }
+    const 输入 = 校验设备输入(request.body, true);
+    const 新MAC = 输入.mac ?? 原设备.mac;
+    if (输入.mac) {
+      const 已占用设备 = 存储.按MAC查询设备(输入.mac);
+      if (已占用设备 && 已占用设备.id !== 编号) {
+        throw new 业务错误(409, 'DEVICE_MAC_DUPLICATE', '该 MAC 已存在，不能修改为重复值', {
+          mac: '该 MAC 已存在于全局设备目录',
+        });
+      }
+    }
+    const 新名称 = Object.hasOwn(输入, 'name')
+      ? 输入.name || 设备默认名称(新MAC)
+      : 原设备.name;
+    try {
+      const 设备 = 存储.更新设备(编号, {
+        mac: 新MAC,
+        model: 输入.model ?? 原设备.model,
+        name: 新名称,
+      });
+      return { item: 转换为设备(设备) };
+    } catch (错误) {
+      if (String(错误?.message ?? '').includes('UNIQUE constraint failed: devices.mac')) {
+        throw new 业务错误(409, 'DEVICE_MAC_DUPLICATE', '该 MAC 已存在，不能修改为重复值', {
+          mac: '该 MAC 已存在于全局设备目录',
+        });
+      }
+      throw 错误;
+    }
+  },
+);
+
 app.get('/api/tenants', { preHandler: 要求角色('super_admin', 'platform_operator') }, async () => ({
   items: 存储.机构列表().map(转换为机构返回值),
 }));
@@ -999,17 +1312,20 @@ app.get('/api/audit-logs', { preHandler: 要求角色('super_admin') }, async ()
   items: 存储.审计记录列表().map(转换为审计记录),
 }));
 
-app.setErrorHandler((错误, _request, reply) => {
+app.setErrorHandler((错误, request, reply) => {
   if (错误 instanceof 业务错误) {
     const 响应 = { code: 错误.code, message: 错误.message };
     if (错误.fieldErrors) 响应.fieldErrors = 错误.fieldErrors;
     return reply.code(错误.statusCode).send(响应);
   }
   if (错误?.code === 'FST_REQ_FILE_TOO_LARGE') {
+    const 是设备导入 = request.url.startsWith('/api/devices/import');
     return reply.code(400).send({
       code: 'VALIDATION_ERROR',
-      message: 'Logo 不能超过 5MB',
-      fieldErrors: { logo: 'Logo 不能超过 5MB' },
+      message: 是设备导入 ? '设备清单不能超过 5MB' : 'Logo 不能超过 5MB',
+      fieldErrors: 是设备导入
+        ? { file: '设备清单不能超过 5MB' }
+        : { logo: 'Logo 不能超过 5MB' },
     });
   }
   console.error(错误);

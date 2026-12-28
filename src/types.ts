@@ -107,6 +107,37 @@ export interface AuditLogListResponse {
   items: AuditLog[];
 }
 
+export interface ImportedTenant {
+  id: number;
+  fullName: string;
+  shortName: string;
+}
+
+export interface Device {
+  id: number;
+  mac: string;
+  model: string;
+  name: string;
+  tenantId: number | null;
+  tenantName: string | null;
+  importedTenant: ImportedTenant | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DeviceListResponse {
+  items: Device[];
+}
+
+export interface DeviceResponse {
+  item: Device;
+}
+
+export interface DeviceImportResponse {
+  items: Device[];
+  importedCount: number;
+}
+
 export interface TenantAccountFilters {
   status?: AccountStatus | 'all';
   keyword?: string;

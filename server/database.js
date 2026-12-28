@@ -70,6 +70,17 @@ export function 创建数据存储(数据目录) {
       updated_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS devices (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      mac TEXT NOT NULL UNIQUE COLLATE NOCASE,
+      model TEXT NOT NULL,
+      name TEXT NOT NULL,
+      tenant_id INTEGER,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE SET NULL
+    );
+
     CREATE TABLE IF NOT EXISTS tenant_users (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       tenant_id INTEGER NOT NULL,
@@ -359,6 +370,61 @@ export function 创建数据存储(数据目录) {
     FROM audit_logs
     ORDER BY id DESC
   `);
+  const 设备列表语句 = 数据库.prepare(`
+    SELECT
+      d.id,
+      d.mac,
+      d.model,
+      d.name,
+      d.tenant_id,
+      t.full_name AS tenant_full_name,
+      t.short_name AS tenant_short_name,
+      d.created_at,
+      d.updated_at
+    FROM devices d
+    LEFT JOIN tenants t ON t.id = d.tenant_id
+    ORDER BY d.id DESC
+  `);
+  const 查询设备语句 = 数据库.prepare(`
+    SELECT
+      d.id,
+      d.mac,
+      d.model,
+      d.name,
+      d.tenant_id,
+      t.full_name AS tenant_full_name,
+      t.short_name AS tenant_short_name,
+      d.created_at,
+      d.updated_at
+    FROM devices d
+    LEFT JOIN tenants t ON t.id = d.tenant_id
+    WHERE d.id = ?
+  `);
+  const 按MAC查询设备语句 = 数据库.prepare(`
+    SELECT
+      d.id,
+      d.mac,
+      d.model,
+      d.name,
+      d.tenant_id,
+      t.full_name AS tenant_full_name,
+      t.short_name AS tenant_short_name,
+      d.created_at,
+      d.updated_at
+    FROM devices d
+    LEFT JOIN tenants t ON t.id = d.tenant_id
+    WHERE d.mac = ? COLLATE NOCASE
+  `);
+  const 新增设备语句 = 数据库.prepare(`
+    INSERT INTO devices (mac, model, name, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?)
+  `);
+  const 更新设备语句 = 数据库.prepare(`
+    UPDATE devices
+    SET mac = ?, model = ?, name = ?, updated_at = ?
+    WHERE id = ?
+  `);
+
   return {
     Logo目录,
     查询用户(账号) {
@@ -544,6 +610,40 @@ export function 创建数据存储(数据目录) {
     },
     审计记录列表() {
       return 审计列表语句.all();
+    },
+    设备列表() {
+      return 设备列表语句.all();
+    },
+    查询设备(编号) {
+      return 查询设备语句.get(编号);
+    },
+    按MAC查询设备(mac) {
+      return 按MAC查询设备语句.get(mac);
+    },
+    创建设备(设备) {
+      const 时间 = 当前时间();
+      const 结果 = 新增设备语句.run(设备.mac, 设备.model, 设备.name, 时间, 时间);
+      return 查询设备语句.get(Number(结果.lastInsertRowid));
+    },
+    更新设备(编号, 设备) {
+      更新设备语句.run(设备.mac, 设备.model, 设备.name, 当前时间(), 编号);
+      return 查询设备语句.get(编号);
+    },
+    批量创建设备(设备列表) {
+      const 编号列表 = [];
+      数据库.exec('BEGIN IMMEDIATE');
+      try {
+        for (const 设备 of 设备列表) {
+          const 时间 = 当前时间();
+          const 结果 = 新增设备语句.run(设备.mac, 设备.model, 设备.name, 时间, 时间);
+          编号列表.push(Number(结果.lastInsertRowid));
+        }
+        数据库.exec('COMMIT');
+      } catch (错误) {
+        数据库.exec('ROLLBACK');
+        throw 错误;
+      }
+      return 编号列表.map((编号) => 查询设备语句.get(编号));
     },
     机构列表() {
       return 列表机构语句.all();

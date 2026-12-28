@@ -20,6 +20,7 @@ const 账号标记 = computed(() => (是超级管理员.value ? '管' : '运'));
 
       <nav class="main-nav" aria-label="主导航">
         <RouterLink to="/tenants">机构管理</RouterLink>
+        <RouterLink to="/devices">设备目录</RouterLink>
         <RouterLink v-if="是超级管理员" to="/platform-users">平台账号</RouterLink>
         <RouterLink v-if="是超级管理员" to="/audit-logs">操作审计</RouterLink>
       </nav>
