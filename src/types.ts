@@ -303,3 +303,30 @@ export interface PlatformPatientDeleteResponse {
   deleted: boolean;
   tenantId: number;
 }
+export type PresetTagColor = 'green' | 'red';
+
+export interface PresetTag {
+  id: number;
+  tenantId: number | null;
+  name: string;
+  color: PresetTagColor;
+  sortOrder: number;
+  enabled: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PresetTagListResponse {
+  items: PresetTag[];
+}
+
+export interface PresetTagResponse {
+  item: PresetTag;
+}
+
+export interface PresetTagInput {
+  name: string;
+  color: PresetTagColor;
+  sortOrder: number;
+  enabled: boolean;
+}

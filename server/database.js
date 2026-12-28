@@ -4,6 +4,13 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 const 会话有效期毫秒 = 7 * 24 * 60 * 60 * 1000;
+const 默认平台标签模板 = [
+  { name: '健康', color: 'green', sortOrder: 1, enabled: true },
+  { name: '失眠', color: 'red', sortOrder: 2, enabled: true },
+  { name: '夜间易醒', color: 'red', sortOrder: 3, enabled: true },
+  { name: '呼吸异常', color: 'red', sortOrder: 4, enabled: true },
+  { name: '随访中', color: 'red', sortOrder: 5, enabled: true },
+];
 
 function 当前时间() {
   return new Date().toISOString();
@@ -119,6 +126,29 @@ export function 创建数据存储(数据目录) {
       FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE SET NULL
     );
 
+    CREATE TABLE IF NOT EXISTS platform_preset_tag_templates (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+      color TEXT NOT NULL CHECK (color IN ('green', 'red')),
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS tenant_preset_tags (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      tenant_id INTEGER NOT NULL,
+      name TEXT NOT NULL COLLATE NOCASE,
+      color TEXT NOT NULL CHECK (color IN ('green', 'red')),
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      UNIQUE (tenant_id, name),
+      FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
+    );
+
     CREATE TABLE IF NOT EXISTS tenant_users (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       tenant_id INTEGER NOT NULL,
@@ -162,6 +192,7 @@ export function 创建数据存储(数据目录) {
     CREATE INDEX IF NOT EXISTS idx_patients_tenant_device_id ON patients(tenant_device_id);
     CREATE INDEX IF NOT EXISTS idx_patient_remarks_patient_id ON patient_remarks(patient_id);
     CREATE INDEX IF NOT EXISTS idx_patient_remarks_tenant_id ON patient_remarks(tenant_id);
+    CREATE INDEX IF NOT EXISTS idx_tenant_preset_tags_tenant_id ON tenant_preset_tags(tenant_id);
   `);
 
   // 兼容 Ticket 01 已创建的数据库，只补充本 Ticket 所需字段。
@@ -198,6 +229,28 @@ export function 创建数据存储(数据目录) {
     数据库.exec(
       'ALTER TABLE tenant_users ADD COLUMN platform_disabled INTEGER NOT NULL DEFAULT 0',
     );
+  }
+
+  const 默认模板数 = Number(
+    数据库.prepare('SELECT COUNT(*) AS count FROM platform_preset_tag_templates').get().count,
+  );
+  if (默认模板数 === 0) {
+    const 新增默认模板 = 数据库.prepare(`
+      INSERT INTO platform_preset_tag_templates (
+        name, color, sort_order, enabled, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?)
+    `);
+    const 初始化时间 = 当前时间();
+    for (const 标签 of 默认平台标签模板) {
+      新增默认模板.run(
+        标签.name,
+        标签.color,
+        标签.sortOrder,
+        标签.enabled ? 1 : 0,
+        初始化时间,
+        初始化时间,
+      );
+    }
   }
 
   const 患者字段 = new Set(
@@ -423,6 +476,48 @@ export function 创建数据存储(数据目录) {
   const 删除机构用户全部会话语句 = 数据库.prepare(
     'DELETE FROM tenant_sessions WHERE tenant_user_id = ?',
   );
+
+  const 平台模板标签列表语句 = 数据库.prepare(`
+    SELECT id, name, color, sort_order, enabled, created_at, updated_at
+    FROM platform_preset_tag_templates
+    ORDER BY sort_order ASC, id ASC
+  `);
+  const 查询平台模板标签语句 = 数据库.prepare(`
+    SELECT id, name, color, sort_order, enabled, created_at, updated_at
+    FROM platform_preset_tag_templates
+    WHERE id = ?
+  `);
+  const 新增平台模板标签语句 = 数据库.prepare(`
+    INSERT INTO platform_preset_tag_templates (
+      name, color, sort_order, enabled, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?)
+  `);
+  const 更新平台模板标签语句 = 数据库.prepare(`
+    UPDATE platform_preset_tag_templates
+    SET name = ?, color = ?, sort_order = ?, enabled = ?, updated_at = ?
+    WHERE id = ?
+  `);
+  const 机构预设标签列表语句 = 数据库.prepare(`
+    SELECT id, tenant_id, name, color, sort_order, enabled, created_at, updated_at
+    FROM tenant_preset_tags
+    WHERE tenant_id = ?
+    ORDER BY sort_order ASC, id ASC
+  `);
+  const 查询机构预设标签语句 = 数据库.prepare(`
+    SELECT id, tenant_id, name, color, sort_order, enabled, created_at, updated_at
+    FROM tenant_preset_tags
+    WHERE id = ? AND tenant_id = ?
+  `);
+  const 新增机构预设标签语句 = 数据库.prepare(`
+    INSERT INTO tenant_preset_tags (
+      tenant_id, name, color, sort_order, enabled, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?)
+  `);
+  const 更新机构预设标签语句 = 数据库.prepare(`
+    UPDATE tenant_preset_tags
+    SET name = ?, color = ?, sort_order = ?, enabled = ?, updated_at = ?
+    WHERE id = ? AND tenant_id = ?
+  `);
 
   const 写入审计语句 = 数据库.prepare(`
     INSERT INTO audit_logs (
@@ -1040,20 +1135,99 @@ export function 创建数据存储(数据目录) {
     按全称查询机构(全称) {
       return 按全称查机构语句.get(全称);
     },
-    创建机构(机构) {
+    平台模板标签列表() {
+      return 平台模板标签列表语句.all();
+    },
+    查询平台模板标签(编号) {
+      return 查询平台模板标签语句.get(编号);
+    },
+    新增平台模板标签(标签) {
       const 时间 = 当前时间();
-      const 结果 = 新增机构语句.run(
-        机构.fullName,
-        机构.shortName,
-        机构.logoFile,
-        机构.contactName,
-        机构.contactMobile,
-        机构.status,
-        机构.remark,
+      const 结果 = 新增平台模板标签语句.run(
+        标签.name,
+        标签.color,
+        标签.sortOrder,
+        标签.enabled ? 1 : 0,
         时间,
         时间,
       );
-      return 机构详情语句.get(Number(结果.lastInsertRowid));
+      return 查询平台模板标签语句.get(Number(结果.lastInsertRowid));
+    },
+    更新平台模板标签(编号, 标签) {
+      更新平台模板标签语句.run(
+        标签.name,
+        标签.color,
+        标签.sortOrder,
+        标签.enabled ? 1 : 0,
+        当前时间(),
+        编号,
+      );
+      return 查询平台模板标签语句.get(编号);
+    },
+    机构预设标签列表(机构编号) {
+      return 机构预设标签列表语句.all(机构编号);
+    },
+    查询机构预设标签(机构编号, 标签编号) {
+      return 查询机构预设标签语句.get(标签编号, 机构编号);
+    },
+    新增机构预设标签(机构编号, 标签) {
+      const 时间 = 当前时间();
+      const 结果 = 新增机构预设标签语句.run(
+        机构编号,
+        标签.name,
+        标签.color,
+        标签.sortOrder,
+        标签.enabled ? 1 : 0,
+        时间,
+        时间,
+      );
+      return 查询机构预设标签语句.get(Number(结果.lastInsertRowid), 机构编号);
+    },
+    更新机构预设标签(机构编号, 标签编号, 标签) {
+      更新机构预设标签语句.run(
+        标签.name,
+        标签.color,
+        标签.sortOrder,
+        标签.enabled ? 1 : 0,
+        当前时间(),
+        标签编号,
+        机构编号,
+      );
+      return 查询机构预设标签语句.get(标签编号, 机构编号);
+    },
+    创建机构(机构) {
+      const 时间 = 当前时间();
+      数据库.exec('BEGIN IMMEDIATE');
+      try {
+        const 结果 = 新增机构语句.run(
+          机构.fullName,
+          机构.shortName,
+          机构.logoFile,
+          机构.contactName,
+          机构.contactMobile,
+          机构.status,
+          机构.remark,
+          时间,
+          时间,
+        );
+        const 机构编号 = Number(结果.lastInsertRowid);
+        for (const 模板标签 of 平台模板标签列表语句.all()) {
+          新增机构预设标签语句.run(
+            机构编号,
+            模板标签.name,
+            模板标签.color,
+            模板标签.sort_order,
+            模板标签.enabled,
+            时间,
+            时间,
+          );
+        }
+        数据库.exec('COMMIT');
+        return 机构详情语句.get(机构编号);
+      } catch (错误) {
+        数据库.exec('ROLLBACK');
+        throw 错误;
+      }
     },
     关闭() {
       数据库.close();

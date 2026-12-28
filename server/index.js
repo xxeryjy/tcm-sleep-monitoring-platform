@@ -84,6 +84,20 @@ function 转换为机构当前用户(记录) {
   };
 }
 
+function 转换为预设标签(记录) {
+  if (!记录) return null;
+  return {
+    id: 记录.id,
+    tenantId: 记录.tenant_id ?? null,
+    name: 记录.name,
+    color: 记录.color,
+    sortOrder: Number(记录.sort_order),
+    enabled: Boolean(记录.enabled),
+    createdAt: 记录.created_at,
+    updatedAt: 记录.updated_at,
+  };
+}
+
 function 转换为机构账号(记录) {
   if (!记录) return null;
   return {
@@ -1079,6 +1093,86 @@ async function 获取机构患者分页(机构编号, 查询 = {}) {
     reportData: 转换外部数据状态(日报契约),
   };
 }
+const 允许的标签色系 = new Set(['green', 'red']);
+
+function 校验预设标签输入(请求体, 是否更新 = false) {
+  if (!请求体 || typeof 请求体 !== 'object' || Array.isArray(请求体)) {
+    throw new 业务错误(400, 'VALIDATION_ERROR', '请提交标签信息');
+  }
+  const 输入 = {};
+  const 字段错误 = {};
+  const 允许字段 = new Set(['name', 'color', 'sortOrder', 'enabled']);
+  for (const 字段 of Object.keys(请求体)) {
+    if (!允许字段.has(字段)) 字段错误[字段] = '不支持修改该标签字段';
+  }
+
+  if (Object.hasOwn(请求体, 'name')) {
+    if (typeof 请求体.name !== 'string') 字段错误.name = '标签名称必须为文本';
+    else {
+      const 名称 = 请求体.name.trim();
+      if (!名称) 字段错误.name = '请填写标签名称';
+      else if (名称.length > 24) 字段错误.name = '标签名称不能超过 24 个字符';
+      else 输入.name = 名称;
+    }
+  } else if (!是否更新) {
+    字段错误.name = '请填写标签名称';
+  }
+
+  if (Object.hasOwn(请求体, 'color')) {
+    const 色系 = String(请求体.color ?? '').trim();
+    if (!允许的标签色系.has(色系)) 字段错误.color = '标签色系只能为 green 或 red';
+    else 输入.color = 色系;
+  } else if (!是否更新) {
+    字段错误.color = '请选择标签色系';
+  }
+
+  if (Object.hasOwn(请求体, 'sortOrder')) {
+    const 排序 = Number(请求体.sortOrder);
+    if (!Number.isInteger(排序) || 排序 < 0 || 排序 > 9999) {
+      字段错误.sortOrder = '排序必须为 0～9999 的整数';
+    } else {
+      输入.sortOrder = 排序;
+    }
+  } else if (!是否更新) {
+    输入.sortOrder = 0;
+  }
+
+  if (Object.hasOwn(请求体, 'enabled')) {
+    if (typeof 请求体.enabled !== 'boolean') 字段错误.enabled = '状态必须为布尔值';
+    else 输入.enabled = 请求体.enabled;
+  } else if (!是否更新) {
+    输入.enabled = true;
+  }
+
+  if (是否更新 && !Object.keys(字段错误).length && !Object.keys(输入).length) {
+    throw new 业务错误(400, 'VALIDATION_ERROR', '请至少修改一项标签信息');
+  }
+  if (Object.keys(字段错误).length) {
+    throw new 业务错误(400, 'VALIDATION_ERROR', '请检查标签信息', 字段错误);
+  }
+  return 输入;
+}
+
+function 是标签名称重复错误(错误) {
+  const 消息 = String(错误?.message ?? '');
+  return (
+    消息.includes('UNIQUE constraint failed') &&
+    (消息.includes('tenant_preset_tags') || 消息.includes('platform_preset_tag_templates'))
+  );
+}
+
+function 写入预设标签并处理唯一冲突(操作) {
+  try {
+    return 操作();
+  } catch (错误) {
+    if (是标签名称重复错误(错误)) {
+      throw new 业务错误(409, 'PRESET_TAG_NAME_DUPLICATE', '同一范围内标签名称不能重复', {
+        name: '该标签名称已存在',
+      });
+    }
+    throw 错误;
+  }
+}
 app.get('/api/health', async () => ({ status: 'ok' }));
 
 app.post('/api/auth/login', async (request, reply) => {
@@ -1758,6 +1852,101 @@ app.get('/api/tenants/:id', { preHandler: 要求角色('super_admin', 'platform_
   return { item: 转换为机构返回值(记录) };
 });
 
+app.get(
+  '/api/platform/preset-tags/template',
+  { preHandler: 要求角色('super_admin', 'platform_operator') },
+  async () => ({ items: 存储.平台模板标签列表().map(转换为预设标签) }),
+);
+
+app.post(
+  '/api/platform/preset-tags/template',
+  { preHandler: 要求角色('super_admin', 'platform_operator') },
+  async (request, reply) => {
+    const 输入 = 校验预设标签输入(request.body);
+    const 记录 = 写入预设标签并处理唯一冲突(() => 存储.新增平台模板标签(输入));
+    return reply.code(201).send({ item: 转换为预设标签(记录) });
+  },
+);
+
+app.patch(
+  '/api/platform/preset-tags/template/:id',
+  { preHandler: 要求角色('super_admin', 'platform_operator') },
+  async (request, reply) => {
+    const 编号 = Number(request.params.id);
+    const 原标签 =
+      Number.isInteger(编号) && 编号 > 0 ? 存储.查询平台模板标签(编号) : null;
+    if (!原标签) {
+      return reply.code(404).send({ code: 'PRESET_TAG_NOT_FOUND', message: '平台标签模板不存在' });
+    }
+    const 输入 = 校验预设标签输入(request.body, true);
+    const 更新后 = 写入预设标签并处理唯一冲突(() =>
+      存储.更新平台模板标签(编号, {
+        name: 输入.name ?? 原标签.name,
+        color: 输入.color ?? 原标签.color,
+        sortOrder: 输入.sortOrder ?? Number(原标签.sort_order),
+        enabled: 输入.enabled ?? Boolean(原标签.enabled),
+      }),
+    );
+    return { item: 转换为预设标签(更新后) };
+  },
+);
+
+app.get(
+  '/api/tenants/:id/preset-tags',
+  { preHandler: 要求角色('super_admin', 'platform_operator') },
+  async (request, reply) => {
+    const 机构编号 = Number(request.params.id);
+    if (!Number.isInteger(机构编号) || 机构编号 <= 0 || !存储.查询机构(机构编号)) {
+      return reply.code(404).send({ code: 'TENANT_NOT_FOUND', message: '机构不存在' });
+    }
+    return { items: 存储.机构预设标签列表(机构编号).map(转换为预设标签) };
+  },
+);
+
+app.post(
+  '/api/tenants/:id/preset-tags',
+  { preHandler: 要求角色('super_admin', 'platform_operator') },
+  async (request, reply) => {
+    const 机构编号 = Number(request.params.id);
+    if (!Number.isInteger(机构编号) || 机构编号 <= 0 || !存储.查询机构(机构编号)) {
+      return reply.code(404).send({ code: 'TENANT_NOT_FOUND', message: '机构不存在' });
+    }
+    const 输入 = 校验预设标签输入(request.body);
+    const 记录 = 写入预设标签并处理唯一冲突(() =>
+      存储.新增机构预设标签(机构编号, 输入),
+    );
+    return reply.code(201).send({ item: 转换为预设标签(记录) });
+  },
+);
+
+app.patch(
+  '/api/tenants/:id/preset-tags/:tagId',
+  { preHandler: 要求角色('super_admin', 'platform_operator') },
+  async (request, reply) => {
+    const 机构编号 = Number(request.params.id);
+    const 标签编号 = Number(request.params.tagId);
+    const 原标签 =
+      Number.isInteger(机构编号) &&
+      机构编号 > 0 &&
+      Number.isInteger(标签编号) &&
+      标签编号 > 0
+        ? 存储.查询机构预设标签(机构编号, 标签编号)
+        : null;
+    if (!原标签) {
+      return reply.code(404).send({ code: 'PRESET_TAG_NOT_FOUND', message: '机构预设标签不存在' });
+    }
+    const 输入 = 校验预设标签输入(request.body, true);
+    const 更新后 = 写入预设标签并处理唯一冲突(() =>
+      存储.更新机构预设标签(机构编号, 标签编号, {
+        name: 输入.name ?? 原标签.name,
+        color: 输入.color ?? 原标签.color,
+        sortOrder: 输入.sortOrder ?? Number(原标签.sort_order),
+        enabled: 输入.enabled ?? Boolean(原标签.enabled),
+      }),
+    );
+    return { item: 转换为预设标签(更新后) };
+  },
+);
 app.get('/api/tenants/:id/accounts', { preHandler: 要求角色('super_admin', 'platform_operator') }, async (request, reply) => {
   const 机构编号 = Number(request.params.id);
   if (!Number.isInteger(机构编号) || 机构编号 <= 0 || !存储.查询机构(机构编号)) {

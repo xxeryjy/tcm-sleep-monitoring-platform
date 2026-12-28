@@ -1679,3 +1679,104 @@ img {
   min-height: auto;
   padding: 2px 0;
 }
+
+.preset-tag-panel,
+.preset-tag-form-panel {
+  padding: 0;
+  overflow: hidden;
+}
+
+.preset-tag-form-panel {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+}
+
+.preset-tag-form-heading,
+.preset-tag-panel-heading,
+.preset-tag-tenant-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.preset-tag-panel-heading {
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.preset-tag-tenant-heading {
+  align-items: flex-end;
+}
+
+.preset-tag-tenant-tools {
+  align-items: flex-end;
+}
+
+.preset-tag-tenant-tools .patient-filter-field {
+  min-width: min(360px, 100%);
+}
+
+.preset-tag-form-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(150px, 1fr));
+  gap: 14px;
+}
+
+.preset-tag-form-grid .form-field select {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  color: var(--ink);
+  background: #fffdf9;
+  font: inherit;
+}
+
+.preset-tag-form-actions,
+.preset-tag-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.preset-tag-table {
+  min-width: 760px;
+}
+
+.tag-color-badge {
+  display: inline-flex;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.tag-color-green {
+  color: #2f6848;
+  background: #e7f3ea;
+}
+
+.tag-color-red {
+  color: #9b3f33;
+  background: #f9e9e5;
+}
+
+@media (max-width: 900px) {
+  .preset-tag-form-grid {
+    grid-template-columns: repeat(2, minmax(150px, 1fr));
+  }
+
+  .preset-tag-tenant-heading,
+  .preset-tag-tenant-tools {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 620px) {
+  .preset-tag-form-grid {
+    grid-template-columns: 1fr;
+  }
+}

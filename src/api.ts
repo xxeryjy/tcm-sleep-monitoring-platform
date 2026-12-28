@@ -26,6 +26,9 @@ import type {
   TenantPatientResponse,
   PlatformPatientDeleteResponse,
   PatientReportEntryResponse,
+  PresetTagInput,
+  PresetTagListResponse,
+  PresetTagResponse,
 } from './types';
 
 export class ApiError extends Error {
@@ -341,6 +344,49 @@ export function 更新平台账号(
   });
 }
 
+export function 获取平台默认标签模板() {
+  return 请求<PresetTagListResponse>('/api/platform/preset-tags/template');
+}
+
+export function 新增平台默认标签模板(输入: PresetTagInput) {
+  return 请求<PresetTagResponse>('/api/platform/preset-tags/template', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(输入),
+  });
+}
+
+export function 更新平台默认标签模板(编号: number, 输入: Partial<PresetTagInput>) {
+  return 请求<PresetTagResponse>(`/api/platform/preset-tags/template/${编号}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(输入),
+  });
+}
+
+export function 获取机构预设标签(机构编号: number) {
+  return 请求<PresetTagListResponse>(`/api/tenants/${机构编号}/preset-tags`);
+}
+
+export function 新增机构预设标签(机构编号: number, 输入: PresetTagInput) {
+  return 请求<PresetTagResponse>(`/api/tenants/${机构编号}/preset-tags`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(输入),
+  });
+}
+
+export function 更新机构预设标签(
+  机构编号: number,
+  标签编号: number,
+  输入: Partial<PresetTagInput>,
+) {
+  return 请求<PresetTagResponse>(`/api/tenants/${机构编号}/preset-tags/${标签编号}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(输入),
+  });
+}
 export function 获取审计记录() {
   return 请求<AuditLogListResponse>('/api/audit-logs');
 }
