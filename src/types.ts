@@ -103,6 +103,29 @@ export interface TenantWorkspaceResponse {
   disclaimer: string;
 }
 
+export interface TenantWorkbenchSummary {
+  deviceTotal: number;
+  onlineDevices: number;
+  todaySleepReports: number;
+  unreadAbnormalEvents: number;
+}
+
+export interface TenantWorkbenchTrendPoint {
+  date: string;
+  count: number;
+}
+
+export interface TenantWorkbenchOverviewResponse {
+  monitoringDate: string;
+  summary: TenantWorkbenchSummary;
+  latestUnreadEvents: AbnormalEventItem[];
+  latestDevices: TenantDevice[];
+  trend: TenantWorkbenchTrendPoint[];
+  degraded: boolean;
+  externalData: ExternalDataState;
+  reportData: ExternalDataState;
+}
+
 export interface AuditLogListResponse {
   items: AuditLog[];
 }

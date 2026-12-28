@@ -2277,3 +2277,332 @@ img {
     gap: 4px;
   }
 }
+
+/* Ticket 25：机构工作台运行概览 */
+.workbench-page {
+  display: grid;
+  gap: 20px;
+}
+
+.workbench-heading {
+  margin-bottom: 0;
+}
+
+.workbench-title-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.monitoring-date {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 13px;
+  border: 1px solid rgba(47, 106, 93, 0.26);
+  border-radius: 999px;
+  color: var(--jade);
+  background: rgba(230, 240, 236, 0.82);
+  font-size: 0.86rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.workbench-degraded-alerts {
+  display: grid;
+  gap: 10px;
+}
+
+.workbench-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.workbench-kpi {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 22px;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+}
+
+.workbench-kpi-action,
+.workbench-kpi-link {
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.workbench-kpi-action:hover,
+.workbench-kpi-link:hover {
+  transform: translateY(-2px);
+  border-color: rgba(47, 106, 93, 0.46);
+  box-shadow: 0 18px 46px rgba(47, 106, 93, 0.12);
+}
+
+.workbench-kpi-action:focus-visible,
+.workbench-kpi-link:focus-visible {
+  outline: 3px solid rgba(47, 106, 93, 0.28);
+  outline-offset: 2px;
+}
+
+.workbench-kpi-label {
+  color: var(--muted);
+  font-size: 0.88rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.workbench-kpi-value {
+  color: #263c36;
+  font-size: clamp(2rem, 4vw, 2.8rem);
+  font-weight: 800;
+  line-height: 1;
+}
+
+.workbench-kpi-value small {
+  margin-left: 5px;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.workbench-kpi-alert {
+  border-color: rgba(181, 72, 54, 0.48);
+  background:
+    linear-gradient(145deg, rgba(181, 72, 54, 0.12), transparent 62%),
+    var(--paper);
+}
+
+.workbench-kpi-alert .workbench-kpi-value {
+  color: var(--cinnabar-dark);
+}
+
+.workbench-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 20px;
+}
+
+.workbench-panel {
+  min-width: 0;
+  padding: 22px;
+}
+
+.workbench-panel-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.workbench-panel-heading h2 {
+  margin: 0;
+  font-family: "STKaiti", "KaiTi", "Microsoft YaHei", serif;
+  font-size: 1.42rem;
+  font-weight: 600;
+}
+
+.workbench-panel-heading .helper-text {
+  margin-top: 4px;
+}
+
+.workbench-panel .state-box {
+  min-height: 170px;
+}
+
+.workbench-event-table {
+  min-width: 620px;
+}
+
+.workbench-device-table {
+  min-width: 560px;
+}
+
+.workbench-patient-link {
+  padding: 0;
+  color: var(--jade);
+  font-weight: 800;
+}
+
+.workbench-range-switch {
+  display: flex;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.workbench-range-switch .button {
+  min-height: 34px;
+  padding: 0 13px;
+  font-size: 0.82rem;
+}
+
+.workbench-range-switch .button[aria-pressed="true"] {
+  border-color: var(--jade);
+  color: #fffdf9;
+  background: var(--jade);
+}
+
+.workbench-trend-empty {
+  margin-bottom: 4px;
+}
+
+.workbench-trend-bars {
+  min-height: 250px;
+  display: flex;
+  align-items: stretch;
+  gap: clamp(10px, 2vw, 24px);
+  margin: 12px 0 0;
+  padding: 12px 8px 0;
+  overflow-x: auto;
+  list-style: none;
+}
+
+.workbench-trend-bar {
+  min-width: 60px;
+  flex: 1 1 0;
+  display: grid;
+  grid-template-rows: 22px 168px 24px;
+  gap: 8px;
+  align-items: end;
+  color: var(--muted);
+  text-align: center;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.workbench-trend-value {
+  color: #35463f;
+  font-size: 0.86rem;
+  font-weight: 800;
+}
+
+.workbench-trend-track {
+  height: 168px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  border-bottom: 1px solid var(--line-strong);
+  background:
+    linear-gradient(to top, rgba(47, 106, 93, 0.04), transparent 70%);
+}
+
+.workbench-trend-column {
+  width: min(58%, 44px);
+  min-height: 0;
+  border-radius: 8px 8px 0 0;
+  background: linear-gradient(180deg, #4d8172, var(--jade));
+  box-shadow: 0 5px 16px rgba(47, 106, 93, 0.16);
+}
+
+.workbench-trend-date {
+  white-space: nowrap;
+}
+
+.workbench-dialog-layer {
+  z-index: 100;
+}
+
+.workbench-device-dialog {
+  width: min(100%, 1060px);
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+}
+
+.workbench-dialog-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.workbench-device-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  margin: 18px 0 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #f8f4eb;
+}
+
+.workbench-device-toolbar label {
+  color: var(--muted);
+  font-size: 0.84rem;
+  font-weight: 800;
+}
+
+.workbench-device-toolbar select {
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  color: var(--ink);
+  background: #fff;
+}
+
+.workbench-device-toolbar > span {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.workbench-dialog-table {
+  min-width: 820px;
+}
+
+.workbench-device-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 16px;
+  color: var(--muted);
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.workbench-patient-layer {
+  z-index: 90;
+}
+
+@media (max-width: 1080px) {
+  .workbench-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .workbench-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 680px) {
+  .workbench-kpis {
+    grid-template-columns: 1fr;
+  }
+
+  .workbench-panel-heading,
+  .workbench-dialog-heading {
+    flex-direction: column;
+  }
+
+  .workbench-device-toolbar > span {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .workbench-range-switch {
+    width: 100%;
+  }
+
+  .workbench-range-switch .button {
+    flex: 1;
+  }
+}

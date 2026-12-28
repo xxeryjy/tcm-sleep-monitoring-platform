@@ -1711,6 +1711,84 @@ app.post('/api/auth/change-password', { preHandler: 要求已登录 }, async (re
   return { ok: true };
 });
 
+function 偏移上海日期(日期文本, 偏移天数) {
+  const [年, 月, 日] = String(日期文本).split('-').map(Number);
+  const 日期 = new Date(Date.UTC(年, 月 - 1, 日 + 偏移天数));
+  return 日期.toISOString().slice(0, 10);
+}
+
+function 比较异常发生时间降序(左, 右) {
+  const 左时间 = Date.parse(左.occurTime);
+  const 右时间 = Date.parse(右.occurTime);
+  const 左有效 = Number.isFinite(左时间);
+  const 右有效 = Number.isFinite(右时间);
+  if (左有效 && 右有效 && 左时间 !== 右时间) return 右时间 - 左时间;
+  if (左有效 !== 右有效) return 左有效 ? -1 : 1;
+  return 右.id - 左.id;
+}
+
+function 比较设备最后在线时间降序(左, 右) {
+  const 左时间 = 左.lastOnlineAt ? Date.parse(左.lastOnlineAt) : Number.NaN;
+  const 右时间 = 右.lastOnlineAt ? Date.parse(右.lastOnlineAt) : Number.NaN;
+  const 左有效 = Number.isFinite(左时间);
+  const 右有效 = Number.isFinite(右时间);
+  if (左有效 && 右有效 && 左时间 !== 右时间) return 右时间 - 左时间;
+  if (左有效 !== 右有效) return 左有效 ? -1 : 1;
+  return 右.id - 左.id;
+}
+
+async function 构建机构工作台概览(机构编号) {
+  const 监测日期 = 转换上海日期(new Date().toISOString());
+  const [设备同步结果, 日报契约] = await Promise.all([
+    读取并同步机构设备(机构编号),
+    读取日报契约({
+      来源: 日报来源,
+      默认文件: 默认日报文件,
+    }),
+  ]);
+  const 绑定契约 = 设备同步结果.契约;
+  const 设备列表 = 设备同步结果.记录列表.map((记录) => 转换为机构设备(记录, 绑定契约));
+  const 在线设备数 = 设备列表.filter((设备) => 设备.onlineStatus === 'online').length;
+  const 当前绑定MAC = new Set(
+    设备列表
+      .filter((设备) => 设备.patient && !设备.patient.isPlaceholder)
+      .map((设备) => 设备.mac),
+  );
+  const 今日睡眠报告数 =
+    日报契约.status === 'ok'
+      ? [...当前绑定MAC].filter((mac) => {
+          const 日报列表 = 日报契约.reportsByMac.get(mac) ?? [];
+          return 日报列表.some((日报) => 日报.date === 监测日期);
+        }).length
+      : 0;
+  const 全部异常 = 存储
+    .机构异常事件列表(机构编号)
+    .map(转换为机构异常事件);
+  const 未读异常 = 全部异常.filter((事件) => !事件.isRead);
+  const 最新未读异常 = [...未读异常].sort(比较异常发生时间降序).slice(0, 5);
+  const 最新设备 = [...设备列表].sort(比较设备最后在线时间降序).slice(0, 5);
+  const 趋势日期 = Array.from({ length: 7 }, (_, 索引) => 偏移上海日期(监测日期, 索引 - 6));
+  const 日期计数 = new Map();
+  for (const 事件 of 全部异常) {
+    日期计数.set(事件.evalDate, (日期计数.get(事件.evalDate) ?? 0) + 1);
+  }
+  return {
+    monitoringDate: 监测日期,
+    summary: {
+      deviceTotal: 设备列表.length,
+      onlineDevices: 在线设备数,
+      todaySleepReports: 今日睡眠报告数,
+      unreadAbnormalEvents: 未读异常.length,
+    },
+    latestUnreadEvents: 最新未读异常,
+    latestDevices: 最新设备,
+    trend: 趋势日期.map((日期) => ({ date: 日期, count: 日期计数.get(日期) ?? 0 })),
+    degraded: 绑定契约.status !== 'ok' || 日报契约.status !== 'ok',
+    externalData: 转换外部数据状态(绑定契约),
+    reportData: 转换外部数据状态(日报契约),
+  };
+}
+
 app.get('/api/tenant/workspace', { preHandler: 要求角色('tenant_admin', 'tenant_viewer') }, async (request, reply) => {
   const 机构 = 存储.查询机构(request.当前用户.tenantId);
   if (!机构) {
@@ -1721,6 +1799,18 @@ app.get('/api/tenant/workspace', { preHandler: 要求角色('tenant_admin', 'ten
     disclaimer: '监测数据仅供参考，不作为临床诊断依据',
   };
 });
+
+app.get(
+  '/api/tenant/workbench/overview',
+  { preHandler: 要求角色('tenant_admin', 'tenant_viewer') },
+  async (request, reply) => {
+    const 机构 = 存储.查询机构(request.当前用户.tenantId);
+    if (!机构) {
+      return reply.code(404).send({ code: 'TENANT_NOT_FOUND', message: '机构不存在' });
+    }
+    return await 构建机构工作台概览(request.当前用户.tenantId);
+  },
+);
 
 app.get(
   '/api/tenant/devices',

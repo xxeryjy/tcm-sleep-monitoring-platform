@@ -17,6 +17,7 @@ import type {
   TenantListResponse,
   TenantStatus,
   TenantWorkspaceResponse,
+  TenantWorkbenchOverviewResponse,
   TenantDeviceListResponse,
   TenantDeviceImportResponse,
   TenantDeviceDeleteResponse,
@@ -196,6 +197,10 @@ export function 创建机构管理员(机构编号: number, mobile: string) {
 
 export function 获取机构工作区() {
   return 请求<TenantWorkspaceResponse>('/api/tenant/workspace');
+}
+
+export function 获取机构工作台概览() {
+  return 请求<TenantWorkbenchOverviewResponse>('/api/tenant/workbench/overview');
 }
 
 export function 更新机构状态(编号: number, 状态: TenantStatus) {

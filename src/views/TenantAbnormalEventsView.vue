@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
+import { useRoute } from 'vue-router';
 import {
   ApiError,
   全部标记机构异常事件已读,
@@ -27,7 +28,10 @@ const 事件列表 = ref<AbnormalEventItem[]>([]);
 const 规则选项 = ref<AbnormalEventRuleOption[]>([]);
 const 汇总 = ref<AbnormalEventSummary>({ total: 0, unread: 0, read: 0 });
 const 分页 = ref({ page: 1, pageSize: 10, total: 0, totalPages: 1 });
-const 当前Tab = ref<AbnormalEventStatusFilter>('unread');
+const 路由 = useRoute();
+const 当前Tab = ref<AbnormalEventStatusFilter>(
+  路由.query.tab === 'read' ? 'read' : 'unread',
+);
 const 关键词 = ref('');
 const 规则编号 = ref('');
 const 开始日期 = ref('');
