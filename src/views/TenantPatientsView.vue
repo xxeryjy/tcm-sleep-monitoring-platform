@@ -6,6 +6,7 @@ import {
   更新机构患者,
   获取机构工作区,
   获取机构患者列表,
+  获取患者最新日报,
 } from '../api';
 import { 当前用户 } from '../auth';
 import type {
@@ -24,6 +25,8 @@ const 患者列表 = ref<TenantPatient[]>([]);
 const 统计 = ref<TenantPatientSummary>({ total: 0, linked: 0, unlinked: 0 });
 const 分页 = ref({ page: 1, pageSize: 10, totalPages: 1 });
 const 外部数据状态 = ref<ExternalDataState | null>(null);
+const 外部日报状态 = ref<ExternalDataState | null>(null);
+const 报告入口提示 = ref('');
 const 是机构管理员 = computed(() => 当前用户.value?.role === 'tenant_admin');
 const 正在加载 = ref(true);
 const 加载错误 = ref('');
@@ -61,8 +64,14 @@ function 在线状态样式(状态: ExternalOnlineStatus) {
   return 'status-unknown';
 }
 
-function 评分文本(评分: number | null) {
-  return 评分 === null ? '--' : String(评分);
+function 日报评分文本(患者: TenantPatient) {
+  return 患者.reportAvailable && 患者.latestReport ? String(患者.latestReport.score) : '--';
+}
+
+function 日报提示(患者: TenantPatient) {
+  if (患者.reportMessage) return 患者.reportMessage;
+  if (外部日报状态.value?.status === 'unavailable') return '日报数据暂不可用';
+  return '暂无日报';
 }
 
 function 绑定日期(绑定时间: string | null) {
@@ -85,6 +94,23 @@ async function 加载患者列表() {
   分页.value = { page: 结果.page, pageSize: 结果.pageSize, totalPages: 结果.totalPages };
   当前页码.value = 结果.page;
   外部数据状态.value = 结果.externalData;
+  外部日报状态.value = 结果.reportData;
+}
+
+async function 查看报告(患者: TenantPatient) {
+  报告入口提示.value = '';
+  if (!患者.reportAvailable || !患者.latestReport) return;
+  try {
+    const 结果 = await 获取患者最新日报(患者.id);
+    if (!结果.available || !结果.report) {
+      报告入口提示.value = 结果.message || '暂无日报';
+      await 加载患者列表();
+      return;
+    }
+    报告入口提示.value = `已读取 ${结果.report.date} 日报，${结果.report.score} 分；报告详情页尚未开放`;
+  } catch (错误) {
+    报告入口提示.value = 错误文本(错误, '睡眠日报读取失败，请稍后重试');
+  }
 }
 
 async function 加载页面() {
@@ -244,6 +270,16 @@ onMounted(加载页面);
         >
           {{ 外部数据状态.message || '外部设备数据暂时不可用，连接状态暂显示为未知' }}
         </div>
+        <div
+          v-if="外部日报状态?.status === 'unavailable'"
+          class="alert alert-warning patient-notice"
+          role="alert"
+        >
+          {{ 外部日报状态.message || '外部日报数据暂时不可用，请稍后重试' }}
+        </div>
+        <div v-if="报告入口提示" class="alert alert-success patient-notice" role="status">
+          {{ 报告入口提示 }}
+        </div>
         <div v-if="操作提示" class="alert alert-success patient-notice" role="status">
           {{ 操作提示 }}
         </div>
@@ -379,7 +415,20 @@ onMounted(加载页面);
                       {{ 在线状态文本(患者.onlineStatus) }}
                     </span>
                   </td>
-                  <td>{{ 评分文本(患者.recentScore) }}</td>
+                  <td class="patient-report-cell">
+                    <template v-if="患者.reportAvailable && 患者.latestReport">
+                      <span class="strong-cell">{{ 日报评分文本(患者) }}</span>
+                      <span class="table-subtext">{{ 患者.latestReport.date }}</span>
+                      <button class="text-button" type="button" @click="查看报告(患者)">
+                        查看报告
+                      </button>
+                    </template>
+                    <template v-else>
+                      <span class="strong-cell">--</span>
+                      <span class="table-subtext">{{ 日报提示(患者) }}</span>
+                      <button class="text-button" type="button" disabled>查看报告</button>
+                    </template>
+                  </td>
                   <td>{{ 绑定日期(患者.boundAt) }}</td>
                   <td v-if="是机构管理员" class="patient-row-actions">
                     <button class="text-button" type="button" @click="打开编辑(患者)">编辑</button>

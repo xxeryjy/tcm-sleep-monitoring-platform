@@ -25,6 +25,7 @@ import type {
   TenantPatientListResponse,
   TenantPatientResponse,
   PlatformPatientDeleteResponse,
+  PatientReportEntryResponse,
 } from './types';
 
 export class ApiError extends Error {
@@ -276,6 +277,9 @@ export function 获取机构患者列表(筛选?: TenantPatientFilters) {
   return 请求<TenantPatientListResponse>(`/api/tenant/patients${构造患者查询(筛选)}`);
 }
 
+export function 获取患者最新日报(编号: number) {
+  return 请求<PatientReportEntryResponse>(`/api/tenant/patients/${编号}/report`);
+}
 export function 更新机构患者(编号: number, 输入: { name?: string; remark?: string }) {
   return 请求<TenantPatientResponse>(`/api/tenant/patients/${编号}`, {
     method: 'PATCH',

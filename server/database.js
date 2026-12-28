@@ -210,6 +210,10 @@ export function 创建数据存储(数据目录) {
     数据库.exec('ALTER TABLE patients ADD COLUMN recent_score REAL');
   }
   数据库.exec(`
+    UPDATE patients
+    SET bound_at = updated_at
+    WHERE bound_at IS NULL AND mobile IS NOT NULL;
+
     INSERT INTO patient_remarks (tenant_id, patient_id, content, created_at, updated_at)
     SELECT p.tenant_id, p.id, p.remark, p.updated_at, p.updated_at
     FROM patients p

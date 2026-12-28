@@ -9,6 +9,7 @@ import fastifyStatic from '@fastify/static';
 import Fastify from 'fastify';
 import { 创建数据存储, 校验密码 } from './database.js';
 import { 读取外部绑定契约, 转换最后在线时间 } from './externalBindings.js';
+import { 读取日报契约, 转换上海日期, 选择绑定后最新日报 } from './appDayReports.js';
 
 const 项目根目录 = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const 客户端目录 = path.join(项目根目录, 'dist', 'client');
@@ -16,6 +17,8 @@ const 数据目录 = path.resolve(process.env.DATA_DIR || path.join(项目根目
 const 外部绑定来源 =
   process.env.TCM_EXTERNAL_BINDING_SOURCE || process.env.EXTERNAL_DEVICE_BINDING_SOURCE || '';
 const 默认外部绑定文件 = path.join(数据目录, 'external-device-bindings.json');
+const 日报来源 = process.env.TCM_APP_DAY_REPORT_SOURCE || process.env.APP_DAY_REPORT_SOURCE || '';
+const 默认日报文件 = path.join(数据目录, 'app-day-reports.json');
 const 服务端口 = Number(process.env.PORT || 3000);
 const 服务地址 = process.env.HOST || '127.0.0.1';
 const 最大Logo字节数 = 5 * 1024 * 1024;
@@ -149,6 +152,34 @@ function 转换外部数据状态(契约) {
     contractVersion: 契约.contractVersion,
     checkedAt: 契约.checkedAt,
     message: 契约.message,
+  };
+}
+
+function 附加患者日报状态(患者, 日报契约) {
+  const 绑定日期 = 转换上海日期(患者.boundAt);
+  const 具备读取条件 =
+    患者.deviceLinked &&
+    !患者.isPlaceholder &&
+    Boolean(患者.mobile) &&
+    Boolean(患者.deviceMac) &&
+    Boolean(绑定日期);
+  const 最新日报 =
+    日报契约.status === 'ok' && 具备读取条件
+      ? 选择绑定后最新日报(日报契约.reportsByMac.get(患者.deviceMac), 绑定日期)
+      : null;
+  const 最新报告 = 最新日报
+    ? { id: 最新日报.id, date: 最新日报.date, score: 最新日报.score }
+    : null;
+  let 报告提示 = null;
+  if (日报契约.status !== 'ok') 报告提示 = '日报数据暂不可用';
+  else if (!具备读取条件) 报告提示 = '患者未绑定设备，无法查看睡眠报告';
+  else if (!最新报告) 报告提示 = '暂无日报';
+  return {
+    ...患者,
+    latestReport: 最新报告,
+    reportAvailable: Boolean(最新报告),
+    reportMessage: 报告提示,
+    recentScore: 最新报告?.score ?? 患者.recentScore,
   };
 }
 
@@ -998,16 +1029,22 @@ function 校验患者编辑输入(请求体) {
 }
 async function 获取机构患者分页(机构编号, 查询 = {}) {
   const 筛选 = 校验患者列表查询(查询);
-  const 契约 = await 读取外部绑定契约({
-    来源: 外部绑定来源,
-    默认文件: 默认外部绑定文件,
-  });
+  const [契约, 日报契约] = await Promise.all([
+    读取外部绑定契约({
+      来源: 外部绑定来源,
+      默认文件: 默认外部绑定文件,
+    }),
+    读取日报契约({
+      来源: 日报来源,
+      默认文件: 默认日报文件,
+    }),
+  ]);
   const 名称关键词 = 筛选.name.toLowerCase();
   const 手机号关键词 = 筛选.mobile.toLowerCase();
   const mac关键词 = 筛选.mac.toLowerCase();
   const 已转换列表 = 存储
     .机构患者列表(机构编号)
-    .map((记录) => 转换为机构患者(记录, 契约))
+    .map((记录) => 附加患者日报状态(转换为机构患者(记录, 契约), 日报契约))
     .filter((患者) => {
       if (名称关键词 && !患者.name.toLowerCase().includes(名称关键词)) return false;
       if (手机号关键词 && !(患者.mobile ?? '').toLowerCase().includes(手机号关键词)) return false;
@@ -1037,8 +1074,9 @@ async function 获取机构患者分页(机构编号, 查询 = {}) {
     page: 筛选.page,
     pageSize: 筛选.pageSize,
     totalPages: Math.max(1, Math.ceil(总数 / 筛选.pageSize)),
-    degraded: 契约.status !== 'ok',
+    degraded: 契约.status !== 'ok' || 日报契约.status !== 'ok',
     externalData: 转换外部数据状态(契约),
+    reportData: 转换外部数据状态(日报契约),
   };
 }
 app.get('/api/health', async () => ({ status: 'ok' }));
@@ -1191,7 +1229,79 @@ app.get(
   '/api/tenant/patients',
   { preHandler: 要求角色('tenant_admin', 'tenant_viewer') },
   async (request) => await 获取机构患者分页(request.当前用户.tenantId, request.query),
-);app.post(
+);
+
+app.get(
+  '/api/tenant/patients/:id/report',
+  { preHandler: 要求角色('tenant_admin', 'tenant_viewer') },
+  async (request, reply) => {
+    const 编号 = Number(request.params.id);
+    const 患者 =
+      Number.isInteger(编号) && 编号 > 0
+        ? 存储.查询机构患者(request.当前用户.tenantId, 编号)
+        : null;
+    if (!患者) {
+      return reply.code(404).send({ code: 'PATIENT_NOT_FOUND', message: '患者不存在' });
+    }
+    const 绑定日期 = 转换上海日期(患者.bound_at);
+    const 具备读取条件 =
+      患者.linked_tenant_device_id != null &&
+      !患者.is_placeholder &&
+      Boolean(患者.mobile) &&
+      Boolean(患者.linked_device_mac) &&
+      Boolean(绑定日期);
+    if (!具备读取条件) {
+      return reply.code(409).send({
+        code: 'PATIENT_REPORT_UNAVAILABLE',
+        message: '患者已解绑或未绑定设备，无法查看睡眠报告',
+        available: false,
+      });
+    }
+
+    const 日报契约 = await 读取日报契约({
+      来源: 日报来源,
+      默认文件: 默认日报文件,
+    });
+    const 日报状态 = 转换外部数据状态(日报契约);
+    if (日报契约.status !== 'ok') {
+      return reply.code(503).send({
+        code: 'REPORT_EXTERNAL_UNAVAILABLE',
+        message: 日报契约.message,
+        available: false,
+        reportData: 日报状态,
+      });
+    }
+
+    const 最新日报 = 选择绑定后最新日报(
+      日报契约.reportsByMac.get(患者.linked_device_mac),
+      绑定日期,
+    );
+    if (!最新日报) {
+      return {
+        patientId: 编号,
+        available: false,
+        reason: 'NO_REPORT',
+        message: '暂无日报',
+        report: null,
+        reportData: 日报状态,
+      };
+    }
+    return {
+      patientId: 编号,
+      available: true,
+      reason: null,
+      message: null,
+      report: {
+        id: 最新日报.id,
+        date: 最新日报.date,
+        score: 最新日报.score,
+      },
+      reportData: 日报状态,
+    };
+  },
+);
+
+app.post(
   '/api/tenant/patients',
   { preHandler: 要求角色('tenant_admin') },
   async (request, reply) => 拒绝患者手机号写入(reply),

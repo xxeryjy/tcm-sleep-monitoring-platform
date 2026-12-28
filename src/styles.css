@@ -1669,3 +1669,13 @@ img {
     padding-bottom: 0;
   }
 }
+
+.patient-report-cell .table-subtext {
+  display: block;
+  margin-bottom: 2px;
+}
+
+.patient-report-cell .text-button {
+  min-height: auto;
+  padding: 2px 0;
+}

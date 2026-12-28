@@ -227,6 +227,12 @@ export interface TenantPatientDevice {
   name: string;
 }
 
+export interface PatientSleepReport {
+  id: number;
+  date: string;
+  score: number;
+}
+
 export interface TenantPatient {
   id: number;
   name: string;
@@ -239,6 +245,9 @@ export interface TenantPatient {
   lastOnlineAt: string | null;
   lastOnlineTime: string | null;
   recentScore: number | null;
+  latestReport: PatientSleepReport | null;
+  reportAvailable: boolean;
+  reportMessage: string | null;
   boundAt: string | null;
   device: TenantPatientDevice | null;
   createdAt: string;
@@ -259,6 +268,7 @@ export interface TenantPatientListResponse {
   totalPages: number;
   degraded: boolean;
   externalData: ExternalDataState;
+  reportData: ExternalDataState;
 }
 
 export interface TenantPatientFilters {
@@ -279,6 +289,14 @@ export interface TenantPatientResponse {
 export interface TenantPatientDeleteResponse {
   id: number;
   deleted: boolean;
+}
+export interface PatientReportEntryResponse {
+  patientId: number;
+  available: boolean;
+  reason: string | null;
+  message: string | null;
+  report: PatientSleepReport | null;
+  reportData: ExternalDataState;
 }
 export interface PlatformPatientDeleteResponse {
   id: number;
