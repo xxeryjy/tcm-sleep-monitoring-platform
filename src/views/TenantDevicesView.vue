@@ -3,6 +3,8 @@ import { computed, onMounted, ref } from 'vue';
 import { ApiError, 获取机构工作区, 获取机构设备, 导入机构设备清单 } from '../api';
 import { 当前用户 } from '../auth';
 import type {
+  ExternalDataState,
+  ExternalOnlineStatus,
   TenantDevice,
   TenantDeviceImportResponse,
   TenantWorkspaceResponse,
@@ -18,14 +20,43 @@ const 导入错误 = ref('');
 const 导入结果 = ref<TenantDeviceImportResponse | null>(null);
 const 选中文件 = ref<File | null>(null);
 const 文件输入 = ref<HTMLInputElement | null>(null);
+const 外部数据状态 = ref<ExternalDataState | null>(null);
+const 在线排序 = ref<'default' | 'desc' | 'asc'>('default');
 const 免责声明 = '监测数据仅供参考，不作为临床诊断依据';
+
+const 排序后设备列表 = computed(() => {
+  if (在线排序.value === 'default') return 设备列表.value;
+  return [...设备列表.value].sort((左, 右) => {
+    const 左时间 = 左.lastOnlineAt ? Date.parse(左.lastOnlineAt) : null;
+    const 右时间 = 右.lastOnlineAt ? Date.parse(右.lastOnlineAt) : null;
+    if (左时间 === null && 右时间 === null) return 右.id - 左.id;
+    if (左时间 === null) return 1;
+    if (右时间 === null) return -1;
+    if (左时间 === 右时间) return 右.id - 左.id;
+    return 在线排序.value === 'asc' ? 左时间 - 右时间 : 右时间 - 左时间;
+  });
+});
+
+function 在线状态文本(状态: ExternalOnlineStatus) {
+  if (状态 === 'online') return '在线';
+  if (状态 === 'offline') return '离线';
+  return '未知';
+}
+
+function 在线状态样式(状态: ExternalOnlineStatus) {
+  if (状态 === 'online') return 'status-enabled';
+  if (状态 === 'offline') return 'status-disabled';
+  return 'status-unknown';
+}
 
 function 错误文本(错误: unknown, 默认文本: string) {
   return 错误 instanceof ApiError ? 错误.message : 默认文本;
 }
 
 async function 加载设备列表() {
-  设备列表.value = (await 获取机构设备()).items;
+  const 结果 = await 获取机构设备();
+  设备列表.value = 结果.items;
+  外部数据状态.value = 结果.externalData;
 }
 
 async function 加载页面() {
@@ -59,6 +90,7 @@ async function 提交导入() {
   try {
     const 结果 = await 导入机构设备清单(选中文件.value);
     导入结果.value = 结果;
+    外部数据状态.value = 结果.externalData;
     选中文件.value = null;
     if (文件输入.value) 文件输入.value.value = '';
     await 加载设备列表();
@@ -125,6 +157,14 @@ onMounted(加载页面);
           </div>
         </header>
 
+        <div
+          v-if="外部数据状态?.status === 'unavailable'"
+          class="alert alert-warning device-external-alert"
+          role="alert"
+        >
+          {{ 外部数据状态.message || '外部设备数据暂时不可用，在线状态暂显示为未知' }}
+        </div>
+
         <section
           v-if="是机构管理员"
           class="panel device-import-panel"
@@ -176,6 +216,14 @@ onMounted(加载页面);
         </section>
 
         <section class="panel account-table-panel">
+          <div class="device-table-toolbar">
+            <label for="tenant-device-online-sort">按最后在线时间排序</label>
+            <select id="tenant-device-online-sort" v-model="在线排序">
+              <option value="default">默认排序</option>
+              <option value="desc">最后在线时间由近到远</option>
+              <option value="asc">最后在线时间由远到近</option>
+            </select>
+          </div>
           <div class="table-wrap">
             <table class="data-table device-table" aria-label="机构设备列表">
               <thead>
@@ -184,23 +232,39 @@ onMounted(加载页面);
                   <th scope="col">型号</th>
                   <th scope="col">设备名称</th>
                   <th scope="col">患者状态</th>
+                  <th scope="col">患者手机号</th>
+                  <th scope="col">在线状态</th>
+                  <th scope="col">最后在线时间</th>
                   <th scope="col">导入时间</th>
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="设备 in 设备列表" :key="设备.id">
+                <tr v-for="设备 in 排序后设备列表" :key="设备.id">
                   <td><span class="strong-cell">{{ 设备.mac }}</span></td>
                   <td>{{ 设备.model }}</td>
                   <td>{{ 设备.name }}</td>
                   <td>
                     <span v-if="设备.patient?.isPlaceholder" class="table-subtext">空白占位</span>
-                    <span v-else-if="设备.patient">{{ 设备.patient.name || 设备.patient.mobile || '患者' }}</span>
+                    <span v-else-if="设备.patient">已绑定</span>
                     <span v-else class="table-subtext">暂无患者</span>
+                  </td>
+                  <td>
+                    <span v-if="设备.patient?.mobile">{{ 设备.patient.mobile }}</span>
+                    <span v-else class="table-subtext">—</span>
+                  </td>
+                  <td>
+                    <span class="status-badge" :class="在线状态样式(设备.onlineStatus)">
+                      {{ 在线状态文本(设备.onlineStatus) }}
+                    </span>
+                  </td>
+                  <td>
+                    <span v-if="设备.lastOnlineTime">{{ 设备.lastOnlineTime }}</span>
+                    <span v-else class="table-subtext">—</span>
                   </td>
                   <td>{{ 设备.createdAt.slice(0, 10) }}</td>
                 </tr>
-                <tr v-if="!设备列表.length">
-                  <td colspan="5" class="empty-cell">暂无已导入设备</td>
+                <tr v-if="!排序后设备列表.length">
+                  <td colspan="8" class="empty-cell">暂无已导入设备</td>
                 </tr>
               </tbody>
             </table>

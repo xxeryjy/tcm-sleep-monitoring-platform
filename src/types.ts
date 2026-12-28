@@ -145,6 +145,15 @@ export interface TenantDevicePatient {
   isPlaceholder: boolean;
 }
 
+export type ExternalOnlineStatus = 'online' | 'offline' | 'unknown';
+
+export interface ExternalDataState {
+  status: 'ok' | 'unavailable';
+  contractVersion: number | null;
+  checkedAt: string;
+  message: string | null;
+}
+
 export interface TenantDevice {
   id: number;
   deviceId: number;
@@ -152,12 +161,17 @@ export interface TenantDevice {
   model: string;
   name: string;
   patient: TenantDevicePatient | null;
+  onlineStatus: ExternalOnlineStatus;
+  lastOnlineAt: string | null;
+  lastOnlineTime: string | null;
   createdAt: string;
   updatedAt: string;
 }
 
 export interface TenantDeviceListResponse {
   items: TenantDevice[];
+  degraded: boolean;
+  externalData: ExternalDataState;
 }
 
 export interface TenantDeviceIgnoredRow {
@@ -172,6 +186,8 @@ export interface TenantDeviceImportResponse {
   importedCount: number;
   ignoredCount: number;
   ignoredRows: TenantDeviceIgnoredRow[];
+  degraded: boolean;
+  externalData: ExternalDataState;
 }
 
 export interface TenantAccountFilters {

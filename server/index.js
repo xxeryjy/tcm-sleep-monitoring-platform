@@ -8,10 +8,14 @@ import multipart from '@fastify/multipart';
 import fastifyStatic from '@fastify/static';
 import Fastify from 'fastify';
 import { 创建数据存储, 校验密码 } from './database.js';
+import { 读取外部绑定契约, 转换最后在线时间 } from './externalBindings.js';
 
 const 项目根目录 = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const 客户端目录 = path.join(项目根目录, 'dist', 'client');
 const 数据目录 = path.resolve(process.env.DATA_DIR || path.join(项目根目录, 'data'));
+const 外部绑定来源 =
+  process.env.TCM_EXTERNAL_BINDING_SOURCE || process.env.EXTERNAL_DEVICE_BINDING_SOURCE || '';
+const 默认外部绑定文件 = path.join(数据目录, 'external-device-bindings.json');
 const 服务端口 = Number(process.env.PORT || 3000);
 const 服务地址 = process.env.HOST || '127.0.0.1';
 const 最大Logo字节数 = 5 * 1024 * 1024;
@@ -113,8 +117,9 @@ function 转换为设备(记录) {
   };
 }
 
-function 转换为机构设备(记录) {
+function 转换为机构设备(记录, 外部绑定 = null) {
   if (!记录) return null;
+  const 外部 = 外部绑定?.bindings?.get(记录.mac) ?? null;
   return {
     id: 记录.id,
     deviceId: 记录.device_id,
@@ -130,9 +135,42 @@ function 转换为机构设备(记录) {
             isPlaceholder: Boolean(记录.patient_is_placeholder),
           }
         : null,
+    onlineStatus: 外部?.onlineStatus ?? 'unknown',
+    lastOnlineAt: 外部?.lastOnlineAt ?? null,
+    lastOnlineTime: 转换最后在线时间(外部?.lastOnlineAt),
     createdAt: 记录.created_at,
     updatedAt: 记录.updated_at,
   };
+}
+
+function 转换外部数据状态(契约) {
+  return {
+    status: 契约.status,
+    contractVersion: 契约.contractVersion,
+    checkedAt: 契约.checkedAt,
+    message: 契约.message,
+  };
+}
+
+async function 读取并同步机构设备(机构编号) {
+  const 契约 = await 读取外部绑定契约({
+    来源: 外部绑定来源,
+    默认文件: 默认外部绑定文件,
+  });
+  if (契约.status === 'ok') {
+    for (const 记录 of 存储.机构设备列表(机构编号)) {
+      const 绑定 = 契约.bindings.get(记录.mac);
+      if (绑定?.mobile && 记录.patient_id != null) {
+        if (
+          记录.patient_mobile !== 绑定.mobile ||
+          Boolean(记录.patient_is_placeholder)
+        ) {
+          存储.更新患者外部手机号(记录.patient_id, 绑定.mobile);
+        }
+      }
+    }
+  }
+  return { 契约, 记录列表: 存储.机构设备列表(机构编号) };
 }
 
 function 转换为平台账号(记录) {
@@ -912,9 +950,53 @@ app.get('/api/tenant/workspace', { preHandler: 要求角色('tenant_admin', 'ten
 app.get(
   '/api/tenant/devices',
   { preHandler: 要求角色('tenant_admin', 'tenant_viewer') },
-  async (request) => ({
-    items: 存储.机构设备列表(request.当前用户.tenantId).map(转换为机构设备),
-  }),
+  async (request) => {
+    const { 契约, 记录列表 } = await 读取并同步机构设备(request.当前用户.tenantId);
+    return {
+      items: 记录列表.map((记录) => 转换为机构设备(记录, 契约)),
+      degraded: 契约.status !== 'ok',
+      externalData: 转换外部数据状态(契约),
+    };
+  },
+);
+
+function 拒绝患者手机号写入(reply) {
+  return reply.code(403).send({
+    code: 'PATIENT_MOBILE_READONLY',
+    message: '患者手机号由设备侧绑定同步，机构端只读，不能修改、清空或补录',
+  });
+}
+
+app.post(
+  '/api/tenant/patients',
+  { preHandler: 要求角色('tenant_admin') },
+  async (request, reply) => 拒绝患者手机号写入(reply),
+);
+
+app.patch(
+  '/api/tenant/patients/:id/mobile',
+  { preHandler: 要求角色('tenant_admin') },
+  async (request, reply) => {
+    const 编号 = Number(request.params.id);
+    const 患者 = Number.isInteger(编号) && 编号 > 0 ? 存储.查询患者(编号) : null;
+    if (!患者 || 患者.tenant_id !== request.当前用户.tenantId) {
+      return reply.code(404).send({ code: 'PATIENT_NOT_FOUND', message: '患者不存在' });
+    }
+    return 拒绝患者手机号写入(reply);
+  },
+);
+
+app.patch(
+  '/api/tenant/patients/:id',
+  { preHandler: 要求角色('tenant_admin') },
+  async (request, reply) => {
+    const 编号 = Number(request.params.id);
+    const 患者 = Number.isInteger(编号) && 编号 > 0 ? 存储.查询患者(编号) : null;
+    if (!患者 || 患者.tenant_id !== request.当前用户.tenantId) {
+      return reply.code(404).send({ code: 'PATIENT_NOT_FOUND', message: '患者不存在' });
+    }
+    return 拒绝患者手机号写入(reply);
+  },
 );
 
 app.post(
@@ -944,14 +1026,20 @@ app.post(
 
     const 解析结果 = 解析机构设备导入文件(原文);
     const 导入结果 = 存储.导入机构设备(request.当前用户.tenantId, 解析结果.候选列表);
+    const 导入编号集合 = new Set(导入结果.items.map((项) => 项.id));
+    const { 契约, 记录列表 } = await 读取并同步机构设备(request.当前用户.tenantId);
     const 忽略行 = [...解析结果.忽略行, ...导入结果.ignoredRows].sort(
       (左, 右) => 左.line - 右.line,
     );
     return reply.send({
-      items: 导入结果.items.map(转换为机构设备),
+      items: 记录列表
+        .filter((记录) => 导入编号集合.has(记录.id))
+        .map((记录) => 转换为机构设备(记录, 契约)),
       importedCount: 导入结果.items.length,
       ignoredCount: 忽略行.length,
       ignoredRows: 忽略行,
+      degraded: 契约.status !== 'ok',
+      externalData: 转换外部数据状态(契约),
     });
   },
 );

@@ -467,6 +467,16 @@ export function 创建数据存储(数据目录) {
       is_placeholder, created_at, updated_at
     ) VALUES (?, ?, ?, '', NULL, '', 1, ?, ?)
   `);
+  const 查询患者语句 = 数据库.prepare(`
+    SELECT id, tenant_id, tenant_device_id, device_mac, name, mobile, remark, is_placeholder
+    FROM patients
+    WHERE id = ?
+  `);
+  const 更新患者外部手机号语句 = 数据库.prepare(`
+    UPDATE patients
+    SET mobile = ?, is_placeholder = 0, updated_at = ?
+    WHERE id = ? AND (mobile IS NOT ? OR is_placeholder <> 0)
+  `);
   const 机构设备列表语句 = 数据库.prepare(`
     SELECT
       td.id,
@@ -707,6 +717,13 @@ export function 创建数据存储(数据目录) {
         throw 错误;
       }
       return 编号列表.map((编号) => 查询设备语句.get(编号));
+    },
+    查询患者(编号) {
+      return 查询患者语句.get(编号);
+    },
+    更新患者外部手机号(编号, 手机号) {
+      更新患者外部手机号语句.run(手机号, 当前时间(), 编号, 手机号);
+      return 查询患者语句.get(编号);
     },
     机构设备列表(机构编号) {
       return 机构设备列表语句.all(机构编号);

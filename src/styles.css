@@ -396,6 +396,12 @@ img {
   background: var(--danger-soft);
 }
 
+.alert-warning {
+  border-color: #ead2a4;
+  color: #8a5a0a;
+  background: #fff7e2;
+}
+
 .alert-success {
   margin-bottom: 18px;
   border-color: #bddac9;
@@ -670,6 +676,11 @@ img {
 .status-disabled {
   color: var(--amber);
   background: var(--amber-soft);
+}
+
+.status-unknown {
+  color: #68736e;
+  background: #ece9e2;
 }
 
 .text-link {
@@ -1386,7 +1397,32 @@ img {
 }
 
 .device-table {
-  min-width: 900px;
+  min-width: 1180px;
+}
+
+.device-external-alert {
+  margin-bottom: 18px;
+}
+
+.device-table-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 16px 18px 0;
+  color: #5f665f;
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.device-table-toolbar select {
+  min-width: 190px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  color: var(--ink);
+  background: #fffdf9;
+  font: inherit;
 }
 
 .device-import-result {
