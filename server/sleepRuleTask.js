@@ -168,6 +168,10 @@ function 是规范化报告(报告) {
     'sleepStartMs',
     'goBedMinute',
     'leaveBedMinute',
+    'wakeMinutes',
+    'deepMinutes',
+    'lightMinutes',
+    'remMinutes',
   ].some((键) => Object.hasOwn(报告, 键));
 }
 
@@ -217,6 +221,63 @@ function 取得翻身次数(报告) {
   if (typeof 值 !== 'number') return null;
   if (!Number.isSafeInteger(值) || 值 < 0) return null;
   return 值;
+}
+
+function 取得结构时长分钟(报告, 候选键) {
+  for (const 键 of 候选键) {
+    if (!Object.hasOwn(报告, 键)) continue;
+    const 数值 = 取有限数(报告[键]);
+    if (数值 === null || 数值 < 0 || 数值 > 1440) return null;
+    return 数值;
+  }
+  return null;
+}
+
+function 计算睡眠结构占比(报告) {
+  const 睡眠分钟 = 取得有效睡眠分钟(报告);
+  if (睡眠分钟 === null || 睡眠分钟 < 240 - 判断容差) return null;
+  const 觉醒分钟 = 取得结构时长分钟(报告, ['wakeMinutes', 'wake']);
+  const 深睡分钟 = 取得结构时长分钟(报告, ['deepMinutes', 'deep', 'deepSleepMinutes']);
+  const 浅睡分钟 = 取得结构时长分钟(报告, ['lightMinutes', 'light', 'lightSleepMinutes']);
+  const 快速眼动分钟 = 取得结构时长分钟(报告, ['remMinutes', 'rem', 'remSleepMinutes']);
+  if (
+    觉醒分钟 === null ||
+    深睡分钟 === null ||
+    浅睡分钟 === null ||
+    快速眼动分钟 === null
+  ) {
+    return null;
+  }
+  if (
+    觉醒分钟 > 睡眠分钟 + 判断容差 ||
+    深睡分钟 > 睡眠分钟 + 判断容差 ||
+    浅睡分钟 > 睡眠分钟 + 判断容差 ||
+    快速眼动分钟 > 睡眠分钟 + 判断容差
+  ) {
+    return null;
+  }
+  const 分期合计 = 深睡分钟 + 浅睡分钟 + 快速眼动分钟;
+  if (Math.abs(分期合计 - (睡眠分钟 - 觉醒分钟)) > 2 / 60 + 判断容差) {
+    return null;
+  }
+  return {
+    deepQuality: (深睡分钟 / 睡眠分钟) * 100,
+    lightQuality: (浅睡分钟 / 睡眠分钟) * 100,
+    remQuality: (快速眼动分钟 / 睡眠分钟) * 100,
+  };
+}
+
+function 计算在床中点分钟(报告) {
+  const 上床分钟 = 取得有效时间分钟(报告.goBedMinute);
+  const 离床分钟 = 取得有效时间分钟(报告.leaveBedMinute);
+  if (上床分钟 === null || 离床分钟 === null) return null;
+  let 在床跨度 = (离床分钟 - 上床分钟 + 一日分钟数) % 一日分钟数;
+  if (在床跨度 === 0) {
+    const 在床分钟 = 取有限数(报告.tibMinutes);
+    if (在床分钟 !== 1440) return null;
+    在床跨度 = 1440;
+  }
+  return (上床分钟 + 在床跨度 / 2) % 一日分钟数;
 }
 
 function 取得有效睡眠分钟(报告) {
@@ -290,6 +351,18 @@ function 取得指标均值(报告, 指标键) {
   if (指标键 === 'sleepEfficiency') return 计算睡眠效率(报告);
   if (指标键 === 'goBedMinute') return 取得有效时间分钟(报告.goBedMinute);
   if (指标键 === 'leaveBedMinute') return 取得有效时间分钟(报告.leaveBedMinute);
+  if (指标键 === 'inBedMidpoint') return 计算在床中点分钟(报告);
+  if (
+    指标键 === 'deepSleepRatio' ||
+    指标键 === 'lightSleepRatio' ||
+    指标键 === 'remSleepRatio'
+  ) {
+    const 占比 = 计算睡眠结构占比(报告);
+    if (!占比) return null;
+    if (指标键 === 'deepSleepRatio') return 占比.deepQuality;
+    if (指标键 === 'lightSleepRatio') return 占比.lightQuality;
+    return 占比.remQuality;
+  }
   const 指标 = 报告[指标键];
   const 数值 = Number(指标?.mean);
   return 指标 && Number.isFinite(数值) ? 数值 : null;
@@ -418,7 +491,7 @@ function 环形中位数(分钟列表) {
   return ((中位分钟 % 一日分钟数) + 一日分钟数) % 一日分钟数;
 }
 
-function 计算环形基线门槛(历史值列表, 最低变化量) {
+function 计算环形基线门槛(历史值列表, 最低变化量, 窗口晚数 = 1) {
   const 历史值 = (Array.isArray(历史值列表) ? 历史值列表 : [])
     .map(取得有效时间分钟)
     .filter((数值) => 数值 !== null);
@@ -435,11 +508,12 @@ function 计算环形基线门槛(历史值列表, 最低变化量) {
   const 绝对偏差 = 历史值.map((数值) => Math.abs(环形差(数值, 基线)));
   const 波动值 = 1.4826 * 中位数(绝对偏差);
   const 最低值 = Number.isFinite(Number(最低变化量)) ? Number(最低变化量) : 0;
+  const 倍数 = Number(窗口晚数) === 1 ? 2 : 1.5;
   return {
     baselineCount: 历史值.length,
     baseline: 基线,
     scale: 波动值,
-    limit: Math.max(最低值, 2 * 波动值),
+    limit: Math.max(最低值, 倍数 * 波动值),
     reason: null,
   };
 }
@@ -449,37 +523,51 @@ function 评估环形方向分支({
   指标名称,
   方向,
   最低变化量,
+  窗口晚数 = 1,
   最近值列表,
   历史值列表,
 }) {
-  const 门槛 = 计算环形基线门槛(历史值列表, 最低变化量);
-  const 当前值 = 取得有效时间分钟(最近值列表?.[0]);
+  const 实际窗口 = Number.isInteger(Number(窗口晚数)) && Number(窗口晚数) > 0
+    ? Number(窗口晚数)
+    : 1;
+  const 门槛 = 计算环形基线门槛(历史值列表, 最低变化量, 实际窗口);
+  const 最近值 = Array.from({ length: 实际窗口 }, (_, 索引) =>
+    取得有效时间分钟(最近值列表?.[索引]),
+  );
   const 方向数 = 方向 === 'DOWN' ? -1 : 1;
-  const 差值 = 当前值 === null || 门槛.baseline === null
-    ? null
-    : 环形差(当前值, 门槛.baseline);
+  const 最近差值 = 最近值.map((数值) =>
+    数值 === null || 门槛.baseline === null ? null : 环形差(数值, 门槛.baseline),
+  );
+  const 需要晚数 = 实际窗口 === 7 ? 5 : 实际窗口;
   const 证据 = {
-    tag: `${指标编码}:${方向数}:${Number(最低变化量)}:1`,
+    tag: `${指标编码}:${方向数}:${Number(最低变化量)}:${实际窗口}`,
     indicatorCode: 指标编码,
     indicatorName: 指标名称,
     direction: 方向,
-    windowNights: 1,
+    windowNights: 实际窗口,
     baselineCount: 门槛.baselineCount,
-    needed: 1,
-    recent: [当前值],
+    needed: 需要晚数,
+    recent: 最近值,
     baseline: 门槛.baseline,
     scale: 门槛.scale,
     limit: 门槛.limit,
-    delta: [差值],
+    delta: 最近差值,
     reason: 门槛.reason,
     met: null,
   };
   if (门槛.reason === 'baseline') return 证据;
-  if (当前值 === null) return { ...证据, reason: 'coverage' };
+  const 非空差值 = 最近差值.filter((差值) => 差值 !== null);
+  if (最近差值[0] === null || 非空差值.length < 需要晚数) {
+    return { ...证据, reason: 'coverage' };
+  }
+  const 达到门槛数 = 非空差值.filter(
+    (差值) => 方向数 * 差值 >= 门槛.limit - 判断容差,
+  ).length;
+  const 当前晚命中 = 方向数 * 最近差值[0] >= 门槛.limit - 判断容差;
   return {
     ...证据,
     reason: null,
-    met: 方向数 * 差值 >= 门槛.limit - 判断容差,
+    met: 当前晚命中 && 达到门槛数 >= 需要晚数,
   };
 }
 
@@ -491,16 +579,21 @@ function 评估环形分支集合({
   指标名称,
   分支配置,
 }) {
-  return 分支配置.map((配置) =>
-    评估环形方向分支({
+  return 分支配置.map((配置) => {
+    const 窗口晚数 =
+      Number.isInteger(Number(配置.窗口晚数)) && Number(配置.窗口晚数) > 0
+        ? Number(配置.窗口晚数)
+        : 1;
+    return 评估环形方向分支({
       指标编码,
       指标名称,
       方向: 配置.方向,
       最低变化量: 配置.最低变化量,
-      最近值列表: 取得最近窗口指标值(按日, 计算日, 指标键, 1),
-      历史值列表: 取得基线窗口指标值(按日, 计算日, 指标键, 1),
-    }),
-  );
+      窗口晚数,
+      最近值列表: 取得最近窗口指标值(按日, 计算日, 指标键, 窗口晚数),
+      历史值列表: 取得基线窗口指标值(按日, 计算日, 指标键, 窗口晚数),
+    });
+  });
 }
 
 function 按MAC日期去重(报告列表) {
@@ -886,6 +979,76 @@ export function 评估H11({ 计算日, 报告列表 = [] } = {}) {
   };
 }
 
+export function 评估H13({ 计算日, 报告列表 = [] } = {}) {
+  const 按日 = 建立按日报告映射(报告列表);
+  const 当前报告 = 按日.get(计算日) ?? null;
+  const 证据 = 评估环形分支集合({
+    按日,
+    计算日,
+    指标键: 'inBedMidpoint',
+    指标编码: 'M',
+    指标名称: '在床中点',
+    分支配置: [
+      { 方向: 'UP', 最低变化量: 60, 窗口晚数: 7 },
+      { 方向: 'DOWN', 最低变化量: 60, 窗口晚数: 7 },
+    ],
+  });
+  const 汇总 = 汇总任一命中分支(证据);
+  return {
+    ...汇总,
+    evidence: 证据,
+    breaches: 汇总.result === true ? 构建越界证据(证据) : [],
+    currentReportId: 当前报告?.id ?? null,
+  };
+}
+
+export function 评估H14({ 计算日, 报告列表 = [] } = {}) {
+  const 按日 = 建立按日报告映射(报告列表);
+  const 当前报告 = 按日.get(计算日) ?? null;
+  const 证据 = [
+    ...评估指标分支集合({
+      按日,
+      计算日,
+      指标键: 'deepSleepRatio',
+      指标编码: 'D',
+      指标名称: '深睡占比',
+      分支配置: [
+        { 方向: 'UP', 最低变化量: 8, 窗口晚数: 7 },
+        { 方向: 'DOWN', 最低变化量: 8, 窗口晚数: 7 },
+      ],
+    }),
+    ...评估指标分支集合({
+      按日,
+      计算日,
+      指标键: 'lightSleepRatio',
+      指标编码: 'L',
+      指标名称: '浅睡占比',
+      分支配置: [
+        { 方向: 'UP', 最低变化量: 12, 窗口晚数: 7 },
+        { 方向: 'DOWN', 最低变化量: 12, 窗口晚数: 7 },
+      ],
+    }),
+    ...评估指标分支集合({
+      按日,
+      计算日,
+      指标键: 'remSleepRatio',
+      指标编码: 'R',
+      指标名称: 'REM占比',
+      分支配置: [
+        { 方向: 'UP', 最低变化量: 8, 窗口晚数: 7 },
+        { 方向: 'DOWN', 最低变化量: 8, 窗口晚数: 7 },
+      ],
+    }),
+  ];
+  const 汇总 = 汇总任一命中分支(证据);
+  return {
+    ...汇总,
+    evidence: 证据,
+    breaches: 汇总.result === true ? 构建越界证据(证据) : [],
+    currentReportId: 当前报告?.id ?? null,
+  };
+}
+
 const 默认规则评估器 = {
   H01: 评估H01,
   H02: 评估H02,
@@ -899,6 +1062,8 @@ const 默认规则评估器 = {
   H10: 评估H10,
   H11: 评估H11,
   H12: 评估H12,
+  H13: 评估H13,
+  H14: 评估H14,
 };
 
 function 标准化评估结果(原始结果) {

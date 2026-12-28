@@ -186,6 +186,33 @@ export function 规范化睡眠报告(原始报告) {
   const 在床分钟 =
     计算时间差分钟(上床毫秒, 离床毫秒) ??
     解析秒时长分钟(原始报告.tib ?? 详情?.tib);
+  const 觉醒分钟 = 解析秒时长分钟(
+    原始报告.wake ?? 详情?.wake ?? 详情?.wakeMinutes ?? 详情?.wake_minutes,
+  );
+  const 深睡分钟 = 解析秒时长分钟(
+    原始报告.deep ??
+      原始报告.deepSleep ??
+      原始报告.deep_sleep ??
+      详情?.deep ??
+      详情?.deepSleep ??
+      详情?.deep_sleep,
+  );
+  const 浅睡分钟 = 解析秒时长分钟(
+    原始报告.light ??
+      原始报告.lightSleep ??
+      原始报告.light_sleep ??
+      详情?.light ??
+      详情?.lightSleep ??
+      详情?.light_sleep,
+  );
+  const 快速眼动分钟 = 解析秒时长分钟(
+    原始报告.rem ??
+      原始报告.remSleep ??
+      原始报告.rem_sleep ??
+      详情?.rem ??
+      详情?.remSleep ??
+      详情?.rem_sleep,
+  );
   const 编号 = Number(原始报告.id ?? 0);
   const 时区 = 原始报告.time_zone ?? 原始报告.timeZone ?? null;
   return {
@@ -204,6 +231,10 @@ export function 规范化睡眠报告(原始报告) {
     durationMinutes: 睡眠窗口分钟,
     sleepMinutes: 睡眠分钟,
     tibMinutes: 在床分钟,
+    wakeMinutes: 觉醒分钟,
+    deepMinutes: 深睡分钟,
+    lightMinutes: 浅睡分钟,
+    remMinutes: 快速眼动分钟,
     turnCount: 解析翻身次数(原始翻身次数),
     heartRate: 计算指标统计(心率数组, 上床毫秒, 入睡毫秒, 睡醒毫秒, 采样间隔秒),
     respiratoryRate: 计算指标统计(
