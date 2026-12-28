@@ -1164,3 +1164,182 @@ img {
     text-align: left;
   }
 }
+
+/* Ticket 05：机构普通账号治理与只读访问 */
+.tenant-account-directory {
+  display: grid;
+  gap: 18px;
+}
+
+.tenant-account-panel {
+  margin-top: 24px;
+  padding: clamp(24px, 4vw, 40px);
+}
+
+.account-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.filter-tabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #f4efe5;
+}
+
+.filter-tabs button {
+  padding: 9px 18px;
+  border: 0;
+  border-radius: 9px;
+  color: var(--muted);
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+}
+
+.filter-tabs button.active {
+  color: #fff;
+  background: var(--pine);
+  box-shadow: 0 4px 12px rgba(47, 106, 93, 0.22);
+}
+
+.filter-tabs button:focus-visible {
+  outline: 3px solid rgba(47, 106, 93, 0.24);
+  outline-offset: 2px;
+}
+
+.account-filters {
+  display: grid;
+  grid-template-columns: minmax(210px, 1.5fr) minmax(160px, 1fr) minmax(160px, 1fr) auto;
+  align-items: end;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: rgba(252, 249, 243, 0.82);
+}
+
+.account-filter-field {
+  display: grid;
+  gap: 7px;
+}
+
+.account-filter-field label {
+  color: #5f665f;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.account-filter-field input,
+.account-filter-field select {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  color: var(--ink);
+  background: #fffdf9;
+  font: inherit;
+}
+
+.account-filter-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.account-table-panel {
+  padding: 0;
+  overflow: hidden;
+}
+
+.account-table {
+  min-width: 860px;
+}
+
+.empty-cell {
+  padding: 36px 20px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.account-pagination {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 16px 20px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.account-pagination-actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.account-dialog-form {
+  margin-top: 20px;
+}
+
+.read-only-chip {
+  padding: 4px 8px;
+  border: 1px solid #e5c8bd;
+  border-radius: 999px;
+  color: #8d3d2f;
+  background: #fbf0eb;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.text-button:disabled {
+  color: #a7aaa5;
+  cursor: not-allowed;
+  text-decoration: none;
+}
+
+@media (max-width: 900px) {
+  .account-filters {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .account-filter-keyword {
+    grid-column: 1 / -1;
+  }
+
+  .account-filter-actions {
+    justify-content: flex-end;
+  }
+}
+
+@media (max-width: 620px) {
+  .account-toolbar,
+  .account-pagination {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .account-filters {
+    grid-template-columns: 1fr;
+  }
+
+  .account-filter-keyword {
+    grid-column: auto;
+  }
+
+  .account-filter-actions,
+  .account-pagination-actions {
+    justify-content: stretch;
+  }
+
+  .account-filter-actions .button,
+  .account-pagination-actions .button {
+    flex: 1;
+  }
+}

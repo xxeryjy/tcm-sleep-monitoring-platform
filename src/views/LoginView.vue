@@ -21,7 +21,7 @@ async function 提交登录() {
   正在登录.value = true;
   try {
     const 用户 = await 平台账号登录(账号.value.trim(), 密码.value);
-    const 首页 = 用户.role === 'tenant_admin' ? '/tenant' : '/tenants';
+    const 首页 = ['tenant_admin', 'tenant_viewer'].includes(用户.role) ? '/tenant' : '/tenants';
     await 路由.replace(用户.mustChangePassword ? '/change-password' : 首页);
   } catch (错误) {
     错误信息.value = 错误 instanceof ApiError ? 错误.message : '登录失败，请稍后重试';

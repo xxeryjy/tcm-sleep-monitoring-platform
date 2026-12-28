@@ -85,6 +85,7 @@ function 转换为机构账号(记录) {
     mobile: 记录.mobile,
     role: 记录.role,
     status: 记录.status,
+    platformDisabled: Boolean(记录.platform_disabled),
     mustChangePassword: Boolean(记录.must_change_password),
     createdAt: 记录.created_at,
     updatedAt: 记录.updated_at,
@@ -327,6 +328,141 @@ function 校验平台账号创建输入(请求体) {
   return 规范化;
 }
 
+function 校验机构普通账号创建输入(请求体) {
+  const 输入 = 请求体 && typeof 请求体 === 'object' && !Array.isArray(请求体) ? 请求体 : {};
+  const mobile = String(输入.mobile ?? '').trim();
+  const 字段错误 = {};
+
+  if (输入.role !== undefined && 输入.role !== 'tenant_viewer') {
+    字段错误.role = '机构管理员只能创建普通只读账号';
+  }
+  if (!mobile) 字段错误.mobile = '请填写账号手机号';
+  else if (!/^1[3-9]\d{9}$/.test(mobile)) {
+    字段错误.mobile = '请输入正确的 11 位手机号';
+  }
+
+  if (Object.keys(字段错误).length) {
+    throw new 业务错误(400, 'VALIDATION_ERROR', '请检查普通账号信息', 字段错误);
+  }
+  return { mobile };
+}
+
+function 校验机构账号更新输入(请求体) {
+  if (!请求体 || typeof 请求体 !== 'object' || Array.isArray(请求体)) {
+    throw new 业务错误(400, 'VALIDATION_ERROR', '请提交需要修改的账号信息');
+  }
+  const 输入字段 = {};
+  const 字段错误 = {};
+
+  if (Object.hasOwn(请求体, 'mobile')) {
+    输入字段.mobile = String(请求体.mobile ?? '').trim();
+    if (!输入字段.mobile) 字段错误.mobile = '请填写账号手机号';
+    else if (!/^1[3-9]\d{9}$/.test(输入字段.mobile)) {
+      字段错误.mobile = '请输入正确的 11 位手机号';
+    }
+  }
+  if (Object.hasOwn(请求体, 'role')) {
+    输入字段.role = String(请求体.role ?? '').trim();
+    if (!['tenant_admin', 'tenant_viewer'].includes(输入字段.role)) {
+      字段错误.role = '请选择有效的机构账号角色';
+    }
+  }
+  if (Object.hasOwn(请求体, 'status')) {
+    输入字段.status = String(请求体.status ?? '').trim();
+    if (!允许的账号状态.includes(输入字段.status)) {
+      字段错误.status = '账号状态只能是启用或停用';
+    }
+  }
+  if (Object.hasOwn(请求体, 'tenantId')) {
+    输入字段.tenantId = Number(请求体.tenantId);
+    if (!Number.isInteger(输入字段.tenantId) || 输入字段.tenantId <= 0) {
+      字段错误.tenantId = '所属机构格式不正确';
+    }
+  }
+
+  if (!Object.keys(输入字段).length) {
+    throw new 业务错误(400, 'VALIDATION_ERROR', '请至少修改一项账号信息');
+  }
+  if (Object.keys(字段错误).length) {
+    throw new 业务错误(400, 'VALIDATION_ERROR', '请检查账号信息', 字段错误);
+  }
+  return 输入字段;
+}
+
+function 校验账号列表查询(查询) {
+  const 字段错误 = {};
+  const 状态 = String(查询?.status ?? 'all').trim() || 'all';
+  const 角色 = String(查询?.role ?? 'all').trim() || 'all';
+  const 关键词 = String(查询?.keyword ?? '').trim();
+  const 创建日期 = String(查询?.createdDate ?? '').trim();
+  const 页码原文 = 查询?.page;
+  const 每页原文 = 查询?.pageSize;
+  const 页码 = 页码原文 === undefined || 页码原文 === '' ? 1 : Number(页码原文);
+  const 每页数量 = 每页原文 === undefined || 每页原文 === '' ? 10 : Number(每页原文);
+
+  if (!['all', 'enabled', 'disabled'].includes(状态)) {
+    字段错误.status = '账号状态筛选项不正确';
+  }
+  if (!['all', 'tenant_admin', 'tenant_viewer'].includes(角色)) {
+    字段错误.role = '账号角色筛选项不正确';
+  }
+  if (创建日期) {
+    const 日期 = new Date(`${创建日期}T00:00:00.000Z`);
+    if (
+      !/^\d{4}-\d{2}-\d{2}$/.test(创建日期) ||
+      Number.isNaN(日期.getTime()) ||
+      日期.toISOString().slice(0, 10) !== 创建日期
+    ) {
+      字段错误.createdDate = '创建日期格式不正确';
+    }
+  }
+  if (!Number.isInteger(页码) || 页码 <= 0) 字段错误.page = '页码必须为正整数';
+  if (!Number.isInteger(每页数量) || 每页数量 <= 0 || 每页数量 > 100) {
+    字段错误.pageSize = '每页数量必须为 1～100 的整数';
+  }
+  if (Object.keys(字段错误).length) {
+    throw new 业务错误(400, 'VALIDATION_ERROR', '请检查账号列表筛选条件', 字段错误);
+  }
+
+  return {
+    status: 状态,
+    role: 角色,
+    keyword: 关键词,
+    createdDate: 创建日期,
+    page: 页码,
+    pageSize: 每页数量,
+  };
+}
+
+function 获取机构账号分页(原始列表, 筛选) {
+  const 小写关键词 = 筛选.keyword.toLowerCase();
+  const 筛选后 = 原始列表
+    .map(转换为机构账号)
+    .filter((账号) => 筛选.status === 'all' || 账号.status === 筛选.status)
+    .filter((账号) => 筛选.role === 'all' || 账号.role === 筛选.role)
+    .filter((账号) => !小写关键词 || 账号.mobile.toLowerCase().includes(小写关键词))
+    .filter((账号) => !筛选.createdDate || 账号.createdAt.slice(0, 10) === 筛选.createdDate);
+  const 总数 = 筛选后.length;
+  const 起始位置 = (筛选.page - 1) * 筛选.pageSize;
+  return {
+    items: 筛选后.slice(起始位置, 起始位置 + 筛选.pageSize),
+    total: 总数,
+    page: 筛选.page,
+    pageSize: 筛选.pageSize,
+    totalPages: Math.max(1, Math.ceil(总数 / 筛选.pageSize)),
+  };
+}
+
+function 断言机构账号手机号未占用(手机号, 排除账号编号 = null) {
+  const 平台账号 = 存储.按手机号查询平台账号(手机号);
+  const 机构账号 = 存储.按手机号查询机构用户(手机号);
+  if (平台账号 || (机构账号 && 机构账号.id !== 排除账号编号)) {
+    throw new 业务错误(409, 'TENANT_ACCOUNT_MOBILE_DUPLICATE', '该手机号已被其他账号使用', {
+      mobile: '该手机号已被其他账号使用',
+    });
+  }
+}
+
 function 校验机构管理员创建输入(请求体) {
   const 输入 = 请求体 && typeof 请求体 === 'object' && !Array.isArray(请求体) ? 请求体 : {};
   const mobile = String(输入.mobile ?? '').trim();
@@ -417,7 +553,7 @@ app.post('/api/auth/login', async (request, reply) => {
       .code(403)
       .send({ code: 'TENANT_DISABLED', message: '所属机构已停用，暂时无法登录' });
   }
-  if (机构用户.status !== 'enabled') {
+  if (机构用户.status !== 'enabled' || 机构用户.platform_disabled === 1) {
     return reply
       .code(403)
       .send({ code: 'TENANT_ACCOUNT_DISABLED', message: '该账号已停用，暂时无法登录' });
@@ -434,8 +570,8 @@ app.get('/api/auth/me', { preHandler: 要求已登录 }, async (request) => ({
 
 app.post('/api/auth/change-password', { preHandler: 要求已登录 }, async (request, reply) => {
   const 是平台账号 = ['super_admin', 'platform_operator'].includes(request.当前用户.role);
-  const 是机构管理员 = request.当前用户.role === 'tenant_admin';
-  if (!是平台账号 && !是机构管理员) {
+  const 是机构账号 = ['tenant_admin', 'tenant_viewer'].includes(request.当前用户.role);
+  if (!是平台账号 && !是机构账号) {
     return reply.code(403).send({ code: 'FORBIDDEN', message: '没有该操作权限' });
   }
   const { currentPassword, newPassword } = request.body ?? {};
@@ -488,7 +624,7 @@ app.post('/api/auth/change-password', { preHandler: 要求已登录 }, async (re
   return { ok: true };
 });
 
-app.get('/api/tenant/workspace', { preHandler: 要求角色('tenant_admin') }, async (request, reply) => {
+app.get('/api/tenant/workspace', { preHandler: 要求角色('tenant_admin', 'tenant_viewer') }, async (request, reply) => {
   const 机构 = 存储.查询机构(request.当前用户.tenantId);
   if (!机构) {
     return reply.code(404).send({ code: 'TENANT_NOT_FOUND', message: '机构不存在' });
@@ -498,6 +634,108 @@ app.get('/api/tenant/workspace', { preHandler: 要求角色('tenant_admin') }, a
     disclaimer: '监测数据仅供参考，不作为临床诊断依据',
   };
 });
+
+app.get('/api/tenant/accounts', { preHandler: 要求角色('tenant_admin') }, async (request) => {
+  const 筛选 = 校验账号列表查询(request.query);
+  return 获取机构账号分页(存储.机构账号列表(request.当前用户.tenantId), 筛选);
+});
+
+app.post('/api/tenant/accounts', { preHandler: 要求角色('tenant_admin') }, async (request, reply) => {
+  const 输入 = 校验机构普通账号创建输入(request.body);
+  断言机构账号手机号未占用(输入.mobile);
+
+  try {
+    const 账号 = 存储.创建机构普通账号(request.当前用户.tenantId, 输入.mobile);
+    return reply.code(201).send({ item: 转换为机构账号(账号) });
+  } catch (错误) {
+    if (String(错误?.message ?? '').includes('UNIQUE constraint failed: tenant_users.mobile')) {
+      throw new 业务错误(409, 'TENANT_ACCOUNT_MOBILE_DUPLICATE', '该手机号已被其他账号使用', {
+        mobile: '该手机号已被其他账号使用',
+      });
+    }
+    throw 错误;
+  }
+});
+
+app.patch('/api/tenant/accounts/:id', { preHandler: 要求角色('tenant_admin') }, async (request, reply) => {
+  const 编号 = Number(request.params.id);
+  const 原账号 = Number.isInteger(编号) && 编号 > 0 ? 存储.查询机构账号(编号) : null;
+  if (!原账号 || 原账号.tenant_id !== request.当前用户.tenantId) {
+    return reply.code(404).send({ code: 'TENANT_ACCOUNT_NOT_FOUND', message: '机构账号不存在' });
+  }
+
+  const 输入 = 校验机构账号更新输入(request.body);
+  if (Object.hasOwn(输入, 'tenantId') && 输入.tenantId !== 原账号.tenant_id) {
+    throw new 业务错误(400, 'TENANT_IMMUTABLE', '账号所属机构创建后不可修改', {
+      tenantId: '账号所属机构创建后不可修改',
+    });
+  }
+  if (原账号.role === 'tenant_admin' && 原账号.id !== request.当前用户.id) {
+    throw new 业务错误(403, 'FORBIDDEN', '机构管理员不能管理其他机构管理员');
+  }
+  if (Object.hasOwn(输入, 'role') && 输入.role !== 原账号.role) {
+    const 错误码 =
+      原账号.id === request.当前用户.id
+        ? 'TENANT_ACCOUNT_SELF_ROLE_IMMUTABLE'
+        : 'TENANT_ACCOUNT_ROLE_IMMUTABLE';
+    throw new 业务错误(400, 错误码, '机构账号角色不可修改', {
+      role: '机构账号角色不可修改',
+    });
+  }
+  if (
+    原账号.id === request.当前用户.id &&
+    Object.hasOwn(输入, 'status') &&
+    输入.status !== 原账号.status
+  ) {
+    throw new 业务错误(
+      400,
+      'TENANT_ACCOUNT_SELF_STATUS_IMMUTABLE',
+      '机构管理员不能修改本人账号状态',
+      { status: '机构管理员不能修改本人账号状态' },
+    );
+  }
+  if (原账号.platform_disabled === 1 && 输入.status === 'enabled') {
+    throw new 业务错误(409, 'TENANT_ACCOUNT_PLATFORM_DISABLED', '该账号已被平台停用，机构管理员不能重新启用', {
+      status: '该账号已被平台停用，机构管理员不能重新启用',
+    });
+  }
+
+  let 当前账号 = 原账号;
+  if (输入.mobile && 输入.mobile !== 原账号.mobile) {
+    断言机构账号手机号未占用(输入.mobile, 原账号.id);
+    try {
+      当前账号 = 存储.更新机构账号手机号(原账号.id, 输入.mobile);
+    } catch (错误) {
+      if (String(错误?.message ?? '').includes('UNIQUE constraint failed: tenant_users.mobile')) {
+        throw new 业务错误(409, 'TENANT_ACCOUNT_MOBILE_DUPLICATE', '该手机号已被其他账号使用', {
+          mobile: '该手机号已被其他账号使用',
+        });
+      }
+      throw 错误;
+    }
+  }
+  if (输入.status === 'enabled' || 输入.status === 'disabled') {
+    当前账号 = 存储.更新机构账号状态(原账号.id, 输入.status);
+  }
+  return { item: 转换为机构账号(当前账号) };
+});
+
+app.post(
+  '/api/tenant/accounts/:id/reset-password',
+  { preHandler: 要求角色('tenant_admin') },
+  async (request, reply) => {
+    const 编号 = Number(request.params.id);
+    const 原账号 = Number.isInteger(编号) && 编号 > 0 ? 存储.查询机构账号(编号) : null;
+    if (!原账号 || 原账号.tenant_id !== request.当前用户.tenantId) {
+      return reply.code(404).send({ code: 'TENANT_ACCOUNT_NOT_FOUND', message: '机构账号不存在' });
+    }
+    if (原账号.role !== 'tenant_viewer') {
+      throw new 业务错误(403, 'FORBIDDEN', '机构管理员只能重置普通账号密码');
+    }
+    const 账号 = 存储.重置机构账号密码(原账号.id);
+    return { item: 转换为机构账号(账号) };
+  },
+);
 
 app.get('/api/tenants', { preHandler: 要求角色('super_admin', 'platform_operator') }, async () => ({
   items: 存储.机构列表().map(转换为机构返回值),
@@ -514,6 +752,46 @@ app.get('/api/tenants/:id', { preHandler: 要求角色('super_admin', 'platform_
   }
   return { item: 转换为机构返回值(记录) };
 });
+
+app.get('/api/tenants/:id/accounts', { preHandler: 要求角色('super_admin', 'platform_operator') }, async (request, reply) => {
+  const 机构编号 = Number(request.params.id);
+  if (!Number.isInteger(机构编号) || 机构编号 <= 0 || !存储.查询机构(机构编号)) {
+    return reply.code(404).send({ code: 'TENANT_NOT_FOUND', message: '机构不存在' });
+  }
+  const 筛选 = 校验账号列表查询(request.query);
+  return 获取机构账号分页(存储.机构账号列表(机构编号), 筛选);
+});
+
+app.patch(
+  '/api/tenants/:id/accounts/:accountId/platform-disabled',
+  { preHandler: 要求角色('super_admin') },
+  async (request, reply) => {
+    const 机构编号 = Number(request.params.id);
+    const 账号编号 = Number(request.params.accountId);
+    const 原账号 =
+      Number.isInteger(账号编号) && 账号编号 > 0 ? 存储.查询机构账号(账号编号) : null;
+    if (
+      !Number.isInteger(机构编号) ||
+      机构编号 <= 0 ||
+      !存储.查询机构(机构编号) ||
+      !原账号 ||
+      原账号.tenant_id !== 机构编号
+    ) {
+      return reply.code(404).send({ code: 'TENANT_ACCOUNT_NOT_FOUND', message: '机构账号不存在' });
+    }
+    const 请求体 =
+      request.body && typeof request.body === 'object' && !Array.isArray(request.body)
+        ? request.body
+        : {};
+    if (typeof 请求体.disabled !== 'boolean') {
+      throw new 业务错误(400, 'VALIDATION_ERROR', '请提交有效的平台停用状态', {
+        disabled: '平台停用状态必须为布尔值',
+      });
+    }
+    const 账号 = 存储.设置机构账号平台停用(原账号.id, 请求体.disabled);
+    return { item: 转换为机构账号(账号) };
+  },
+);
 
 app.patch('/api/tenants/:id/status', { preHandler: 要求角色('super_admin') }, async (request, reply) => {
   const 编号 = Number(request.params.id);

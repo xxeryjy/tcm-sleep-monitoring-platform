@@ -6,7 +6,9 @@ import type {
   PlatformAccountResponse,
   PlatformRole,
   AccountStatus,
+  TenantAccountListResponse,
   TenantAccountResponse,
+  TenantAccountFilters,
   TenantDetailResponse,
   TenantListResponse,
   TenantStatus,
@@ -100,6 +102,64 @@ export function 创建机构(表单: FormData) {
     method: 'POST',
     body: 表单,
   });
+}
+
+function 构造机构账号查询(筛选: TenantAccountFilters = {}) {
+  const 参数 = new URLSearchParams();
+  if (筛选.status && 筛选.status !== 'all') 参数.set('status', 筛选.status);
+  if (筛选.keyword) 参数.set('keyword', 筛选.keyword);
+  if (筛选.role && 筛选.role !== 'all') 参数.set('role', 筛选.role);
+  if (筛选.createdDate) 参数.set('createdDate', 筛选.createdDate);
+  if (筛选.page) 参数.set('page', String(筛选.page));
+  if (筛选.pageSize) 参数.set('pageSize', String(筛选.pageSize));
+  const 查询 = 参数.toString();
+  return 查询 ? `?${查询}` : '';
+}
+
+export function 获取机构账号列表(筛选?: TenantAccountFilters) {
+  return 请求<TenantAccountListResponse>(`/api/tenant/accounts${构造机构账号查询(筛选)}`);
+}
+
+export function 创建机构普通账号(mobile: string) {
+  return 请求<TenantAccountResponse>('/api/tenant/accounts', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mobile }),
+  });
+}
+
+export function 更新机构账号(
+  编号: number,
+  输入: Partial<{ mobile: string; status: AccountStatus; role: 'tenant_admin' | 'tenant_viewer' }>,
+) {
+  return 请求<TenantAccountResponse>(`/api/tenant/accounts/${编号}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(输入),
+  });
+}
+
+export function 重置机构账号密码(编号: number) {
+  return 请求<TenantAccountResponse>(`/api/tenant/accounts/${编号}/reset-password`, {
+    method: 'POST',
+  });
+}
+
+export function 获取平台机构账号列表(机构编号: number, 筛选?: TenantAccountFilters) {
+  return 请求<TenantAccountListResponse>(
+    `/api/tenants/${机构编号}/accounts${构造机构账号查询(筛选)}`,
+  );
+}
+
+export function 设置机构账号平台停用(机构编号: number, 账号编号: number, disabled: boolean) {
+  return 请求<TenantAccountResponse>(
+    `/api/tenants/${机构编号}/accounts/${账号编号}/platform-disabled`,
+    {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ disabled }),
+    },
+  );
 }
 
 export function 创建机构管理员(机构编号: number, mobile: string) {

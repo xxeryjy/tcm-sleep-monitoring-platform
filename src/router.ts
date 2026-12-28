@@ -8,12 +8,15 @@ import LoginView from './views/LoginView.vue';
 import PlatformAccountFormView from './views/PlatformAccountFormView.vue';
 import PlatformAccountListView from './views/PlatformAccountListView.vue';
 import TenantCreateView from './views/TenantCreateView.vue';
+import TenantAccountListView from './views/TenantAccountListView.vue';
 import TenantDetailView from './views/TenantDetailView.vue';
 import TenantListView from './views/TenantListView.vue';
 import TenantWorkspaceView from './views/TenantWorkspaceView.vue';
 
 function 登录后首页(角色: UserRole) {
-  return 角色 === 'tenant_admin' ? { name: 'tenant-workspace' } : { name: 'tenants' };
+  return ['tenant_admin', 'tenant_viewer'].includes(角色)
+    ? { name: 'tenant-workspace' }
+    : { name: 'tenants' };
 }
 
 const 路由 = createRouter({
@@ -73,6 +76,12 @@ const 路由 = createRouter({
       path: '/tenant',
       name: 'tenant-workspace',
       component: TenantWorkspaceView,
+      meta: { requiresAuth: true, roles: ['tenant_admin', 'tenant_viewer'] },
+    },
+    {
+      path: '/tenant/accounts',
+      name: 'tenant-accounts',
+      component: TenantAccountListView,
       meta: { requiresAuth: true, roles: ['tenant_admin'] },
     },
     {

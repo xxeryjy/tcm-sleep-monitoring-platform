@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { ApiError, 获取机构工作区 } from '../api';
 import { 当前用户 } from '../auth';
 import type { TenantWorkspaceResponse } from '../types';
 
 const 工作区 = ref<TenantWorkspaceResponse | null>(null);
+const 是机构管理员 = computed(() => 当前用户.value?.role === 'tenant_admin');
 const 正在加载 = ref(true);
 const 加载错误 = ref('');
 const 免责声明 = '监测数据仅供参考，不作为临床诊断依据';
@@ -43,11 +44,13 @@ onMounted(加载工作区);
 
       <nav class="main-nav" aria-label="机构主导航">
         <RouterLink to="/tenant">机构工作台</RouterLink>
+        <RouterLink v-if="是机构管理员" to="/tenant/accounts">账号管理</RouterLink>
       </nav>
 
       <div class="account-chip" aria-label="当前登录账号">
-        <span class="account-mark" aria-hidden="true">机</span>
+        <span class="account-mark" aria-hidden="true">{{ 是机构管理员 ? '机' : '只' }}</span>
         <span>{{ 当前用户?.mobile || 当前用户?.username || '' }}</span>
+        <span v-if="!是机构管理员" class="read-only-chip">只读账号</span>
       </div>
     </header>
 
@@ -63,8 +66,14 @@ onMounted(加载工作区);
         <header class="page-heading">
           <div>
             <p class="eyebrow">机构专属空间</p>
-            <h1>机构管理端</h1>
-            <p class="helper-text">当前已进入 {{ 工作区.tenant.fullName }} 的机构工作区。</p>
+            <h1>{{ 是机构管理员 ? '机构管理端' : '机构只读工作区' }}</h1>
+            <p class="helper-text">
+              {{
+                是机构管理员
+                  ? `当前已进入 ${工作区.tenant.fullName} 的机构工作区。`
+                  : `当前以只读账号身份访问 ${工作区.tenant.fullName}，仅可查看机构信息。`
+              }}
+            </p>
           </div>
         </header>
 
@@ -73,7 +82,9 @@ onMounted(加载工作区);
             <p class="eyebrow">所属机构</p>
             <h2>{{ 工作区.tenant.fullName }}</h2>
             <p class="helper-text">
-              工作区品牌按机构简称展示，机构数据仅在当前登录账号所属机构范围内访问。
+              工作区品牌按机构简称展示，机构数据仅在当前登录账号所属机构范围内访问{{
+                是机构管理员 ? '，普通账号只能只读查看。' : '，当前账号不具备任何写入权限。'
+              }}
             </p>
           </div>
           <dl class="tenant-summary">

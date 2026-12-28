@@ -1,6 +1,6 @@
 export type TenantStatus = 'enabled' | 'disabled';
 export type PlatformRole = 'super_admin' | 'platform_operator';
-export type TenantRole = 'tenant_admin';
+export type TenantRole = 'tenant_admin' | 'tenant_viewer';
 export type UserRole = PlatformRole | TenantRole;
 export type AccountStatus = 'enabled' | 'disabled';
 
@@ -80,6 +80,7 @@ export interface TenantAccount {
   mobile: string;
   role: TenantRole;
   status: AccountStatus;
+  platformDisabled: boolean;
   mustChangePassword: boolean;
   createdAt: string;
   updatedAt: string;
@@ -89,6 +90,14 @@ export interface TenantAccountResponse {
   item: TenantAccount;
 }
 
+export interface TenantAccountListResponse {
+  items: TenantAccount[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
 export interface TenantWorkspaceResponse {
   tenant: Tenant;
   disclaimer: string;
@@ -96,4 +105,13 @@ export interface TenantWorkspaceResponse {
 
 export interface AuditLogListResponse {
   items: AuditLog[];
+}
+
+export interface TenantAccountFilters {
+  status?: AccountStatus | 'all';
+  keyword?: string;
+  role?: TenantRole | 'all';
+  createdDate?: string;
+  page?: number;
+  pageSize?: number;
 }

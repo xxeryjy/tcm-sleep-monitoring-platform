@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { ApiError, 创建机构管理员, 获取机构详情, 更新机构状态 } from '../api';
+import TenantAccountDirectory from '../components/TenantAccountDirectory.vue';
 import { 当前用户 } from '../auth';
 import type { Tenant, TenantStatus } from '../types';
 
@@ -219,6 +220,27 @@ onMounted(加载资料);
           {{ 正在创建管理员 ? '正在创建…' : '创建机构管理员' }}
         </button>
       </form>
+    </section>
+
+    <section
+      v-if="机构 && !正在加载"
+      class="panel tenant-account-panel"
+      aria-labelledby="tenant-account-title"
+    >
+      <header class="tenant-admin-heading">
+        <div>
+          <p class="eyebrow">账号治理</p>
+          <h2 id="tenant-account-title">机构账号</h2>
+          <p class="helper-text">
+            查看当前机构全部账号。平台运营人员仅可只读查看；平台超级管理员可停用任意机构账号，平台停用优先于机构侧状态。
+          </p>
+        </div>
+      </header>
+      <TenantAccountDirectory
+        mode="platform"
+        :tenant-id="机构.id"
+        :can-manage-platform="是超级管理员"
+      />
     </section>
 
     <div v-if="待确认状态 && 机构" class="dialog-backdrop" @click.self="取消切换状态">
