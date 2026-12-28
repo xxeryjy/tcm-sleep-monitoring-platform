@@ -11,6 +11,7 @@ import { 创建数据存储, 校验密码 } from './database.js';
 import { 异常规则目录, 查询异常规则定义 } from './abnormalRules.js';
 import { 读取外部绑定契约, 转换最后在线时间 } from './externalBindings.js';
 import { 读取日报契约, 转换上海日期, 选择绑定后最新日报 } from './appDayReports.js';
+import { 启动规则任务调度器 } from './sleepRuleTask.js';
 
 const 项目根目录 = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const 客户端目录 = path.join(项目根目录, 'dist', 'client');
@@ -20,6 +21,9 @@ const 外部绑定来源 =
 const 默认外部绑定文件 = path.join(数据目录, 'external-device-bindings.json');
 const 日报来源 = process.env.TCM_APP_DAY_REPORT_SOURCE || process.env.APP_DAY_REPORT_SOURCE || '';
 const 默认日报文件 = path.join(数据目录, 'app-day-reports.json');
+const 睡眠报告来源 =
+  process.env.TCM_APP_SLEEP_REPORT_SOURCE || process.env.APP_SLEEP_REPORT_SOURCE || '';
+const 默认睡眠报告文件 = path.join(数据目录, 'app-sleep-reports.json');
 const 服务端口 = Number(process.env.PORT || 3000);
 const 服务地址 = process.env.HOST || '127.0.0.1';
 const 最大Logo字节数 = 5 * 1024 * 1024;
@@ -2549,10 +2553,12 @@ app.setNotFoundHandler((request, reply) => {
 });
 
 let 正在关闭 = false;
+let 停止规则任务调度器 = () => {};
 async function 关闭服务() {
   if (正在关闭) return;
   正在关闭 = true;
   try {
+    停止规则任务调度器();
     await app.close();
     存储.关闭();
   } finally {
@@ -2565,6 +2571,13 @@ process.on('SIGINT', 关闭服务);
 
 try {
   await app.listen({ port: 服务端口, host: 服务地址 });
+  if (process.env.NODE_ENV !== 'test') {
+    停止规则任务调度器 = 启动规则任务调度器({
+      数据存储: 存储,
+      报告来源: 睡眠报告来源,
+      默认报告文件: 默认睡眠报告文件,
+    });
+  }
   console.log(`平台管理端已启动：http://${服务地址}:${服务端口}`);
 } catch (错误) {
   console.error(错误);

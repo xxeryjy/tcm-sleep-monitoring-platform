@@ -4,6 +4,46 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 const 会话有效期毫秒 = 7 * 24 * 60 * 60 * 1000;
+const 已初始化异常事件数据库 = new WeakSet();
+
+function 确保异常事件表(数据库) {
+  if (已初始化异常事件数据库.has(数据库)) return;
+  数据库.exec(`
+    CREATE TABLE IF NOT EXISTS abnormal_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      tenant_id INTEGER NOT NULL,
+      patient_id INTEGER,
+      tenant_device_id INTEGER,
+      device_id INTEGER,
+      device_mac TEXT NOT NULL,
+      rule_code TEXT NOT NULL,
+      event_code TEXT NOT NULL,
+      rule_name TEXT NOT NULL,
+      hit_status TEXT NOT NULL CHECK (hit_status IN ('HIT')),
+      eval_date TEXT NOT NULL,
+      source_report_id INTEGER,
+      occur_time TEXT NOT NULL,
+      is_read INTEGER NOT NULL DEFAULT 0 CHECK (is_read IN (0, 1)),
+      idempotency_key TEXT NOT NULL,
+      evidence_json TEXT NOT NULL,
+      detail TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      deleted INTEGER NOT NULL DEFAULT 0 CHECK (deleted IN (0, 1)),
+      UNIQUE (tenant_id, idempotency_key),
+      FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE SET NULL,
+      FOREIGN KEY (tenant_device_id) REFERENCES tenant_devices(id) ON DELETE SET NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_abnormal_events_tenant_time
+      ON abnormal_events(tenant_id, is_read, occur_time DESC);
+    CREATE INDEX IF NOT EXISTS idx_abnormal_events_patient
+      ON abnormal_events(patient_id);
+    CREATE INDEX IF NOT EXISTS idx_abnormal_events_device
+      ON abnormal_events(tenant_device_id);
+  `);
+  已初始化异常事件数据库.add(数据库);
+}
 const 默认平台标签模板 = [
   { name: '健康', color: 'green', sortOrder: 1, enabled: true },
   { name: '失眠', color: 'red', sortOrder: 2, enabled: true },
@@ -42,6 +82,7 @@ export function 创建数据存储(数据目录) {
   const 数据库 = new DatabaseSync(path.join(数据目录, 'tcm.sqlite'));
   数据库.exec(`
     PRAGMA foreign_keys = ON;
+    PRAGMA busy_timeout = 5000;
     PRAGMA journal_mode = WAL;
 
     CREATE TABLE IF NOT EXISTS platform_users (
@@ -613,6 +654,26 @@ export function 创建数据存储(数据目录) {
     ON CONFLICT(tenant_id, rule_code) DO UPDATE SET
       enabled = excluded.enabled,
       updated_at = excluded.updated_at
+  `);
+  const 规则任务设备患者语句 = 数据库.prepare(`
+    SELECT
+      td.id AS tenant_device_id,
+      td.tenant_id,
+      td.device_id,
+      d.mac AS device_mac,
+      d.name AS device_name,
+      p.id AS patient_id,
+      p.name AS patient_name,
+      p.mobile AS patient_mobile,
+      p.is_placeholder AS patient_is_placeholder,
+      p.bound_at AS patient_bound_at,
+      p.created_at AS patient_created_at
+    FROM tenant_devices td
+    JOIN devices d ON d.id = td.device_id
+    LEFT JOIN patients p
+      ON p.tenant_device_id = td.id AND p.tenant_id = td.tenant_id
+    WHERE td.tenant_id = ?
+    ORDER BY td.id ASC, p.id ASC
   `);
 
   const 写入审计语句 = 数据库.prepare(`
@@ -1329,6 +1390,41 @@ export function 创建数据存储(数据目录) {
       const 时间 = 当前时间();
       保存机构异常规则配置语句.run(机构编号, 规则编号, enabled ? 1 : 0, 时间);
       return { rule_code: 规则编号, enabled: enabled ? 1 : 0, updated_at: 时间 };
+    },
+    规则任务设备患者列表(机构编号) {
+      return 规则任务设备患者语句.all(机构编号);
+    },
+    创建异常事件(事件) {
+      确保异常事件表(数据库);
+      const 插入语句 = 数据库.prepare(`
+        INSERT INTO abnormal_events (
+          tenant_id, patient_id, tenant_device_id, device_id, device_mac,
+          rule_code, event_code, rule_name, hit_status, eval_date,
+          source_report_id, occur_time, is_read, idempotency_key,
+          evidence_json, detail, created_at, updated_at, deleted
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, 0)
+        ON CONFLICT(tenant_id, idempotency_key) DO NOTHING
+      `);
+      const 结果 = 插入语句.run(
+        事件.租户编号,
+        事件.患者编号,
+        事件.机构设备编号,
+        事件.全局设备编号 ?? null,
+        事件.设备MAC,
+        事件.规则编号,
+        事件.事件编码,
+        事件.规则名称,
+        事件.命中状态,
+        事件.评估日期,
+        事件.来源报告编号 ?? null,
+        事件.发生时间,
+        事件.幂等键,
+        事件.证据JSON,
+        事件.描述,
+        事件.创建时间,
+        事件.更新时间,
+      );
+      return { created: Number(结果.changes) > 0 };
     },
     创建机构(机构) {
       const 时间 = 当前时间();
