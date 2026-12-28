@@ -683,6 +683,7 @@ try {
   await 设备总数卡片.click();
   let 设备清单弹窗 = 页面.getByRole('dialog', { name: '设备清单', exact: true });
   await 设备清单弹窗.getByRole('heading', { name: '设备清单', exact: true }).waitFor();
+  await 设备清单弹窗.getByRole('table', { name: '工作台设备清单', exact: true }).waitFor();
   assert.equal(await 设备清单弹窗.getByLabel('连接状态', { exact: true }).inputValue(), 'all');
   assert.equal(await 设备清单弹窗.locator('tbody tr').count(), 10, '设备清单固定每页 10 条');
   await 设备清单弹窗.getByRole('button', { name: '下一页', exact: true }).click();
@@ -693,6 +694,7 @@ try {
   await 在线设备卡片.click();
   设备清单弹窗 = 页面.getByRole('dialog', { name: '设备清单', exact: true });
   await 设备清单弹窗.getByRole('heading', { name: '设备清单', exact: true }).waitFor();
+  await 设备清单弹窗.getByRole('table', { name: '工作台设备清单', exact: true }).waitFor();
   assert.equal(await 设备清单弹窗.getByLabel('连接状态', { exact: true }).inputValue(), 'all');
   assert.equal(await 设备清单弹窗.locator('tbody tr').count(), 10);
   await 设备清单弹窗.getByRole('button', { name: '关闭设备清单', exact: true }).click();
@@ -701,6 +703,7 @@ try {
   await 设备区域.getByRole('button', { name: '查看全部设备', exact: true }).click();
   设备清单弹窗 = 页面.getByRole('dialog', { name: '设备清单', exact: true });
   await 设备清单弹窗.getByRole('heading', { name: '设备清单', exact: true }).waitFor();
+  await 设备清单弹窗.getByRole('table', { name: '工作台设备清单', exact: true }).waitFor();
   assert.equal(await 设备清单弹窗.locator('tbody tr').count(), 10);
   await 设备清单弹窗.getByRole('button', { name: '关闭设备清单', exact: true }).click();
 
