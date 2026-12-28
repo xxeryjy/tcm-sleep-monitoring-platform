@@ -1,0 +1,217 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue';
+import { ApiError, 获取机构工作区, 获取机构设备, 导入机构设备清单 } from '../api';
+import { 当前用户 } from '../auth';
+import type {
+  TenantDevice,
+  TenantDeviceImportResponse,
+  TenantWorkspaceResponse,
+} from '../types';
+
+const 工作区 = ref<TenantWorkspaceResponse | null>(null);
+const 设备列表 = ref<TenantDevice[]>([]);
+const 是机构管理员 = computed(() => 当前用户.value?.role === 'tenant_admin');
+const 正在加载 = ref(true);
+const 正在导入 = ref(false);
+const 加载错误 = ref('');
+const 导入错误 = ref('');
+const 导入结果 = ref<TenantDeviceImportResponse | null>(null);
+const 选中文件 = ref<File | null>(null);
+const 文件输入 = ref<HTMLInputElement | null>(null);
+const 免责声明 = '监测数据仅供参考，不作为临床诊断依据';
+
+function 错误文本(错误: unknown, 默认文本: string) {
+  return 错误 instanceof ApiError ? 错误.message : 默认文本;
+}
+
+async function 加载设备列表() {
+  设备列表.value = (await 获取机构设备()).items;
+}
+
+async function 加载页面() {
+  正在加载.value = true;
+  加载错误.value = '';
+  try {
+    const [工作区数据] = await Promise.all([获取机构工作区(), 加载设备列表()]);
+    工作区.value = 工作区数据;
+  } catch (错误) {
+    加载错误.value = 错误文本(错误, '机构设备页面加载失败，请稍后重试');
+  } finally {
+    正在加载.value = false;
+  }
+}
+
+function 选择导入文件(事件: Event) {
+  const 输入 = 事件.target as HTMLInputElement;
+  选中文件.value = 输入.files?.[0] ?? null;
+  导入错误.value = '';
+  导入结果.value = null;
+}
+
+async function 提交导入() {
+  导入错误.value = '';
+  导入结果.value = null;
+  if (!选中文件.value) {
+    导入错误.value = '请选择要导入的 CSV 文件';
+    return;
+  }
+  正在导入.value = true;
+  try {
+    const 结果 = await 导入机构设备清单(选中文件.value);
+    导入结果.value = 结果;
+    选中文件.value = null;
+    if (文件输入.value) 文件输入.value.value = '';
+    await 加载设备列表();
+  } catch (错误) {
+    导入错误.value = 错误文本(错误, '机构设备导入失败，请检查文件内容');
+  } finally {
+    正在导入.value = false;
+  }
+}
+
+onMounted(加载页面);
+</script>
+
+<template>
+  <div class="app-shell tenant-shell">
+    <header class="topbar">
+      <div class="brand" aria-label="机构品牌">
+        <img
+          v-if="工作区"
+          class="tenant-brand-logo"
+          :src="工作区.tenant.logoUrl"
+          :alt="`${工作区.tenant.shortName} Logo`"
+        />
+        <span v-else class="brand-seal" aria-hidden="true">机</span>
+        <span class="brand-copy">
+          <strong>{{ 工作区 ? `${工作区.tenant.shortName}睡眠监护` : '机构睡眠监护' }}</strong>
+          <small>机构管理端</small>
+        </span>
+      </div>
+
+      <nav class="main-nav" aria-label="机构主导航">
+        <RouterLink to="/tenant">机构工作台</RouterLink>
+        <RouterLink to="/tenant/devices">设备管理</RouterLink>
+        <RouterLink v-if="是机构管理员" to="/tenant/accounts">账号管理</RouterLink>
+      </nav>
+
+      <div class="account-chip" aria-label="当前登录账号">
+        <span class="account-mark" aria-hidden="true">{{ 是机构管理员 ? '机' : '只' }}</span>
+        <span>{{ 当前用户?.mobile || 当前用户?.username || '' }}</span>
+        <span v-if="!是机构管理员" class="read-only-chip">只读账号</span>
+      </div>
+    </header>
+
+    <main class="workspace tenant-workspace">
+      <div v-if="正在加载" class="panel state-box">正在加载机构设备…</div>
+
+      <div v-else-if="加载错误" class="panel state-box">
+        <div class="alert alert-error" role="alert">{{ 加载错误 }}</div>
+        <button class="button" type="button" @click="加载页面">重新加载</button>
+      </div>
+
+      <section v-else class="page-section">
+        <header class="page-heading">
+          <div>
+            <p class="eyebrow">机构设备资产</p>
+            <h1>机构设备</h1>
+            <p class="helper-text">
+              {{
+                是机构管理员
+                  ? '上传总后台已存在且未被占用的设备清单；无效或冲突行会被逐行忽略。'
+                  : '当前账号仅可只读查看本机构已导入设备。'
+              }}
+            </p>
+          </div>
+        </header>
+
+        <section
+          v-if="是机构管理员"
+          class="panel device-import-panel"
+          aria-label="机构设备清单批量导入"
+        >
+          <div>
+            <p class="eyebrow">批量导入</p>
+            <h2>导入设备清单</h2>
+            <p class="helper-text">
+              上传 UTF-8 编码的 CSV 文件，请包含 MAC 列；文件内无效或冲突行不会阻断其余有效行。
+            </p>
+          </div>
+          <div class="device-import-controls">
+            <div class="device-import-file">
+              <label for="tenant-device-import-file">导入设备清单</label>
+              <input
+                id="tenant-device-import-file"
+                ref="文件输入"
+                type="file"
+                accept=".csv,text/csv"
+                @change="选择导入文件"
+              />
+            </div>
+            <button
+              class="button"
+              type="button"
+              :disabled="正在导入 || !选中文件"
+              @click="提交导入"
+            >
+              {{ 正在导入 ? '正在导入…' : '导入设备' }}
+            </button>
+          </div>
+          <div v-if="导入错误" class="alert alert-error device-import-result" role="alert">
+            {{ 导入错误 }}
+          </div>
+          <div v-if="导入结果" class="device-import-result">
+            <div class="alert alert-success" role="status">
+              成功导入 {{ 导入结果.importedCount }} 台，忽略 {{ 导入结果.ignoredCount }} 行
+            </div>
+            <div v-if="导入结果.ignoredRows.length" class="import-ignored-list">
+              <strong>忽略行明细</strong>
+              <ul aria-label="忽略行明细">
+                <li v-for="项 in 导入结果.ignoredRows" :key="项.line">
+                  第 {{ 项.line }} 行（{{ 项.mac || '空 MAC' }}）：{{ 项.message }}
+                </li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel account-table-panel">
+          <div class="table-wrap">
+            <table class="data-table device-table" aria-label="机构设备列表">
+              <thead>
+                <tr>
+                  <th scope="col">MAC</th>
+                  <th scope="col">型号</th>
+                  <th scope="col">设备名称</th>
+                  <th scope="col">患者状态</th>
+                  <th scope="col">导入时间</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="设备 in 设备列表" :key="设备.id">
+                  <td><span class="strong-cell">{{ 设备.mac }}</span></td>
+                  <td>{{ 设备.model }}</td>
+                  <td>{{ 设备.name }}</td>
+                  <td>
+                    <span v-if="设备.patient?.isPlaceholder" class="table-subtext">空白占位</span>
+                    <span v-else-if="设备.patient">{{ 设备.patient.name || 设备.patient.mobile || '患者' }}</span>
+                    <span v-else class="table-subtext">暂无患者</span>
+                  </td>
+                  <td>{{ 设备.createdAt.slice(0, 10) }}</td>
+                </tr>
+                <tr v-if="!设备列表.length">
+                  <td colspan="5" class="empty-cell">暂无已导入设备</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <footer class="tenant-disclaimer" role="note">
+      <span aria-hidden="true">!</span>
+      {{ 免责声明 }}
+    </footer>
+  </div>
+</template>

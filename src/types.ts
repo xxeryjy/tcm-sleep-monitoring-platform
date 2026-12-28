@@ -138,6 +138,42 @@ export interface DeviceImportResponse {
   importedCount: number;
 }
 
+export interface TenantDevicePatient {
+  id: number;
+  name: string;
+  mobile: string | null;
+  isPlaceholder: boolean;
+}
+
+export interface TenantDevice {
+  id: number;
+  deviceId: number;
+  mac: string;
+  model: string;
+  name: string;
+  patient: TenantDevicePatient | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TenantDeviceListResponse {
+  items: TenantDevice[];
+}
+
+export interface TenantDeviceIgnoredRow {
+  line: number;
+  mac: string;
+  code: string;
+  message: string;
+}
+
+export interface TenantDeviceImportResponse {
+  items: TenantDevice[];
+  importedCount: number;
+  ignoredCount: number;
+  ignoredRows: TenantDeviceIgnoredRow[];
+}
+
 export interface TenantAccountFilters {
   status?: AccountStatus | 'all';
   keyword?: string;

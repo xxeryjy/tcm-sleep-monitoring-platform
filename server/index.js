@@ -113,6 +113,28 @@ function 转换为设备(记录) {
   };
 }
 
+function 转换为机构设备(记录) {
+  if (!记录) return null;
+  return {
+    id: 记录.id,
+    deviceId: 记录.device_id,
+    mac: 记录.mac,
+    model: 记录.model,
+    name: 记录.name,
+    patient:
+      记录.patient_id != null
+        ? {
+            id: 记录.patient_id,
+            name: 记录.patient_name ?? '',
+            mobile: 记录.patient_mobile ?? null,
+            isPlaceholder: Boolean(记录.patient_is_placeholder),
+          }
+        : null,
+    createdAt: 记录.created_at,
+    updatedAt: 记录.updated_at,
+  };
+}
+
 function 转换为平台账号(记录) {
   if (!记录) return null;
   return {
@@ -637,6 +659,74 @@ function 解析设备导入文件(原文) {
   });
 }
 
+function 解析机构设备导入文件(原文) {
+  const 行列表 = 解析设备CSV(原文);
+  if (!行列表.length) {
+    throw new 业务错误(400, 'VALIDATION_ERROR', '设备清单文件为空', {
+      file: '请上传包含设备数据的 CSV 文件',
+    });
+  }
+
+  const MAC表头 = new Set(['mac', 'mac地址', '设备mac', '设备mac地址']);
+  const 已知表头集合 = new Set([
+    ...MAC表头,
+    'model',
+    '型号',
+    '设备型号',
+    'name',
+    '名称',
+    '设备名称',
+  ]);
+  const 规范化表头 = 行列表[0].map((字段) => 字段.trim().toLowerCase().replace(/\s+/g, ''));
+  const 含有已知表头 = 规范化表头.some((字段) => 已知表头集合.has(字段));
+  let MAC列 = 0;
+  let 数据起始行 = 0;
+
+  if (含有已知表头) {
+    MAC列 = 规范化表头.findIndex((字段) => MAC表头.has(字段));
+    if (MAC列 < 0) {
+      throw new 业务错误(400, 'VALIDATION_ERROR', '设备清单缺少 MAC 列', {
+        file: 'CSV 表头需包含 MAC',
+      });
+    }
+    数据起始行 = 1;
+  }
+  if (行列表.length <= 数据起始行) {
+    throw new 业务错误(400, 'VALIDATION_ERROR', '设备清单没有可导入的数据行', {
+      file: '请至少提供一行设备数据',
+    });
+  }
+
+  const 已见MAC = new Map();
+  const 候选列表 = [];
+  const 忽略行 = [];
+  for (let 索引 = 数据起始行; 索引 < 行列表.length; 索引 += 1) {
+    const 行号 = 索引 + 1;
+    const mac = String(行列表[索引][MAC列] ?? '').trim().toUpperCase();
+    if (!/^[A-Z0-9]{12}$/.test(mac)) {
+      忽略行.push({
+        line: 行号,
+        mac,
+        code: 'INVALID_MAC',
+        message: '设备 MAC 必须为 12 位英文字母或阿拉伯数字',
+      });
+      continue;
+    }
+    if (已见MAC.has(mac)) {
+      忽略行.push({
+        line: 行号,
+        mac,
+        code: 'DUPLICATE_IN_FILE',
+        message: `与第 ${已见MAC.get(mac)} 行 MAC 重复`,
+      });
+      continue;
+    }
+    已见MAC.set(mac, 行号);
+    候选列表.push({ line: 行号, mac });
+  }
+  return { 候选列表, 忽略行 };
+}
+
 function 断言机构账号手机号未占用(手机号, 排除账号编号 = null) {
   const 平台账号 = 存储.按手机号查询平台账号(手机号);
   const 机构账号 = 存储.按手机号查询机构用户(手机号);
@@ -818,6 +908,53 @@ app.get('/api/tenant/workspace', { preHandler: 要求角色('tenant_admin', 'ten
     disclaimer: '监测数据仅供参考，不作为临床诊断依据',
   };
 });
+
+app.get(
+  '/api/tenant/devices',
+  { preHandler: 要求角色('tenant_admin', 'tenant_viewer') },
+  async (request) => ({
+    items: 存储.机构设备列表(request.当前用户.tenantId).map(转换为机构设备),
+  }),
+);
+
+app.post(
+  '/api/tenant/devices/import',
+  { preHandler: 要求角色('tenant_admin') },
+  async (request, reply) => {
+    if (!request.isMultipart()) {
+      throw new 业务错误(400, 'VALIDATION_ERROR', '请使用文件上传方式导入设备清单', {
+        file: '请上传 CSV 文件',
+      });
+    }
+    const 上传文件 = await request.file();
+    if (!上传文件) {
+      throw new 业务错误(400, 'VALIDATION_ERROR', '请选择要导入的设备清单文件', {
+        file: '请上传 CSV 文件',
+      });
+    }
+    const 文件内容 = await 上传文件.toBuffer();
+    let 原文;
+    try {
+      原文 = new TextDecoder('utf-8', { fatal: true }).decode(文件内容);
+    } catch {
+      throw new 业务错误(400, 'VALIDATION_ERROR', '设备清单文件必须使用 UTF-8 编码', {
+        file: '请使用 UTF-8 编码的 CSV 文件',
+      });
+    }
+
+    const 解析结果 = 解析机构设备导入文件(原文);
+    const 导入结果 = 存储.导入机构设备(request.当前用户.tenantId, 解析结果.候选列表);
+    const 忽略行 = [...解析结果.忽略行, ...导入结果.ignoredRows].sort(
+      (左, 右) => 左.line - 右.line,
+    );
+    return reply.send({
+      items: 导入结果.items.map(转换为机构设备),
+      importedCount: 导入结果.items.length,
+      ignoredCount: 忽略行.length,
+      ignoredRows: 忽略行,
+    });
+  },
+);
 
 app.get('/api/tenant/accounts', { preHandler: 要求角色('tenant_admin') }, async (request) => {
   const 筛选 = 校验账号列表查询(request.query);
@@ -1319,7 +1456,9 @@ app.setErrorHandler((错误, request, reply) => {
     return reply.code(错误.statusCode).send(响应);
   }
   if (错误?.code === 'FST_REQ_FILE_TOO_LARGE') {
-    const 是设备导入 = request.url.startsWith('/api/devices/import');
+    const 是设备导入 =
+      request.url.startsWith('/api/devices/import') ||
+      request.url.startsWith('/api/tenant/devices/import');
     return reply.code(400).send({
       code: 'VALIDATION_ERROR',
       message: 是设备导入 ? '设备清单不能超过 5MB' : 'Logo 不能超过 5MB',

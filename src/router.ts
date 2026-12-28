@@ -11,6 +11,7 @@ import PlatformAccountListView from './views/PlatformAccountListView.vue';
 import TenantCreateView from './views/TenantCreateView.vue';
 import TenantAccountListView from './views/TenantAccountListView.vue';
 import TenantDetailView from './views/TenantDetailView.vue';
+import TenantDevicesView from './views/TenantDevicesView.vue';
 import TenantListView from './views/TenantListView.vue';
 import TenantWorkspaceView from './views/TenantWorkspaceView.vue';
 
@@ -83,6 +84,12 @@ const 路由 = createRouter({
       path: '/tenant',
       name: 'tenant-workspace',
       component: TenantWorkspaceView,
+      meta: { requiresAuth: true, roles: ['tenant_admin', 'tenant_viewer'] },
+    },
+    {
+      path: '/tenant/devices',
+      name: 'tenant-devices',
+      component: TenantDevicesView,
       meta: { requiresAuth: true, roles: ['tenant_admin', 'tenant_viewer'] },
     },
     {

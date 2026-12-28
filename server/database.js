@@ -81,6 +81,31 @@ export function 创建数据存储(数据目录) {
       FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE SET NULL
     );
 
+    CREATE TABLE IF NOT EXISTS tenant_devices (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      tenant_id INTEGER NOT NULL,
+      device_id INTEGER NOT NULL UNIQUE,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE,
+      FOREIGN KEY (device_id) REFERENCES devices(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS patients (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      tenant_id INTEGER NOT NULL,
+      tenant_device_id INTEGER,
+      device_mac TEXT COLLATE NOCASE,
+      name TEXT NOT NULL DEFAULT '',
+      mobile TEXT,
+      remark TEXT NOT NULL DEFAULT '',
+      is_placeholder INTEGER NOT NULL DEFAULT 1 CHECK (is_placeholder IN (0, 1)),
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE,
+      FOREIGN KEY (tenant_device_id) REFERENCES tenant_devices(id) ON DELETE SET NULL
+    );
+
     CREATE TABLE IF NOT EXISTS tenant_users (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       tenant_id INTEGER NOT NULL,
@@ -119,6 +144,9 @@ export function 创建数据存储(数据目录) {
     CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON audit_logs(created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_tenant_users_tenant_id ON tenant_users(tenant_id);
     CREATE INDEX IF NOT EXISTS idx_tenant_sessions_user_id ON tenant_sessions(tenant_user_id);
+    CREATE INDEX IF NOT EXISTS idx_tenant_devices_tenant_id ON tenant_devices(tenant_id);
+    CREATE INDEX IF NOT EXISTS idx_patients_tenant_id ON patients(tenant_id);
+    CREATE INDEX IF NOT EXISTS idx_patients_tenant_device_id ON patients(tenant_device_id);
   `);
 
   // 兼容 Ticket 01 已创建的数据库，只补充本 Ticket 所需字段。
@@ -424,6 +452,41 @@ export function 创建数据存储(数据目录) {
     SET mac = ?, model = ?, name = ?, updated_at = ?
     WHERE id = ?
   `);
+  const 认领设备语句 = 数据库.prepare(`
+    UPDATE devices
+    SET tenant_id = ?, updated_at = ?
+    WHERE id = ? AND tenant_id IS NULL
+  `);
+  const 新增机构设备语句 = 数据库.prepare(`
+    INSERT INTO tenant_devices (tenant_id, device_id, created_at, updated_at)
+    VALUES (?, ?, ?, ?)
+  `);
+  const 新增占位患者语句 = 数据库.prepare(`
+    INSERT INTO patients (
+      tenant_id, tenant_device_id, device_mac, name, mobile, remark,
+      is_placeholder, created_at, updated_at
+    ) VALUES (?, ?, ?, '', NULL, '', 1, ?, ?)
+  `);
+  const 机构设备列表语句 = 数据库.prepare(`
+    SELECT
+      td.id,
+      td.tenant_id,
+      td.device_id,
+      d.mac,
+      d.model,
+      d.name,
+      p.id AS patient_id,
+      p.name AS patient_name,
+      p.mobile AS patient_mobile,
+      p.is_placeholder AS patient_is_placeholder,
+      td.created_at,
+      td.updated_at
+    FROM tenant_devices td
+    JOIN devices d ON d.id = td.device_id
+    LEFT JOIN patients p ON p.tenant_device_id = td.id
+    WHERE td.tenant_id = ?
+    ORDER BY td.id DESC
+  `);
 
   return {
     Logo目录,
@@ -644,6 +707,69 @@ export function 创建数据存储(数据目录) {
         throw 错误;
       }
       return 编号列表.map((编号) => 查询设备语句.get(编号));
+    },
+    机构设备列表(机构编号) {
+      return 机构设备列表语句.all(机构编号);
+    },
+    导入机构设备(机构编号, 候选列表) {
+      const 已导入编号 = [];
+      const 忽略行 = [];
+      数据库.exec('BEGIN IMMEDIATE');
+      try {
+        for (const 候选 of 候选列表) {
+          const 设备 = 按MAC查询设备语句.get(候选.mac);
+          const 基础结果 = { line: 候选.line, mac: 候选.mac };
+          if (!设备) {
+            忽略行.push({
+              ...基础结果,
+              code: 'NOT_IN_CATALOG',
+              message: '总后台设备目录中不存在该 MAC',
+            });
+            continue;
+          }
+          if (设备.tenant_id === 机构编号) {
+            忽略行.push({
+              ...基础结果,
+              code: 'ALREADY_IMPORTED',
+              message: '该 MAC 已由本机构导入',
+            });
+            continue;
+          }
+          if (设备.tenant_id !== null) {
+            忽略行.push({
+              ...基础结果,
+              code: 'OCCUPIED_BY_OTHER_TENANT',
+              message: '该 MAC 已被其他机构导入',
+            });
+            continue;
+          }
+
+          const 时间 = 当前时间();
+          const 认领结果 = 认领设备语句.run(机构编号, 时间, 设备.id);
+          if (认领结果.changes !== 1) {
+            忽略行.push({
+              ...基础结果,
+              code: 'OCCUPIED_BY_OTHER_TENANT',
+              message: '该 MAC 已被其他机构导入',
+            });
+            continue;
+          }
+          const 机构设备结果 = 新增机构设备语句.run(机构编号, 设备.id, 时间, 时间);
+          const 机构设备编号 = Number(机构设备结果.lastInsertRowid);
+          新增占位患者语句.run(机构编号, 机构设备编号, 设备.mac, 时间, 时间);
+          已导入编号.push(机构设备编号);
+        }
+        数据库.exec('COMMIT');
+      } catch (错误) {
+        数据库.exec('ROLLBACK');
+        throw 错误;
+      }
+
+      const 已导入集合 = new Set(已导入编号);
+      return {
+        items: 机构设备列表语句.all(机构编号).filter((记录) => 已导入集合.has(记录.id)),
+        ignoredRows: 忽略行,
+      };
     },
     机构列表() {
       return 列表机构语句.all();

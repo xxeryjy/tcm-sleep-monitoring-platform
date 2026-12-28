@@ -16,6 +16,8 @@ import type {
   TenantListResponse,
   TenantStatus,
   TenantWorkspaceResponse,
+  TenantDeviceListResponse,
+  TenantDeviceImportResponse,
 } from './types';
 
 export class ApiError extends Error {
@@ -215,6 +217,19 @@ export function 导入设备清单(文件: File) {
   const 表单 = new FormData();
   表单.append('file', 文件);
   return 请求<DeviceImportResponse>('/api/devices/import', {
+    method: 'POST',
+    body: 表单,
+  });
+}
+
+export function 获取机构设备() {
+  return 请求<TenantDeviceListResponse>('/api/tenant/devices');
+}
+
+export function 导入机构设备清单(文件: File) {
+  const 表单 = new FormData();
+  表单.append('file', 文件);
+  return 请求<TenantDeviceImportResponse>('/api/tenant/devices/import', {
     method: 'POST',
     body: 表单,
   });

@@ -8,15 +8,16 @@
     "build": "vite build",
     "start": "node server/index.js",
     "typecheck": "vue-tsc --noEmit",
-    "test:e2e": "npm run test:e2e:ticket-01 && npm run test:e2e:ticket-02 && npm run test:e2e:ticket-03 && npm run test:e2e:ticket-04 && npm run test:e2e:ticket-05 && npm run test:e2e:ticket-06",
+    "test:e2e": "npm run test:e2e:ticket-01 && npm run test:e2e:ticket-02 && npm run test:e2e:ticket-03 && npm run test:e2e:ticket-04 && npm run test:e2e:ticket-05 && npm run test:e2e:ticket-06 && npm run test:e2e:ticket-07",
     "test": "npm run build && npm run test:e2e",
     "test:e2e:ticket-01": "node tests/acceptance/platform-admin.e2e.mjs",
     "test:e2e:ticket-02": "node tests/acceptance/platform-operators.e2e.mjs",
     "test:e2e:ticket-03": "node tests/acceptance/tenant-enable-disable.e2e.mjs",
     "test:e2e:ticket-04": "node tests/acceptance/institution-admin.e2e.mjs",
     "test:e2e:ticket-05": "node tests/acceptance/institution-accounts.e2e.mjs",
-    "lint": "eslint . --max-warnings 0",
-    "test:e2e:ticket-06": "node tests/acceptance/device-catalog.e2e.mjs"
+    "test:e2e:ticket-06": "node tests/acceptance/device-catalog.e2e.mjs",
+    "test:e2e:ticket-07": "node tests/acceptance/institution-devices.e2e.mjs",
+    "lint": "eslint . --max-warnings 0"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.6",
