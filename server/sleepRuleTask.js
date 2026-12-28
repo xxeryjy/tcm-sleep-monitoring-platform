@@ -169,6 +169,93 @@ function 取得指标均值(报告, 指标键) {
   return 指标 && Number.isFinite(数值) ? 数值 : null;
 }
 
+function 建立按日报告映射(报告列表 = []) {
+  const 按日 = new Map();
+  for (const 原始报告 of Array.isArray(报告列表) ? 报告列表 : []) {
+    const 报告 = 取得规范报告(原始报告);
+    if (!报告) continue;
+    const 已有 = 按日.get(报告.day);
+    if (!已有) {
+      按日.set(报告.day, 报告);
+      continue;
+    }
+    const 新离床 = Number.isFinite(报告.leaveBedMs)
+      ? 报告.leaveBedMs
+      : Number.POSITIVE_INFINITY;
+    const 旧离床 = Number.isFinite(已有.leaveBedMs)
+      ? 已有.leaveBedMs
+      : Number.POSITIVE_INFINITY;
+    if (新离床 < 旧离床 || (新离床 === 旧离床 && 报告.id < 已有.id)) {
+      按日.set(报告.day, 报告);
+    }
+  }
+  return 按日;
+}
+
+function 取得最近窗口指标值(按日, 计算日, 指标键, 窗口晚数) {
+  return Array.from({ length: 窗口晚数 }, (_, 索引) =>
+    取得指标均值(按日.get(偏移日期(计算日, -索引)), 指标键),
+  );
+}
+
+function 取得基线窗口指标值(按日, 计算日, 指标键, 窗口晚数) {
+  const 值列表 = [];
+  for (let 偏移 = 窗口晚数; 偏移 < 窗口晚数 + 28; 偏移 += 1) {
+    const 数值 = 取得指标均值(按日.get(偏移日期(计算日, -偏移)), 指标键);
+    if (数值 !== null) 值列表.push(数值);
+  }
+  return 值列表;
+}
+
+function 评估指标分支集合({
+  按日,
+  计算日,
+  指标键,
+  指标编码,
+  指标名称,
+  分支配置,
+}) {
+  return 分支配置.map((配置) =>
+    评估方向分支({
+      指标编码,
+      指标名称,
+      方向: 配置.方向,
+      最低变化量: 配置.最低变化量,
+      窗口晚数: 配置.窗口晚数,
+      最近值列表: 取得最近窗口指标值(按日, 计算日, 指标键, 配置.窗口晚数),
+      历史值列表: 取得基线窗口指标值(按日, 计算日, 指标键, 配置.窗口晚数),
+    }),
+  );
+}
+
+function 构建越界证据(证据列表) {
+  return 证据列表
+    .filter((分支) => 分支.met === true)
+    .map((分支) => ({
+      indicatorCode: 分支.indicatorCode,
+      indicatorName: 分支.indicatorName,
+      windowNights: 分支.windowNights,
+      needed: 分支.needed,
+      actualValue: 分支.recent[0],
+      recent: [...分支.recent],
+      baseline: 分支.baseline,
+      limit: 分支.limit,
+      delta: 分支.delta[0],
+      deltaSeries: [...分支.delta],
+      exceededBy: 分支.delta[0] - 分支.limit,
+    }));
+}
+
+function 汇总任一命中分支(证据列表) {
+  if (证据列表.some((分支) => 分支.met === true)) {
+    return { result: true, state: 'HIT' };
+  }
+  if (证据列表.some((分支) => 分支.met === null)) {
+    return { result: null, state: 'UNKNOWN' };
+  }
+  return { result: false, state: 'MISS' };
+}
+
 function 按MAC日期去重(报告列表) {
   const 去重 = new Map();
   for (const 原始报告 of Array.isArray(报告列表) ? 报告列表 : []) {
@@ -194,87 +281,115 @@ function 按MAC日期去重(报告列表) {
 }
 
 export function 评估H01({ 计算日, 报告列表 = [] } = {}) {
-  const 按日 = new Map();
-  for (const 原始报告 of 报告列表) {
-    const 报告 = 取得规范报告(原始报告);
-    if (!报告) continue;
-    const 已有 = 按日.get(报告.day);
-    if (!已有) {
-      按日.set(报告.day, 报告);
-      continue;
-    }
-    const 新离床 = Number.isFinite(报告.leaveBedMs)
-      ? 报告.leaveBedMs
-      : Number.POSITIVE_INFINITY;
-    const 旧离床 = Number.isFinite(已有.leaveBedMs)
-      ? 已有.leaveBedMs
-      : Number.POSITIVE_INFINITY;
-    if (新离床 < 旧离床 || (新离床 === 旧离床 && 报告.id < 已有.id)) {
-      按日.set(报告.day, 报告);
-    }
-  }
-
+  const 按日 = 建立按日报告映射(报告列表);
   const 当前报告 = 按日.get(计算日) ?? null;
-  const 历史心率 = [];
-  const 历史呼吸 = [];
-  for (let 偏移 = 1; 偏移 <= 28; 偏移 += 1) {
-    const 报告 = 按日.get(偏移日期(计算日, -偏移));
-    if (!报告) continue;
-    const 心率 = 取得指标均值(报告, 'heartRate');
-    const 呼吸 = 取得指标均值(报告, 'respiratoryRate');
-    if (心率 !== null) 历史心率.push(心率);
-    if (呼吸 !== null) 历史呼吸.push(呼吸);
-  }
-
-  const 心率分支 = 评估方向分支({
+  const 证据 = 评估指标分支集合({
+    按日,
+    计算日,
+    指标键: 'heartRate',
     指标编码: 'H',
     指标名称: '夜间平均心率',
-    方向: 'UP',
-    最低变化量: 5,
-    窗口晚数: 1,
-    最近值列表: [取得指标均值(当前报告, 'heartRate')],
-    历史值列表: 历史心率,
+    分支配置: [{ 方向: 'UP', 最低变化量: 5, 窗口晚数: 1 }],
   });
-  const 呼吸分支 = 评估方向分支({
-    指标编码: 'R',
-    指标名称: '夜间平均呼吸频率',
-    方向: 'UP',
-    最低变化量: 2,
-    窗口晚数: 1,
-    最近值列表: [取得指标均值(当前报告, 'respiratoryRate')],
-    历史值列表: 历史呼吸,
-  });
-  const 证据 = [心率分支, 呼吸分支];
+  证据.push(
+    ...评估指标分支集合({
+      按日,
+      计算日,
+      指标键: 'respiratoryRate',
+      指标编码: 'R',
+      指标名称: '夜间平均呼吸频率',
+      分支配置: [{ 方向: 'UP', 最低变化量: 2, 窗口晚数: 1 }],
+    }),
+  );
   let 结果 = null;
-  if (心率分支.met !== null && 呼吸分支.met !== null) {
-    结果 = Boolean(心率分支.met && 呼吸分支.met);
+  if (证据[0].met !== null && 证据[1].met !== null) {
+    结果 = Boolean(证据[0].met && 证据[1].met);
   }
-  const 状态 = 结果 === true ? 'HIT' : 结果 === false ? 'MISS' : 'UNKNOWN';
-  const 越界证据 =
-    结果 === true
-      ? 证据
-          .filter((分支) => 分支.met)
-          .map((分支) => ({
-            indicatorCode: 分支.indicatorCode,
-            indicatorName: 分支.indicatorName,
-            actualValue: 分支.recent[0],
-            baseline: 分支.baseline,
-            limit: 分支.limit,
-            delta: 分支.delta[0],
-            exceededBy: 分支.delta[0] - 分支.limit,
-          }))
-      : [];
   return {
     result: 结果,
-    state: 状态,
+    state: 结果 === true ? 'HIT' : 结果 === false ? 'MISS' : 'UNKNOWN',
     evidence: 证据,
-    breaches: 越界证据,
+    breaches: 结果 === true ? 构建越界证据(证据) : [],
+    currentReportId: 当前报告?.id ?? null,
+  };
+}
+
+export function 评估H02({ 计算日, 报告列表 = [] } = {}) {
+  const 按日 = 建立按日报告映射(报告列表);
+  const 当前报告 = 按日.get(计算日) ?? null;
+  const 证据 = 评估指标分支集合({
+    按日,
+    计算日,
+    指标键: 'respiratoryRate',
+    指标编码: 'R',
+    指标名称: '夜间平均呼吸频率',
+    分支配置: [
+      { 方向: 'UP', 最低变化量: 3, 窗口晚数: 1 },
+      { 方向: 'DOWN', 最低变化量: 3, 窗口晚数: 1 },
+      { 方向: 'UP', 最低变化量: 2, 窗口晚数: 2 },
+      { 方向: 'DOWN', 最低变化量: 2, 窗口晚数: 2 },
+    ],
+  });
+  const 汇总 = 汇总任一命中分支(证据);
+  return {
+    ...汇总,
+    evidence: 证据,
+    breaches: 汇总.result === true ? 构建越界证据(证据) : [],
+    currentReportId: 当前报告?.id ?? null,
+  };
+}
+
+export function 评估H03({ 计算日, 报告列表 = [] } = {}) {
+  const 按日 = 建立按日报告映射(报告列表);
+  const 当前报告 = 按日.get(计算日) ?? null;
+  const 证据 = 评估指标分支集合({
+    按日,
+    计算日,
+    指标键: 'heartRate',
+    指标编码: 'H',
+    指标名称: '夜间平均心率',
+    分支配置: [
+      { 方向: 'UP', 最低变化量: 10, 窗口晚数: 1 },
+      { 方向: 'UP', 最低变化量: 6, 窗口晚数: 2 },
+    ],
+  });
+  const 汇总 = 汇总任一命中分支(证据);
+  return {
+    ...汇总,
+    evidence: 证据,
+    breaches: 汇总.result === true ? 构建越界证据(证据) : [],
+    currentReportId: 当前报告?.id ?? null,
+  };
+}
+
+export function 评估H04({ 计算日, 报告列表 = [] } = {}) {
+  const 按日 = 建立按日报告映射(报告列表);
+  const 当前报告 = 按日.get(计算日) ?? null;
+  const 证据 = 评估指标分支集合({
+    按日,
+    计算日,
+    指标键: 'heartRate',
+    指标编码: 'H',
+    指标名称: '夜间平均心率',
+    分支配置: [
+      { 方向: 'DOWN', 最低变化量: 10, 窗口晚数: 1 },
+      { 方向: 'DOWN', 最低变化量: 6, 窗口晚数: 2 },
+    ],
+  });
+  const 汇总 = 汇总任一命中分支(证据);
+  return {
+    ...汇总,
+    evidence: 证据,
+    breaches: 汇总.result === true ? 构建越界证据(证据) : [],
     currentReportId: 当前报告?.id ?? null,
   };
 }
 
 const 默认规则评估器 = {
   H01: 评估H01,
+  H02: 评估H02,
+  H03: 评估H03,
+  H04: 评估H04,
 };
 
 function 标准化评估结果(原始结果) {
