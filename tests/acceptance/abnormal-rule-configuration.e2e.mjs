@@ -492,19 +492,63 @@ try {
       CREATE TABLE IF NOT EXISTS abnormal_events (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         tenant_id INTEGER NOT NULL,
+        patient_id INTEGER,
+        tenant_device_id INTEGER,
+        device_id INTEGER,
+        device_mac TEXT NOT NULL,
         rule_code TEXT NOT NULL,
-        detail TEXT NOT NULL
+        event_code TEXT NOT NULL,
+        rule_name TEXT NOT NULL,
+        hit_status TEXT NOT NULL CHECK (hit_status IN ('HIT')),
+        eval_date TEXT NOT NULL,
+        source_report_id INTEGER,
+        occur_time TEXT NOT NULL,
+        is_read INTEGER NOT NULL DEFAULT 0 CHECK (is_read IN (0, 1)),
+        idempotency_key TEXT NOT NULL,
+        evidence_json TEXT NOT NULL,
+        detail TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        deleted INTEGER NOT NULL DEFAULT 0 CHECK (deleted IN (0, 1)),
+        UNIQUE (tenant_id, idempotency_key),
+        FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE SET NULL,
+        FOREIGN KEY (tenant_device_id) REFERENCES tenant_devices(id) ON DELETE SET NULL
       );
       CREATE TABLE IF NOT EXISTS reading_records (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         tenant_id INTEGER NOT NULL,
-        metric TEXT NOT NULL
+        patient_id INTEGER,
+        tenant_device_id INTEGER,
+        metric TEXT NOT NULL DEFAULT '',
+        event_id INTEGER,
+        reader_user_id INTEGER,
+        reader_account TEXT,
+        reader_name TEXT,
+        read_at TEXT,
+        created_at TEXT,
+        updated_at TEXT,
+        FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE SET NULL,
+        FOREIGN KEY (tenant_device_id) REFERENCES tenant_devices(id) ON DELETE SET NULL
       );
     `);
     const 时间 = new Date().toISOString();
-    留存数据库.prepare(
-      'INSERT INTO abnormal_events (tenant_id, rule_code, detail) VALUES (?, ?, ?)',
-    ).run(乙机构.id, 'H01', '关闭规则前历史异常事件');
+    留存数据库.prepare(`
+      INSERT INTO abnormal_events (
+        tenant_id, patient_id, tenant_device_id, device_id, device_mac,
+        rule_code, event_code, rule_name, hit_status, eval_date,
+        source_report_id, occur_time, is_read, idempotency_key,
+        evidence_json, detail, created_at, updated_at, deleted
+      ) VALUES (?, NULL, NULL, NULL, ?, 'H01', '5101', '身体不适、感染相关线索', 'HIT', ?, NULL, ?, 0, ?, '{}', ?, ?, ?, 0)
+    `).run(
+      乙机构.id,
+      'HISTORY00001',
+      时间.slice(0, 10),
+      时间,
+      'TICKET17:HISTORY:H01',
+      '关闭规则前历史异常事件',
+      时间,
+      时间,
+    );
     留存数据库.prepare(
       'INSERT INTO reading_records (tenant_id, metric) VALUES (?, ?)',
     ).run(乙机构.id, '关闭规则前阅读状态');
