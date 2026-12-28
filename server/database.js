@@ -6,6 +6,17 @@ import { DatabaseSync } from 'node:sqlite';
 const 会话有效期毫秒 = 7 * 24 * 60 * 60 * 1000;
 const 已初始化异常事件数据库 = new WeakSet();
 
+function 补充缺失字段(数据库, 表名, 字段定义列表) {
+  const 现有字段 = new Set(
+    数据库.prepare(`PRAGMA table_info(${表名})`).all().map((字段) => 字段.name),
+  );
+  for (const [字段名, 字段定义] of 字段定义列表) {
+    if (!现有字段.has(字段名)) {
+      数据库.exec(`ALTER TABLE ${表名} ADD COLUMN ${字段名} ${字段定义}`);
+    }
+  }
+}
+
 function 确保异常事件表(数据库) {
   if (已初始化异常事件数据库.has(数据库)) return;
   数据库.exec(`
@@ -41,9 +52,217 @@ function 确保异常事件表(数据库) {
       ON abnormal_events(patient_id);
     CREATE INDEX IF NOT EXISTS idx_abnormal_events_device
       ON abnormal_events(tenant_device_id);
+
+    CREATE TABLE IF NOT EXISTS reading_records (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      tenant_id INTEGER NOT NULL,
+      patient_id INTEGER,
+      tenant_device_id INTEGER,
+      metric TEXT NOT NULL DEFAULT '',
+      event_id INTEGER,
+      reader_user_id INTEGER,
+      reader_account TEXT,
+      reader_name TEXT,
+      read_at TEXT,
+      created_at TEXT,
+      updated_at TEXT,
+      FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE SET NULL,
+      FOREIGN KEY (tenant_device_id) REFERENCES tenant_devices(id) ON DELETE SET NULL
+    );
+  `);
+  补充缺失字段(数据库, 'reading_records', [
+    ['event_id', 'INTEGER'],
+    ['reader_user_id', 'INTEGER'],
+    ['reader_account', 'TEXT'],
+    ['reader_name', 'TEXT'],
+    ['read_at', 'TEXT'],
+    ['created_at', 'TEXT'],
+    ['updated_at', 'TEXT'],
+  ]);
+  补充缺失字段(数据库, 'patient_remarks', [
+    ['event_id', 'INTEGER'],
+    ['author_user_id', 'INTEGER'],
+    ['author_account', 'TEXT'],
+    ['author_role', 'TEXT'],
+  ]);
+  数据库.exec(`
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_reading_records_event_id
+      ON reading_records(event_id);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_patient_remarks_event_id
+      ON patient_remarks(event_id);
   `);
   已初始化异常事件数据库.add(数据库);
 }
+const 异常事件查询字段 = `
+  e.id, e.tenant_id, e.patient_id, e.tenant_device_id, e.device_id,
+  e.device_mac, e.rule_code, e.event_code, e.rule_name, e.hit_status,
+  e.eval_date, e.source_report_id, e.occur_time, e.is_read, e.idempotency_key,
+  e.evidence_json, e.detail, e.created_at, e.updated_at,
+  p.name AS patient_name, p.mobile AS patient_mobile, p.bound_at AS patient_bound_at,
+  d.name AS device_name,
+  r.reader_user_id, r.reader_account, r.reader_name, r.read_at,
+  pr.content AS remark, pr.author_account AS remark_author_account,
+  pr.updated_at AS remark_updated_at
+`;
+
+const 异常事件关联查询 = `
+  FROM abnormal_events e
+  LEFT JOIN patients p ON p.id = e.patient_id AND p.tenant_id = e.tenant_id
+  LEFT JOIN tenant_devices td ON td.id = e.tenant_device_id AND td.tenant_id = e.tenant_id
+  LEFT JOIN devices d ON d.id = COALESCE(td.device_id, e.device_id)
+  LEFT JOIN reading_records r ON r.event_id = e.id AND r.tenant_id = e.tenant_id
+  LEFT JOIN patient_remarks pr ON pr.event_id = e.id AND pr.tenant_id = e.tenant_id
+`;
+
+function 查询机构异常事件列表(数据库, 机构编号) {
+  确保异常事件表(数据库);
+  return 数据库
+    .prepare(`
+      SELECT ${异常事件查询字段}
+      ${异常事件关联查询}
+      WHERE e.tenant_id = ? AND e.deleted = 0
+      ORDER BY e.occur_time DESC, e.id DESC
+    `)
+    .all(机构编号);
+}
+
+function 查询机构异常事件单条(数据库, 机构编号, 事件编号) {
+  确保异常事件表(数据库);
+  return (
+    数据库
+      .prepare(`
+        SELECT ${异常事件查询字段}
+        ${异常事件关联查询}
+        WHERE e.tenant_id = ? AND e.id = ? AND e.deleted = 0
+      `)
+      .get(机构编号, 事件编号) ?? null
+  );
+}
+
+function 执行标记机构异常事件已读(数据库, 机构编号, 事件编号列表, 阅读人) {
+  确保异常事件表(数据库);
+  const 编号列表 = [...new Set(
+    (Array.isArray(事件编号列表) ? 事件编号列表 : [])
+      .map(Number)
+      .filter((编号) => Number.isInteger(编号) && 编号 > 0),
+  )];
+  if (!编号列表.length) return { markedCount: 0, processedIds: [] };
+  数据库.exec('BEGIN IMMEDIATE');
+  try {
+    const 查询事件 = 数据库.prepare(`
+      SELECT id, patient_id, tenant_device_id, rule_code
+      FROM abnormal_events
+      WHERE id = ? AND tenant_id = ? AND deleted = 0
+    `);
+    const 新增阅读记录 = 数据库.prepare(`
+      INSERT OR IGNORE INTO reading_records (
+        tenant_id, patient_id, tenant_device_id, metric, event_id,
+        reader_user_id, reader_account, reader_name, read_at, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    const 更新已读 = 数据库.prepare(`
+      UPDATE abnormal_events
+      SET is_read = 1, updated_at = ?
+      WHERE id = ? AND tenant_id = ? AND deleted = 0
+    `);
+    let markedCount = 0;
+    const processedIds = [];
+    for (const 事件编号 of 编号列表) {
+      const 事件 = 查询事件.get(事件编号, 机构编号);
+      if (!事件) continue;
+      const 时间 = new Date().toISOString();
+      const 阅读时间 = 阅读人.readAt || 时间;
+      const 插入结果 = 新增阅读记录.run(
+        机构编号,
+        事件.patient_id,
+        事件.tenant_device_id,
+        事件.rule_code,
+        事件.id,
+        阅读人.id ?? null,
+        阅读人.account ?? null,
+        阅读人.name ?? 阅读人.account ?? null,
+        阅读时间,
+        时间,
+        时间,
+      );
+      if (Number(插入结果.changes) > 0) markedCount += 1;
+      更新已读.run(时间, 事件编号, 机构编号);
+      processedIds.push(事件编号);
+    }
+    数据库.exec('COMMIT');
+    return { markedCount, processedIds };
+  } catch (错误) {
+    数据库.exec('ROLLBACK');
+    throw 错误;
+  }
+}
+
+function 执行全部标记机构异常事件已读(数据库, 机构编号, 阅读人) {
+  确保异常事件表(数据库);
+  const 未读编号 = 数据库
+    .prepare(`
+      SELECT id FROM abnormal_events
+      WHERE tenant_id = ? AND deleted = 0 AND is_read = 0
+      ORDER BY id ASC
+    `)
+    .all(机构编号)
+    .map((记录) => Number(记录.id));
+  if (!未读编号.length) return { markedCount: 0, processedIds: [] };
+  return 执行标记机构异常事件已读(数据库, 机构编号, 未读编号, 阅读人);
+}
+
+function 执行更新机构异常事件备注(数据库, 机构编号, 事件编号, 备注, 作者) {
+  确保异常事件表(数据库);
+  const 事件 = 查询机构异常事件单条(数据库, 机构编号, 事件编号);
+  if (!事件) return null;
+  数据库.exec('BEGIN IMMEDIATE');
+  try {
+    const 时间 = new Date().toISOString();
+    const 更新结果 = 数据库
+      .prepare(`
+        UPDATE patient_remarks
+        SET content = ?, patient_id = ?, author_user_id = ?, author_account = ?,
+            author_role = ?, updated_at = ?
+        WHERE event_id = ? AND tenant_id = ?
+      `)
+      .run(
+        备注,
+        事件.patient_id ?? null,
+        作者.id ?? null,
+        作者.account ?? null,
+        作者.role ?? null,
+        时间,
+        事件编号,
+        机构编号,
+      );
+    if (Number(更新结果.changes) === 0) {
+      数据库
+        .prepare(`
+          INSERT INTO patient_remarks (
+            tenant_id, patient_id, content, event_id,
+            author_user_id, author_account, author_role, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `)
+        .run(
+          机构编号,
+          事件.patient_id ?? null,
+          备注,
+          事件编号,
+          作者.id ?? null,
+          作者.account ?? null,
+          作者.role ?? null,
+          时间,
+          时间,
+        );
+    }
+    数据库.exec('COMMIT');
+  } catch (错误) {
+    数据库.exec('ROLLBACK');
+    throw 错误;
+  }
+  return 查询机构异常事件单条(数据库, 机构编号, 事件编号);
+}
+
 const 默认平台标签模板 = [
   { name: '健康', color: 'green', sortOrder: 1, enabled: true },
   { name: '失眠', color: 'red', sortOrder: 2, enabled: true },
@@ -1425,6 +1644,21 @@ export function 创建数据存储(数据目录) {
         事件.更新时间,
       );
       return { created: Number(结果.changes) > 0 };
+    },
+    机构异常事件列表(机构编号) {
+      return 查询机构异常事件列表(数据库, 机构编号);
+    },
+    查询机构异常事件(机构编号, 事件编号) {
+      return 查询机构异常事件单条(数据库, 机构编号, 事件编号);
+    },
+    标记机构异常事件已读(机构编号, 事件编号列表, 阅读人) {
+      return 执行标记机构异常事件已读(数据库, 机构编号, 事件编号列表, 阅读人);
+    },
+    全部标记机构异常事件已读(机构编号, 阅读人) {
+      return 执行全部标记机构异常事件已读(数据库, 机构编号, 阅读人);
+    },
+    更新机构异常事件备注(机构编号, 事件编号, 备注, 作者) {
+      return 执行更新机构异常事件备注(数据库, 机构编号, 事件编号, 备注, 作者);
     },
     创建机构(机构) {
       const 时间 = 当前时间();

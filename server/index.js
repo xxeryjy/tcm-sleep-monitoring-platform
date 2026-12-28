@@ -297,6 +297,257 @@ function 转换为机构患者(记录, 契约 = null, 标签 = null) {
   };
 }
 
+function 解析异常事件证据(原文) {
+  try {
+    const 证据 = JSON.parse(原文);
+    return 证据 && typeof 证据 === 'object' ? 证据 : null;
+  } catch {
+    return null;
+  }
+}
+
+function 转换为机构异常事件(记录) {
+  if (!记录) return null;
+  return {
+    id: Number(记录.id),
+    tenantId: Number(记录.tenant_id),
+    patientId: 记录.patient_id === null || 记录.patient_id === undefined
+      ? null
+      : Number(记录.patient_id),
+    patientName: 记录.patient_name || '历史患者',
+    patientMobile: 记录.patient_mobile ?? null,
+    patientBoundAt: 记录.patient_bound_at ?? null,
+    deviceId: 记录.device_id === null || 记录.device_id === undefined
+      ? null
+      : Number(记录.device_id),
+    tenantDeviceId: 记录.tenant_device_id === null || 记录.tenant_device_id === undefined
+      ? null
+      : Number(记录.tenant_device_id),
+    deviceName: 记录.device_name || 记录.device_mac || '未知设备',
+    deviceMac: 记录.device_mac ?? '',
+    ruleCode: 记录.rule_code,
+    eventCode: 记录.event_code,
+    ruleName: 记录.rule_name,
+    hitStatus: 记录.hit_status,
+    isRead: Boolean(记录.is_read),
+    evalDate: 记录.eval_date,
+    occurTime: 记录.occur_time,
+    detail: 记录.detail ?? '',
+    evidence: 解析异常事件证据(记录.evidence_json),
+    source: 'RULE_TASK',
+    readByUserId: 记录.reader_user_id === null || 记录.reader_user_id === undefined
+      ? null
+      : Number(记录.reader_user_id),
+    readByAccount: 记录.reader_account ?? null,
+    readByName: 记录.reader_name || 记录.reader_account || null,
+    readAt: 记录.read_at ?? null,
+    remark: 记录.remark ?? '',
+    remarkAuthor: 记录.remark_author_account ?? null,
+    remarkUpdatedAt: 记录.remark_updated_at ?? null,
+  };
+}
+
+function 解析查询日期(原值, 字段名) {
+  const 文本 = String(原值 ?? '').trim();
+  if (!文本) return '';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(文本)) {
+    throw new 业务错误(400, 'VALIDATION_ERROR', '日期筛选格式不正确', {
+      [字段名]: '日期格式必须为 YYYY-MM-DD',
+    });
+  }
+  const [年, 月, 日] = 文本.split('-').map(Number);
+  const 日期 = new Date(Date.UTC(年, 月 - 1, 日));
+  if (
+    日期.getUTCFullYear() !== 年 ||
+    日期.getUTCMonth() !== 月 - 1 ||
+    日期.getUTCDate() !== 日
+  ) {
+    throw new 业务错误(400, 'VALIDATION_ERROR', '日期筛选格式不正确', {
+      [字段名]: '请输入有效日期',
+    });
+  }
+  return 文本;
+}
+
+function 校验异常事件查询(查询 = {}) {
+  const 状态 = String(查询.status ?? 'unread').trim() || 'unread';
+  if (!['unread', 'read'].includes(状态)) {
+    throw new 业务错误(400, 'VALIDATION_ERROR', '异常事件状态筛选不正确', {
+      status: '状态只能为未读或已读',
+    });
+  }
+  const 关键词 = String(查询.keyword ?? '').trim();
+  if (关键词.length > 100) {
+    throw new 业务错误(400, 'VALIDATION_ERROR', '关键词不能超过 100 个字符', {
+      keyword: '关键词不能超过 100 个字符',
+    });
+  }
+  let 规则编号 = String(查询.ruleCode ?? '').trim().toUpperCase();
+  if (规则编号) {
+    const 定义 =
+      查询异常规则定义(规则编号) ||
+      异常规则目录.find((规则) => 规则.eventCode === 规则编号);
+    if (!定义) {
+      throw new 业务错误(400, 'VALIDATION_ERROR', '异常类型筛选不正确', {
+        ruleCode: '请选择 H01～H14 或对应 5101～5114 事件编码',
+      });
+    }
+    规则编号 = 定义.code;
+  }
+  const 开始日期 = 解析查询日期(查询.startDate, 'startDate');
+  const 结束日期 = 解析查询日期(查询.endDate, 'endDate');
+  if (开始日期 && 结束日期 && 开始日期 > 结束日期) {
+    throw new 业务错误(400, 'VALIDATION_ERROR', '开始日期不能晚于结束日期', {
+      endDate: '结束日期不能早于开始日期',
+    });
+  }
+  const 排序 = String(查询.sort ?? 'latest').trim() || 'latest';
+  if (!['latest', 'earliest'].includes(排序)) {
+    throw new 业务错误(400, 'VALIDATION_ERROR', '异常事件排序不正确', {
+      sort: '排序只能为最新或最早',
+    });
+  }
+  const 页码 = 查询.page === undefined || 查询.page === '' ? 1 : Number(查询.page);
+  if (!Number.isInteger(页码) || 页码 < 1) {
+    throw new 业务错误(400, 'VALIDATION_ERROR', '页码必须为正整数', {
+      page: '页码必须为正整数',
+    });
+  }
+  const 每页数量 =
+    查询.pageSize === undefined || 查询.pageSize === '' ? 10 : Number(查询.pageSize);
+  if (!Number.isInteger(每页数量) || 每页数量 < 1 || 每页数量 > 100) {
+    throw new 业务错误(400, 'VALIDATION_ERROR', '每页数量必须为 1～100 的整数', {
+      pageSize: '每页数量必须为 1～100 的整数',
+    });
+  }
+  return { 状态, 关键词, 规则编号, 开始日期, 结束日期, 排序, 页码, 每页数量 };
+}
+
+function 获取机构异常事件分页(机构编号, 查询 = {}) {
+  const 筛选 = 校验异常事件查询(查询);
+  const 全部事件 = 存储.机构异常事件列表(机构编号).map(转换为机构异常事件);
+  const 汇总 = {
+    total: 全部事件.length,
+    unread: 全部事件.filter((事件) => !事件.isRead).length,
+    read: 全部事件.filter((事件) => 事件.isRead).length,
+  };
+  const 关键词 = 筛选.关键词.toLocaleLowerCase();
+  const 过滤后 = 全部事件.filter((事件) => {
+    if (筛选.状态 === 'unread' && 事件.isRead) return false;
+    if (筛选.状态 === 'read' && !事件.isRead) return false;
+    if (筛选.规则编号 && 事件.ruleCode !== 筛选.规则编号) return false;
+    if (筛选.开始日期 && 事件.evalDate < 筛选.开始日期) return false;
+    if (筛选.结束日期 && 事件.evalDate > 筛选.结束日期) return false;
+    if (关键词) {
+      const 文本 = [
+        事件.patientName,
+        事件.patientMobile ?? '',
+        事件.deviceMac,
+        事件.deviceName,
+        事件.ruleCode,
+        事件.eventCode,
+        事件.ruleName,
+        事件.detail,
+      ]
+        .join(' ')
+        .toLocaleLowerCase();
+      if (!文本.includes(关键词)) return false;
+    }
+    return true;
+  });
+  过滤后.sort((左, 右) => {
+    const 比较 = 左.occurTime.localeCompare(右.occurTime);
+    if (比较 !== 0) return 筛选.排序 === 'earliest' ? 比较 : -比较;
+    return 筛选.排序 === 'earliest' ? 左.id - 右.id : 右.id - 左.id;
+  });
+  const 起始位置 = (筛选.页码 - 1) * 筛选.每页数量;
+  const 总数 = 过滤后.length;
+  return {
+    items: 过滤后.slice(起始位置, 起始位置 + 筛选.每页数量),
+    summary: 汇总,
+    ruleOptions: 异常规则目录.map((规则) => ({
+      code: 规则.code,
+      eventCode: 规则.eventCode,
+      name: 规则.name,
+    })),
+    total: 总数,
+    page: 筛选.页码,
+    pageSize: 筛选.每页数量,
+    totalPages: Math.max(1, Math.ceil(总数 / 筛选.每页数量)),
+  };
+}
+
+function 校验异常事件编号(原值) {
+  const 编号 = Number(原值);
+  if (!Number.isInteger(编号) || 编号 <= 0) {
+    throw new 业务错误(400, 'VALIDATION_ERROR', '异常事件编号不正确');
+  }
+  return 编号;
+}
+
+function 校验异常事件编号列表(请求体) {
+  if (!请求体 || typeof 请求体 !== 'object' || Array.isArray(请求体)) {
+    throw new 业务错误(400, 'VALIDATION_ERROR', '请选择要标为已读的异常事件');
+  }
+  if (!Array.isArray(请求体.ids) || 请求体.ids.length === 0) {
+    throw new 业务错误(400, 'VALIDATION_ERROR', '请至少选择一条异常事件', {
+      ids: '请至少选择一条异常事件',
+    });
+  }
+  const 编号列表 = [];
+  for (const 原值 of 请求体.ids) {
+    const 编号 = Number(原值);
+    if (!Number.isInteger(编号) || 编号 <= 0) {
+      throw new 业务错误(400, 'VALIDATION_ERROR', '异常事件编号不正确', {
+        ids: '异常事件编号必须为正整数',
+      });
+    }
+    if (!编号列表.includes(编号)) 编号列表.push(编号);
+  }
+  return 编号列表;
+}
+
+function 校验异常事件备注输入(请求体) {
+  if (!请求体 || typeof 请求体 !== 'object' || Array.isArray(请求体)) {
+    throw new 业务错误(400, 'VALIDATION_ERROR', '请提交事件备注');
+  }
+  if (typeof 请求体.remark !== 'string') {
+    throw new 业务错误(400, 'VALIDATION_ERROR', '事件备注必须为文本', {
+      remark: '事件备注必须为文本',
+    });
+  }
+  const 备注 = 请求体.remark.trim();
+  if (备注.length > 500) {
+    throw new 业务错误(400, 'VALIDATION_ERROR', '事件备注不能超过 500 个字', {
+      remark: '事件备注不能超过 500 个字',
+    });
+  }
+  return 备注;
+}
+
+function 当前阅读人(request) {
+  const 账号 = request.当前用户.mobile || request.当前用户.username;
+  return {
+    id: request.当前用户.id,
+    account: 账号,
+    name: 账号,
+    role: request.当前用户.role,
+  };
+}
+
+function 写入异常事件审计(request, action, 事件, details) {
+  存储.写入审计记录({
+    actorUserId: request.当前用户.id,
+    actorAccount: request.当前用户.mobile || request.当前用户.username,
+    actorRole: request.当前用户.role,
+    action,
+    targetType: 'abnormal_event',
+    targetId: 事件?.id ?? null,
+    targetAccount: 事件?.patient_mobile ?? null,
+    details,
+  });
+}
+
 async function 读取并同步机构设备(机构编号) {
   const 契约 = await 读取外部绑定契约({
     来源: 外部绑定来源,
@@ -1580,6 +1831,164 @@ app.get(
       },
       reportData: 日报状态,
     };
+  },
+);
+
+app.get(
+  '/api/tenant/patients/:id',
+  { preHandler: 要求角色('tenant_admin', 'tenant_viewer') },
+  async (request, reply) => {
+    const 编号 = Number(request.params.id);
+    const 患者 =
+      Number.isInteger(编号) && 编号 > 0
+        ? 存储.查询机构患者(request.当前用户.tenantId, 编号)
+        : null;
+    if (!患者) {
+      return reply.code(404).send({ code: 'PATIENT_NOT_FOUND', message: '患者不存在' });
+    }
+    const [外部契约, 日报契约] = await Promise.all([
+      读取外部绑定契约({ 来源: 外部绑定来源, 默认文件: 默认外部绑定文件 }),
+      读取日报契约({ 来源: 日报来源, 默认文件: 默认日报文件 }),
+    ]);
+    const 标签视图 = 构建机构患者标签视图(request.当前用户.tenantId)(编号);
+    const 患者数据 = 附加患者日报状态(
+      转换为机构患者(患者, 外部契约, 标签视图),
+      日报契约,
+    );
+    return { item: 患者数据 };
+  },
+);
+
+app.get(
+  '/api/tenant/abnormal-events',
+  { preHandler: 要求角色('tenant_admin', 'tenant_viewer') },
+  async (request) => 获取机构异常事件分页(request.当前用户.tenantId, request.query),
+);
+
+app.get(
+  '/api/tenant/abnormal-events/:id',
+  { preHandler: 要求角色('tenant_admin', 'tenant_viewer') },
+  async (request, reply) => {
+    const 编号 = 校验异常事件编号(request.params.id);
+    const 事件 = 存储.查询机构异常事件(request.当前用户.tenantId, 编号);
+    if (!事件) {
+      return reply.code(404).send({
+        code: 'ABNORMAL_EVENT_NOT_FOUND',
+        message: '异常事件不存在',
+      });
+    }
+    return { item: 转换为机构异常事件(事件) };
+  },
+);
+
+app.post(
+  '/api/tenant/abnormal-events/read-all',
+  { preHandler: 要求角色('tenant_admin') },
+  async (request) => {
+    if (request.body?.confirmed !== true) {
+      throw new 业务错误(400, 'CONFIRMATION_REQUIRED', '全部标为已读需要二次确认', {
+        confirmed: '请确认将全部未读异常事件标为已读',
+      });
+    }
+    const 阅读人 = 当前阅读人(request);
+    const 结果 = 存储.全部标记机构异常事件已读(request.当前用户.tenantId, 阅读人);
+    写入异常事件审计(request, 'tenant_admin.abnormal_event.read_all', null, {
+      eventIds: 结果.processedIds,
+      markedCount: 结果.markedCount,
+    });
+    return 结果;
+  },
+);
+
+app.post(
+  '/api/tenant/abnormal-events/read',
+  { preHandler: 要求角色('tenant_admin') },
+  async (request, reply) => {
+    const 编号列表 = 校验异常事件编号列表(request.body);
+    const 原事件列表 = 编号列表.map((编号) =>
+      存储.查询机构异常事件(request.当前用户.tenantId, 编号),
+    );
+    if (原事件列表.some((事件) => !事件)) {
+      return reply.code(404).send({
+        code: 'ABNORMAL_EVENT_NOT_FOUND',
+        message: '部分异常事件不存在',
+      });
+    }
+    const 结果 = 存储.标记机构异常事件已读(
+      request.当前用户.tenantId,
+      编号列表,
+      当前阅读人(request),
+    );
+    写入异常事件审计(request, 'tenant_admin.abnormal_event.batch_read', null, {
+      eventIds: 编号列表,
+      markedCount: 结果.markedCount,
+    });
+    return 结果;
+  },
+);
+
+app.post(
+  '/api/tenant/abnormal-events/:id/read',
+  { preHandler: 要求角色('tenant_admin') },
+  async (request, reply) => {
+    const 编号 = 校验异常事件编号(request.params.id);
+    const 原事件 = 存储.查询机构异常事件(request.当前用户.tenantId, 编号);
+    if (!原事件) {
+      return reply.code(404).send({
+        code: 'ABNORMAL_EVENT_NOT_FOUND',
+        message: '异常事件不存在',
+      });
+    }
+    const 结果 = 存储.标记机构异常事件已读(
+      request.当前用户.tenantId,
+      [编号],
+      当前阅读人(request),
+    );
+    const 更新后 = 存储.查询机构异常事件(request.当前用户.tenantId, 编号);
+    写入异常事件审计(request, 'tenant_admin.abnormal_event.read', 更新后, {
+      eventId: 编号,
+      ruleCode: 更新后.rule_code,
+      markedCount: 结果.markedCount,
+    });
+    return {
+      item: 转换为机构异常事件(更新后),
+      markedCount: 结果.markedCount,
+    };
+  },
+);
+
+app.patch(
+  '/api/tenant/abnormal-events/:id/remark',
+  { preHandler: 要求角色('tenant_admin') },
+  async (request, reply) => {
+    const 编号 = 校验异常事件编号(request.params.id);
+    const 原事件 = 存储.查询机构异常事件(request.当前用户.tenantId, 编号);
+    if (!原事件) {
+      return reply.code(404).send({
+        code: 'ABNORMAL_EVENT_NOT_FOUND',
+        message: '异常事件不存在',
+      });
+    }
+    const 备注 = 校验异常事件备注输入(request.body);
+    const 更新后 = 存储.更新机构异常事件备注(
+      request.当前用户.tenantId,
+      编号,
+      备注,
+      当前阅读人(request),
+    );
+    if (!更新后) {
+      return reply.code(404).send({
+        code: 'ABNORMAL_EVENT_NOT_FOUND',
+        message: '异常事件不存在',
+      });
+    }
+    写入异常事件审计(request, 'tenant_admin.abnormal_event.remark_updated', 更新后, {
+      eventId: 编号,
+      ruleCode: 更新后.rule_code,
+      before: 原事件.remark ?? '',
+      after: 备注,
+    });
+    return { item: 转换为机构异常事件(更新后) };
   },
 );
 

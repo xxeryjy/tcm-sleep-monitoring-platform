@@ -1,0 +1,833 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue';
+import {
+  ApiError,
+  全部标记机构异常事件已读,
+  批量标记机构异常事件已读,
+  更新机构异常事件备注,
+  标记机构异常事件已读,
+  获取机构异常事件列表,
+  获取机构异常事件详情,
+  获取机构患者详情,
+  获取机构工作区,
+} from '../api';
+import { 当前用户 } from '../auth';
+import type {
+  AbnormalEventItem,
+  AbnormalEventRuleOption,
+  AbnormalEventSort,
+  AbnormalEventStatusFilter,
+  AbnormalEventSummary,
+  TenantPatient,
+  TenantWorkspaceResponse,
+} from '../types';
+
+const 工作区 = ref<TenantWorkspaceResponse | null>(null);
+const 事件列表 = ref<AbnormalEventItem[]>([]);
+const 规则选项 = ref<AbnormalEventRuleOption[]>([]);
+const 汇总 = ref<AbnormalEventSummary>({ total: 0, unread: 0, read: 0 });
+const 分页 = ref({ page: 1, pageSize: 10, total: 0, totalPages: 1 });
+const 当前Tab = ref<AbnormalEventStatusFilter>('unread');
+const 关键词 = ref('');
+const 规则编号 = ref('');
+const 开始日期 = ref('');
+const 结束日期 = ref('');
+const 排序 = ref<AbnormalEventSort>('latest');
+const 每页数量 = ref(10);
+const 当前页码 = ref(1);
+const 选中编号 = ref<number[]>([]);
+const 正在加载 = ref(true);
+const 加载错误 = ref('');
+const 无权限 = ref(false);
+const 操作错误 = ref('');
+const 操作提示 = ref('');
+const 事件详情 = ref<AbnormalEventItem | null>(null);
+const 备注输入 = ref('');
+const 正在保存备注 = ref(false);
+const 正在标读 = ref(false);
+const 全部确认 = ref(false);
+const 正在全部标读 = ref(false);
+const 患者抽屉 = ref<TenantPatient | null>(null);
+const 患者快照 = ref<AbnormalEventItem | null>(null);
+const 患者抽屉加载 = ref(false);
+const 患者抽屉错误 = ref('');
+const 患者抽屉提示 = ref('');
+const 是机构管理员 = computed(() => 当前用户.value?.role === 'tenant_admin');
+const 页码文本 = computed(() => `第 ${分页.value.page} / ${分页.value.totalPages} 页`);
+const 当前页全部选中 = computed(
+  () =>
+    事件列表.value.length > 0 &&
+    事件列表.value.every((事件) => 选中编号.value.includes(事件.id)),
+);
+const 免责声明 = '监测数据仅供参考，不作为临床诊断依据';
+
+function 错误文本(错误: unknown, 默认文本: string) {
+  return 错误 instanceof ApiError ? 错误.message : 默认文本;
+}
+
+function 显示时间(时间: string | null) {
+  if (!时间) return '—';
+  return 时间.slice(0, 16).replace('T', ' ');
+}
+
+function 应用列表结果(结果: Awaited<ReturnType<typeof 获取机构异常事件列表>>) {
+  事件列表.value = 结果.items;
+  规则选项.value = 结果.ruleOptions;
+  汇总.value = 结果.summary;
+  分页.value = {
+    page: 结果.page,
+    pageSize: 结果.pageSize,
+    total: 结果.total,
+    totalPages: 结果.totalPages,
+  };
+  当前页码.value = 结果.page;
+  选中编号.value = [];
+}
+
+function 当前筛选() {
+  return {
+    status: 当前Tab.value,
+    keyword: 关键词.value.trim(),
+    ruleCode: 规则编号.value,
+    startDate: 开始日期.value,
+    endDate: 结束日期.value,
+    sort: 排序.value,
+    page: 当前页码.value,
+    pageSize: 每页数量.value,
+  };
+}
+
+async function 读取列表(重置页码 = false) {
+  if (重置页码) 当前页码.value = 1;
+  const 结果 = await 获取机构异常事件列表(当前筛选());
+  应用列表结果(结果);
+}
+
+async function 加载页面() {
+  正在加载.value = true;
+  加载错误.value = '';
+  无权限.value = false;
+  try {
+    const [工作区数据, 列表结果] = await Promise.all([
+      获取机构工作区(),
+      获取机构异常事件列表(当前筛选()),
+    ]);
+    工作区.value = 工作区数据;
+    应用列表结果(列表结果);
+  } catch (错误) {
+    if (错误 instanceof ApiError && 错误.status === 403) {
+      无权限.value = true;
+    } else {
+      加载错误.value = 错误文本(错误, '异常事件页面加载失败，请稍后重试');
+    }
+  } finally {
+    正在加载.value = false;
+  }
+}
+
+async function 执行列表查询(动作: () => Promise<void>, 默认错误: string) {
+  操作错误.value = '';
+  try {
+    await 动作();
+  } catch (错误) {
+    if (错误 instanceof ApiError && 错误.status === 403) {
+      无权限.value = true;
+    } else {
+      操作错误.value = 错误文本(错误, 默认错误);
+    }
+  }
+}
+
+async function 切换Tab(Tab: AbnormalEventStatusFilter) {
+  if (当前Tab.value === Tab) return;
+  当前Tab.value = Tab;
+  操作提示.value = '';
+  await 执行列表查询(() => 读取列表(true), '异常事件列表加载失败，请稍后重试');
+}
+
+async function 查询事件() {
+  操作提示.value = '';
+  await 执行列表查询(() => 读取列表(true), '异常事件查询失败，请稍后重试');
+}
+
+async function 重置筛选() {
+  关键词.value = '';
+  规则编号.value = '';
+  开始日期.value = '';
+  结束日期.value = '';
+  排序.value = 'latest';
+  每页数量.value = 10;
+  操作提示.value = '';
+  await 执行列表查询(() => 读取列表(true), '重置筛选失败，请稍后重试');
+}
+
+async function 翻页(方向: -1 | 1) {
+  const 目标页码 = 分页.value.page + 方向;
+  if (目标页码 < 1 || 目标页码 > 分页.value.totalPages) return;
+  当前页码.value = 目标页码;
+  await 执行列表查询(() => 读取列表(), '异常事件翻页失败，请稍后重试');
+}
+
+function 全选当前页() {
+  if (当前页全部选中.value) {
+    选中编号.value = [];
+    return;
+  }
+  选中编号.value = 事件列表.value.map((事件) => 事件.id);
+}
+
+function 切换勾选(编号: number) {
+  if (选中编号.value.includes(编号)) {
+    选中编号.value = 选中编号.value.filter((项) => 项 !== 编号);
+    return;
+  }
+  选中编号.value = [...选中编号.value, 编号];
+}
+
+async function 打开事件详情(事件: AbnormalEventItem) {
+  操作错误.value = '';
+  try {
+    const 结果 = await 获取机构异常事件详情(事件.id);
+    事件详情.value = 结果.item;
+    备注输入.value = 结果.item.remark;
+  } catch (错误) {
+    操作错误.value = 错误文本(错误, '异常事件详情加载失败，请稍后重试');
+  }
+}
+
+function 关闭事件详情() {
+  事件详情.value = null;
+  备注输入.value = '';
+}
+
+async function 加载患者资料(患者编号: number | null, 快照: AbnormalEventItem | null) {
+  患者快照.value = 快照;
+  患者抽屉.value = null;
+  患者抽屉错误.value = '';
+  患者抽屉提示.value = '';
+  if (患者编号 === null) {
+    患者抽屉提示.value = '患者档案已删除，仅保留历史事件快照';
+    return;
+  }
+  患者抽屉加载.value = true;
+  try {
+    const 结果 = await 获取机构患者详情(患者编号);
+    患者抽屉.value = 结果.item;
+  } catch (错误) {
+    患者抽屉错误.value = 错误文本(错误, '患者资料加载失败，请稍后重试');
+  } finally {
+    患者抽屉加载.value = false;
+  }
+}
+
+function 打开患者抽屉(患者编号: number | null, 快照: AbnormalEventItem | null = null) {
+  void 加载患者资料(患者编号, 快照 ?? 事件详情.value);
+}
+
+function 重新加载患者资料() {
+  const 编号 = 患者快照.value?.patientId ?? null;
+  void 加载患者资料(编号, 患者快照.value);
+}
+
+function 关闭患者抽屉() {
+  患者抽屉.value = null;
+  患者快照.value = null;
+  患者抽屉错误.value = '';
+  患者抽屉提示.value = '';
+}
+
+async function 标为已读(事件: AbnormalEventItem) {
+  if (!是机构管理员.value || 事件.isRead || 正在标读.value) return;
+  正在标读.value = true;
+  操作错误.value = '';
+  操作提示.value = '';
+  try {
+    const 结果 = await 标记机构异常事件已读(事件.id);
+    if (事件详情.value?.id === 事件.id && 结果.item) {
+      事件详情.value = 结果.item;
+      备注输入.value = 结果.item.remark;
+    }
+    操作提示.value = `事件 ${事件.ruleCode} 已标为已读`;
+    await 读取列表();
+  } catch (错误) {
+    操作错误.value = 错误文本(错误, '异常事件标读失败，请稍后重试');
+  } finally {
+    正在标读.value = false;
+  }
+}
+
+async function 批量标为已读() {
+  if (!是机构管理员.value || !选中编号.value.length) return;
+  正在标读.value = true;
+  操作错误.value = '';
+  操作提示.value = '';
+  try {
+    const 结果 = await 批量标记机构异常事件已读([...选中编号.value]);
+    操作提示.value = `已标为已读 ${结果.markedCount} 条异常事件`;
+    await 读取列表();
+  } catch (错误) {
+    操作错误.value = 错误文本(错误, '批量标读失败，请稍后重试');
+  } finally {
+    正在标读.value = false;
+  }
+}
+
+async function 确认全部标为已读() {
+  if (!是机构管理员.value || 正在全部标读.value) return;
+  正在全部标读.value = true;
+  操作错误.value = '';
+  操作提示.value = '';
+  try {
+    const 结果 = await 全部标记机构异常事件已读();
+    全部确认.value = false;
+    操作提示.value = `已全部标为已读，共 ${结果.markedCount} 条`;
+    await 读取列表();
+  } catch (错误) {
+    操作错误.value = 错误文本(错误, '全部标读失败，请稍后重试');
+  } finally {
+    正在全部标读.value = false;
+  }
+}
+
+async function 保存备注() {
+  if (!是机构管理员.value || !事件详情.value || 正在保存备注.value) return;
+  正在保存备注.value = true;
+  操作错误.value = '';
+  操作提示.value = '';
+  try {
+    const 结果 = await 更新机构异常事件备注(事件详情.value.id, 备注输入.value.trim());
+    事件详情.value = 结果.item;
+    备注输入.value = 结果.item.remark;
+    操作提示.value = '事件备注已保存';
+    await 读取列表();
+  } catch (错误) {
+    操作错误.value = 错误文本(错误, '事件备注保存失败，请稍后重试');
+  } finally {
+    正在保存备注.value = false;
+  }
+}
+
+onMounted(加载页面);
+</script>
+
+<template>
+  <div class="app-shell tenant-shell">
+    <header class="topbar">
+      <div class="brand" aria-label="机构品牌">
+        <img
+          v-if="工作区"
+          class="tenant-brand-logo"
+          :src="工作区.tenant.logoUrl"
+          :alt="`${工作区.tenant.shortName} Logo`"
+        />
+        <span v-else class="brand-seal" aria-hidden="true">机</span>
+        <span class="brand-copy">
+          <strong>{{ 工作区 ? `${工作区.tenant.shortName}睡眠监护` : '机构睡眠监护' }}</strong>
+          <small>机构管理端</small>
+        </span>
+      </div>
+
+      <nav class="main-nav" aria-label="机构主导航">
+        <RouterLink to="/tenant">机构工作台</RouterLink>
+        <RouterLink to="/tenant/devices">设备管理</RouterLink>
+        <RouterLink to="/tenant/patients">患者管理</RouterLink>
+        <RouterLink to="/tenant/abnormal-events">异常事件</RouterLink>
+        <RouterLink v-if="是机构管理员" to="/tenant/accounts">账号管理</RouterLink>
+      </nav>
+
+      <div class="account-chip" aria-label="当前登录账号">
+        <span class="account-mark" aria-hidden="true">{{ 是机构管理员 ? '机' : '只' }}</span>
+        <span>{{ 当前用户?.mobile || 当前用户?.username || '' }}</span>
+        <span v-if="!是机构管理员" class="read-only-chip">只读账号</span>
+      </div>
+    </header>
+
+    <main class="workspace tenant-workspace">
+      <div v-if="正在加载" class="panel state-box">正在加载异常事件…</div>
+
+      <div v-else-if="无权限" class="panel state-box">
+        <div class="alert alert-error" role="alert">没有访问异常事件的权限</div>
+      </div>
+
+      <div v-else-if="加载错误" class="panel state-box">
+        <div class="alert alert-error" role="alert">{{ 加载错误 }}</div>
+        <button class="button" type="button" @click="加载页面">重新加载</button>
+      </div>
+
+      <section v-else class="page-section">
+        <header class="page-heading">
+          <div>
+            <p class="eyebrow">异常查阅与留痕</p>
+            <h1>异常事件</h1>
+            <p class="helper-text">
+              异常事件由内部定时规则任务生成，不使用 Kafka 生成当前 5101～5114 事件。{{
+                是机构管理员
+                  ? '管理员可标读并维护事件备注，普通账号仅可查看。'
+                  : '当前账号仅可查看本机构异常事件与详情。'
+              }}
+            </p>
+          </div>
+        </header>
+
+        <div v-if="操作提示" class="alert alert-success patient-notice" role="status">
+          {{ 操作提示 }}
+        </div>
+        <div v-if="操作错误" class="alert alert-error patient-notice" role="alert">
+          {{ 操作错误 }}
+        </div>
+
+        <section class="panel abnormal-event-panel">
+          <div class="filter-tabs" role="tablist" aria-label="异常事件状态">
+            <button
+              type="button"
+              role="tab"
+              :aria-selected="当前Tab === 'unread'"
+              :class="{ active: 当前Tab === 'unread' }"
+              @click="切换Tab('unread')"
+            >
+              未读事件 {{ 汇总.unread }}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              :aria-selected="当前Tab === 'read'"
+              :class="{ active: 当前Tab === 'read' }"
+              @click="切换Tab('read')"
+            >
+              已读事件 {{ 汇总.read }}
+            </button>
+          </div>
+
+          <div class="patient-filters abnormal-event-filters" aria-label="异常事件筛选">
+            <div class="patient-filter-field">
+              <label for="abnormal-event-keyword">关键词</label>
+              <input id="abnormal-event-keyword" v-model="关键词" type="search" />
+            </div>
+            <div class="patient-filter-field">
+              <label for="abnormal-event-rule">异常类型</label>
+              <select id="abnormal-event-rule" v-model="规则编号">
+                <option value="">全部 14 类异常</option>
+                <option v-for="规则 in 规则选项" :key="规则.code" :value="规则.code">
+                  {{ 规则.code }} · {{ 规则.eventCode }} · {{ 规则.name }}
+                </option>
+              </select>
+            </div>
+            <div class="patient-filter-field">
+              <label for="abnormal-event-start">开始日期</label>
+              <input id="abnormal-event-start" v-model="开始日期" type="date" />
+            </div>
+            <div class="patient-filter-field">
+              <label for="abnormal-event-end">结束日期</label>
+              <input id="abnormal-event-end" v-model="结束日期" type="date" />
+            </div>
+            <div class="patient-filter-field">
+              <label for="abnormal-event-sort">排序</label>
+              <select id="abnormal-event-sort" v-model="排序">
+                <option value="latest">最新优先</option>
+                <option value="earliest">最早优先</option>
+              </select>
+            </div>
+            <div class="patient-filter-field">
+              <label for="abnormal-event-page-size">每页数量</label>
+              <select id="abnormal-event-page-size" v-model.number="每页数量">
+                <option :value="5">5</option>
+                <option :value="10">10</option>
+                <option :value="20">20</option>
+              </select>
+            </div>
+            <div class="patient-filter-actions">
+              <button class="button" type="button" @click="查询事件">查询</button>
+              <button class="button button-secondary" type="button" @click="重置筛选">重置筛选</button>
+            </div>
+          </div>
+
+          <div v-if="是机构管理员" class="abnormal-event-actions">
+            <button
+              class="button button-secondary"
+              type="button"
+              :disabled="!选中编号.length || 正在标读"
+              @click="批量标为已读"
+            >
+              批量标为已读
+            </button>
+            <button
+              class="button"
+              type="button"
+              :disabled="正在全部标读 || 汇总.unread === 0"
+              @click="全部确认 = true"
+            >
+              全部标为已读
+            </button>
+            <span class="helper-text">已选择 {{ 选中编号.length }} 条</span>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table abnormal-event-table" aria-label="异常事件列表">
+              <thead>
+                <tr>
+                  <th v-if="是机构管理员" scope="col" class="abnormal-event-checkbox-cell">
+                    <input
+                      type="checkbox"
+                      :checked="当前页全部选中"
+                      aria-label="全选当前页"
+                      @change="全选当前页"
+                    />
+                  </th>
+                  <th scope="col">状态</th>
+                  <th scope="col">异常规则</th>
+                  <th scope="col">患者</th>
+                  <th scope="col">发生时间</th>
+                  <th scope="col">评估日期</th>
+                  <th scope="col">设备</th>
+                  <th scope="col">阅读人</th>
+                  <th scope="col">事件备注</th>
+                  <th scope="col">操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="事件 in 事件列表" :key="事件.id">
+                  <td v-if="是机构管理员" class="abnormal-event-checkbox-cell">
+                    <input
+                      type="checkbox"
+                      :checked="选中编号.includes(事件.id)"
+                      :aria-label="`选择事件 ${事件.id}`"
+                      @change="切换勾选(事件.id)"
+                    />
+                  </td>
+                  <td>
+                    <span
+                      class="status-badge"
+                      :class="事件.isRead ? 'status-enabled' : 'status-disabled'"
+                    >
+                      {{ 事件.isRead ? '已读' : '未读' }}
+                    </span>
+                  </td>
+                  <td>
+                    <span class="strong-cell">{{ 事件.ruleCode }}</span>
+                    <span class="table-subtext">{{ 事件.eventCode }} · {{ 事件.ruleName }}</span>
+                  </td>
+                  <td>
+                    <button
+                      class="text-button"
+                      type="button"
+                      @click="打开患者抽屉(事件.patientId, 事件)"
+                    >
+                      {{ 事件.patientName }}
+                    </button>
+                    <span class="table-subtext">{{ 事件.patientMobile || '—' }}</span>
+                  </td>
+                  <td>{{ 显示时间(事件.occurTime) }}</td>
+                  <td>{{ 事件.evalDate }}</td>
+                  <td>
+                    <span>{{ 事件.deviceMac || '—' }}</span>
+                    <span class="table-subtext">{{ 事件.deviceName }}</span>
+                  </td>
+                  <td>{{ 事件.readByName || '—' }}</td>
+                  <td class="abnormal-event-remark-preview">{{ 事件.remark || '—' }}</td>
+                  <td class="abnormal-event-row-actions">
+                    <button class="text-button" type="button" @click="打开事件详情(事件)">
+                      查看详情
+                    </button>
+                    <button
+                      v-if="是机构管理员 && !事件.isRead"
+                      class="text-button"
+                      type="button"
+                      :disabled="正在标读"
+                      @click="标为已读(事件)"
+                    >
+                      标为已读
+                    </button>
+                  </td>
+                </tr>
+                <tr v-if="!事件列表.length">
+                  <td :colspan="是机构管理员 ? 10 : 9" class="empty-cell">
+                    暂无符合条件的{{ 当前Tab === 'unread' ? '未读' : '已读' }}异常事件
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="patient-pagination" aria-label="异常事件分页">
+            <span>{{ 页码文本 }}</span>
+            <button
+              class="button button-secondary"
+              type="button"
+              :disabled="分页.page <= 1"
+              @click="翻页(-1)"
+            >
+              上一页
+            </button>
+            <button
+              class="button button-secondary"
+              type="button"
+              :disabled="分页.page >= 分页.totalPages"
+              @click="翻页(1)"
+            >
+              下一页
+            </button>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <div v-if="事件详情" class="drawer-backdrop drawer-event-layer" @click.self="关闭事件详情">
+      <aside class="drawer-panel" role="dialog" aria-modal="true" aria-label="事件详情">
+        <header class="drawer-header">
+          <div>
+            <p class="eyebrow">
+              <span>{{ 事件详情.ruleCode }}</span> · <span>{{ 事件详情.eventCode }}</span>
+            </p>
+            <h2>事件详情</h2>
+          </div>
+          <button class="text-button" type="button" aria-label="关闭事件详情" @click="关闭事件详情">
+            关闭
+          </button>
+        </header>
+
+        <div class="drawer-body">
+          <div v-if="操作提示" class="alert alert-success" role="status">{{ 操作提示 }}</div>
+          <div v-if="操作错误" class="alert alert-error" role="alert">{{ 操作错误 }}</div>
+          <dl class="drawer-detail-list">
+            <div>
+              <dt>异常规则</dt>
+              <dd>
+                <span>{{ 事件详情.ruleCode }}</span> · <span>{{ 事件详情.eventCode }}</span> ·
+                {{ 事件详情.ruleName }}
+              </dd>
+            </div>
+            <div>
+              <dt>状态</dt>
+              <dd>{{ 事件详情.isRead ? '已读' : '未读' }}</dd>
+            </div>
+            <div>
+              <dt>患者</dt>
+              <dd>
+                <button
+                  class="text-button"
+                  type="button"
+                  @click="打开患者抽屉(事件详情.patientId, 事件详情)"
+                >
+                  {{ 事件详情.patientName }}
+                </button>
+              </dd>
+            </div>
+            <div>
+              <dt>手机号</dt>
+              <dd>{{ 事件详情.patientMobile || '—' }}</dd>
+            </div>
+            <div>
+              <dt>设备 MAC</dt>
+              <dd>{{ 事件详情.deviceMac || '—' }}</dd>
+            </div>
+            <div>
+              <dt>发生时间</dt>
+              <dd>{{ 显示时间(事件详情.occurTime) }}</dd>
+            </div>
+            <div>
+              <dt>评估日期</dt>
+              <dd>{{ 事件详情.evalDate }}</dd>
+            </div>
+            <div>
+              <dt>事件来源</dt>
+              <dd>内部定时规则任务（不使用 Kafka）</dd>
+            </div>
+            <div v-if="事件详情.readByName">
+              <dt>阅读留痕</dt>
+              <dd>{{ 事件详情.readByName }} · {{ 显示时间(事件详情.readAt) }}</dd>
+            </div>
+          </dl>
+
+          <section class="drawer-section">
+            <h3>事件描述</h3>
+            <p>{{ 事件详情.detail }}</p>
+          </section>
+
+          <section class="drawer-section">
+            <h3>可复核证据</h3>
+            <pre class="event-evidence-block">{{ JSON.stringify(事件详情.evidence, null, 2) }}</pre>
+          </section>
+
+          <section class="drawer-section">
+            <h3>事件备注</h3>
+            <template v-if="是机构管理员">
+              <label class="sr-only" for="abnormal-event-remark">事件备注</label>
+              <textarea
+                id="abnormal-event-remark"
+                v-model="备注输入"
+                rows="4"
+                maxlength="500"
+                placeholder="填写复核意见或随访安排"
+              ></textarea>
+              <div class="drawer-actions">
+                <button
+                  v-if="!事件详情.isRead"
+                  class="button button-secondary"
+                  type="button"
+                  :disabled="正在标读"
+                  @click="标为已读(事件详情)"
+                >
+                  标为已读
+                </button>
+                <button
+                  class="button"
+                  type="button"
+                  :disabled="正在保存备注"
+                  @click="保存备注"
+                >
+                  {{ 正在保存备注 ? '正在保存…' : '保存备注' }}
+                </button>
+              </div>
+            </template>
+            <p v-else>{{ 事件详情.remark || '暂无备注' }}</p>
+          </section>
+        </div>
+      </aside>
+    </div>
+
+    <div
+      v-if="患者抽屉 || 患者快照 || 患者抽屉加载 || 患者抽屉错误 || 患者抽屉提示"
+      class="drawer-backdrop patient-drawer-layer"
+      @click.self="关闭患者抽屉"
+    >
+      <aside class="drawer-panel" role="dialog" aria-modal="true" aria-label="患者资料">
+        <header class="drawer-header">
+          <div>
+            <p class="eyebrow">历史档案查阅</p>
+            <h2>患者资料</h2>
+          </div>
+          <button class="text-button" type="button" aria-label="关闭患者资料" @click="关闭患者抽屉">
+            关闭
+          </button>
+        </header>
+
+        <div class="drawer-body">
+          <div v-if="患者抽屉加载" class="state-box">正在加载患者资料…</div>
+          <template v-else-if="患者抽屉错误">
+            <div class="alert alert-error" role="alert">{{ 患者抽屉错误 }}</div>
+            <button class="button" type="button" @click="重新加载患者资料">重新加载患者资料</button>
+          </template>
+          <template v-else-if="患者抽屉">
+            <dl class="drawer-detail-list">
+              <div>
+                <dt>姓名</dt>
+                <dd>{{ 患者抽屉.name || '未填写姓名' }}</dd>
+              </div>
+              <div>
+                <dt>手机号</dt>
+                <dd>{{ 患者抽屉.mobile || '—' }}</dd>
+              </div>
+              <div>
+                <dt>档案状态</dt>
+                <dd>
+                  {{
+                    患者抽屉.isPlaceholder
+                      ? '空白占位'
+                      : 患者抽屉.deviceLinked
+                        ? '已绑定设备'
+                        : '历史解绑档案'
+                  }}
+                </dd>
+              </div>
+              <div>
+                <dt>关联设备</dt>
+                <dd>
+                  <template v-if="患者抽屉.device">
+                    <span class="strong-cell">{{ 患者抽屉.device.name }}</span>
+                    <span class="table-subtext">{{ 患者抽屉.device.mac }}</span>
+                  </template>
+                  <span v-else>未关联设备</span>
+                </dd>
+              </div>
+              <div>
+                <dt>患者备注</dt>
+                <dd>{{ 患者抽屉.remark || '—' }}</dd>
+              </div>
+              <div>
+                <dt>绑定时间</dt>
+                <dd>{{ 患者抽屉.boundAt ? 患者抽屉.boundAt.slice(0, 10) : '—' }}</dd>
+              </div>
+            </dl>
+            <section class="drawer-section">
+              <h3>患者标签</h3>
+              <div
+                v-if="患者抽屉.presetTags.length || 患者抽屉.customTags.length"
+                class="patient-tag-list"
+              >
+                <span
+                  v-for="标签 in 患者抽屉.presetTags"
+                  :key="`preset-${标签.id}`"
+                  class="tag-color-badge"
+                  :class="`tag-color-${标签.color}`"
+                >
+                  {{ 标签.name }}
+                </span>
+                <span
+                  v-for="名称 in 患者抽屉.customTags"
+                  :key="`custom-${名称}`"
+                  class="patient-custom-tag-chip"
+                >
+                  {{ 名称 }}
+                </span>
+              </div>
+              <p v-else>暂无标签</p>
+            </section>
+          </template>
+          <template v-else-if="患者快照">
+            <div class="alert alert-warning" role="status">{{ 患者抽屉提示 }}</div>
+            <dl class="drawer-detail-list">
+              <div>
+                <dt>患者快照</dt>
+                <dd>{{ 患者快照.patientName }}</dd>
+              </div>
+              <div>
+                <dt>手机号快照</dt>
+                <dd>{{ 患者快照.patientMobile || '—' }}</dd>
+              </div>
+              <div>
+                <dt>设备 MAC 快照</dt>
+                <dd>{{ 患者快照.deviceMac || '—' }}</dd>
+              </div>
+            </dl>
+          </template>
+        </div>
+      </aside>
+    </div>
+
+    <div v-if="全部确认" class="dialog-backdrop abnormal-event-confirm-layer">
+      <section
+        class="dialog-card"
+        role="dialog"
+        aria-modal="true"
+        aria-label="确认全部标为已读"
+      >
+        <p class="eyebrow">二次确认</p>
+        <h2>确认全部标为已读</h2>
+        <p>该操作会将本机构当前全部未读异常事件标为已读，并记录当前账号为阅读人。是否继续？</p>
+        <div class="dialog-actions">
+          <button
+            class="button button-secondary"
+            type="button"
+            :disabled="正在全部标读"
+            @click="全部确认 = false"
+          >
+            取消
+          </button>
+          <button
+            class="button"
+            type="button"
+            :disabled="正在全部标读"
+            @click="确认全部标为已读"
+          >
+            {{ 正在全部标读 ? '正在处理…' : '确认全部标为已读' }}
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <footer class="tenant-disclaimer" role="note">
+      <span aria-hidden="true">!</span>
+      {{ 免责声明 }}
+    </footer>
+  </div>
+</template>

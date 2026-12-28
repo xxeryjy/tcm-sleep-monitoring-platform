@@ -382,3 +382,79 @@ export interface AbnormalRuleUpdateResponse {
   item: AbnormalRule;
   summary: AbnormalRuleSummary;
 }
+
+export type AbnormalEventStatusFilter = 'unread' | 'read';
+export type AbnormalEventSort = 'latest' | 'earliest';
+
+export interface AbnormalEventRuleOption {
+  code: string;
+  eventCode: string;
+  name: string;
+}
+
+export interface AbnormalEventItem {
+  id: number;
+  tenantId: number;
+  patientId: number | null;
+  patientName: string;
+  patientMobile: string | null;
+  patientBoundAt: string | null;
+  deviceId: number | null;
+  tenantDeviceId: number | null;
+  deviceName: string;
+  deviceMac: string;
+  ruleCode: string;
+  eventCode: string;
+  ruleName: string;
+  hitStatus: string;
+  isRead: boolean;
+  evalDate: string;
+  occurTime: string;
+  detail: string;
+  evidence: Record<string, unknown> | null;
+  source: 'RULE_TASK';
+  readByUserId: number | null;
+  readByAccount: string | null;
+  readByName: string | null;
+  readAt: string | null;
+  remark: string;
+  remarkAuthor: string | null;
+  remarkUpdatedAt: string | null;
+}
+
+export interface AbnormalEventSummary {
+  total: number;
+  unread: number;
+  read: number;
+}
+
+export interface AbnormalEventFilters {
+  status?: AbnormalEventStatusFilter;
+  keyword?: string;
+  ruleCode?: string;
+  startDate?: string;
+  endDate?: string;
+  sort?: AbnormalEventSort;
+  page?: number;
+  pageSize?: number;
+}
+
+export interface AbnormalEventListResponse {
+  items: AbnormalEventItem[];
+  summary: AbnormalEventSummary;
+  ruleOptions: AbnormalEventRuleOption[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+export interface AbnormalEventResponse {
+  item: AbnormalEventItem;
+}
+
+export interface AbnormalEventReadResponse {
+  item?: AbnormalEventItem;
+  markedCount: number;
+  processedIds?: number[];
+}

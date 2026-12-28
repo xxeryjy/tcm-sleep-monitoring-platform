@@ -45,6 +45,7 @@ onMounted(加载工作区);
         <RouterLink to="/tenant">机构工作台</RouterLink>
         <RouterLink to="/tenant/devices">设备管理</RouterLink>
         <RouterLink to="/tenant/patients">患者管理</RouterLink>
+        <RouterLink to="/tenant/abnormal-events">异常事件</RouterLink>
         <RouterLink to="/tenant/accounts">账号管理</RouterLink>
       </nav>
 

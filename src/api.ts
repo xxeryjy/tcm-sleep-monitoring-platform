@@ -33,6 +33,10 @@ import type {
   PresetTagInput,
   PresetTagListResponse,
   PresetTagResponse,
+  AbnormalEventFilters,
+  AbnormalEventListResponse,
+  AbnormalEventResponse,
+  AbnormalEventReadResponse,
 } from './types';
 
 export class ApiError extends Error {
@@ -419,6 +423,62 @@ export function 更新机构异常规则(机构编号: number, 规则编号: str
       body: JSON.stringify({ enabled }),
     },
   );
+}
+
+export function 获取机构患者详情(编号: number) {
+  return 请求<TenantPatientResponse>(`/api/tenant/patients/${编号}`);
+}
+
+function 构造异常事件查询(筛选: AbnormalEventFilters = {}) {
+  const 参数 = new URLSearchParams();
+  if (筛选.status) 参数.set('status', 筛选.status);
+  if (筛选.keyword) 参数.set('keyword', 筛选.keyword);
+  if (筛选.ruleCode) 参数.set('ruleCode', 筛选.ruleCode);
+  if (筛选.startDate) 参数.set('startDate', 筛选.startDate);
+  if (筛选.endDate) 参数.set('endDate', 筛选.endDate);
+  if (筛选.sort) 参数.set('sort', 筛选.sort);
+  if (筛选.page) 参数.set('page', String(筛选.page));
+  if (筛选.pageSize) 参数.set('pageSize', String(筛选.pageSize));
+  const 查询 = 参数.toString();
+  return 查询 ? `?${查询}` : '';
+}
+
+export function 获取机构异常事件列表(筛选?: AbnormalEventFilters) {
+  return 请求<AbnormalEventListResponse>(`/api/tenant/abnormal-events${构造异常事件查询(筛选)}`);
+}
+
+export function 获取机构异常事件详情(编号: number) {
+  return 请求<AbnormalEventResponse>(`/api/tenant/abnormal-events/${编号}`);
+}
+
+export function 标记机构异常事件已读(编号: number) {
+  return 请求<AbnormalEventReadResponse>(`/api/tenant/abnormal-events/${编号}/read`, {
+    method: 'POST',
+  });
+}
+
+export function 批量标记机构异常事件已读(ids: number[]) {
+  return 请求<AbnormalEventReadResponse>('/api/tenant/abnormal-events/read', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids }),
+  });
+}
+
+export function 全部标记机构异常事件已读() {
+  return 请求<AbnormalEventReadResponse>('/api/tenant/abnormal-events/read-all', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ confirmed: true }),
+  });
+}
+
+export function 更新机构异常事件备注(编号: number, remark: string) {
+  return 请求<AbnormalEventResponse>(`/api/tenant/abnormal-events/${编号}/remark`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ remark }),
+  });
 }
 
 export function 获取审计记录() {
