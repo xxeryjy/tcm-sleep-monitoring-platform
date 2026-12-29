@@ -218,7 +218,8 @@ try {
   await 平台页.getByRole('heading', { name: '平台管理端登录', exact: true }).waitFor();
   const 登录标题样式 = await 读取控件样式(平台页.getByRole('heading', { name: '平台管理端登录' }));
   const 登录输入样式 = await 读取控件样式(平台页.getByLabel('账号'));
-  assert.doesNotMatch(登录标题样式.fontFamily, /KaiTi|STKaiti/i, '登录页标题不得使用书法字体');
+  assert.equal(登录标题样式.fontFamily, '"Microsoft YaHei", sans-serif', '登录页标题应使用微软雅黑');
+  assert.equal(登录输入样式.fontFamily, 登录标题样式.fontFamily, '登录页输入框与标题应使用相同字体');
   assert.ok(!(await 平台页.locator('body').innerText()).includes('和济堂'), '未登录时不得显示机构专属品牌');
 
   await 页面登录(平台页, 'admin', 'admin123');
@@ -244,8 +245,9 @@ try {
   const 平台标题样式 = await 读取控件样式(平台页.getByRole('heading', { name: '机构管理', exact: true }));
   const 平台主按钮样式 = await 读取控件样式(平台页.getByRole('link', { name: '新建机构', exact: true }).first());
   const 平台状态标签样式 = await 读取控件样式(平台页.locator('.status-badge').first());
-  assert.doesNotMatch(平台标题样式.fontFamily, /KaiTi|STKaiti/i, '平台页面标题不得使用书法字体');
-  assert.equal(平台标题样式.fontFamily, 登录标题样式.fontFamily, '统一设计系统应共用同一标题字体');
+  assert.equal(平台标题样式.fontFamily, 登录标题样式.fontFamily, '平台端标题应使用微软雅黑');
+  assert.equal(平台主按钮样式.fontFamily, 平台标题样式.fontFamily, '平台端按钮与标题应使用相同字体');
+  assert.equal(平台状态标签样式.fontFamily, 平台标题样式.fontFamily, '平台端状态标签与标题应使用相同字体');
 
   // 退出登录：取消保持会话，确认立即失效并返回登录页。
   await 平台页.getByRole('button', { name: '退出登录', exact: true }).click();
@@ -369,11 +371,13 @@ try {
   const 机构主按钮样式 = await 读取控件样式(机构页.getByRole('button', { name: '创建普通账号', exact: true }));
   const 机构筛选输入样式 = await 读取控件样式(机构页.getByLabel('关键词'));
   const 机构状态标签样式 = await 读取控件样式(机构页.locator('.status-badge').first());
-  assert.doesNotMatch(机构标题样式.fontFamily, /KaiTi|STKaiti/i, '机构页面标题不得使用书法字体');
-  assert.equal(机构标题样式.fontFamily, 平台标题样式.fontFamily, '双端标题字体必须统一');
-  assert.equal(机构主按钮样式.backgroundColor, 平台主按钮样式.backgroundColor, '双端主按钮颜色必须统一');
+  assert.equal(机构标题样式.fontFamily, 平台标题样式.fontFamily, '机构端标题应使用微软雅黑');
+  assert.equal(机构主按钮样式.fontFamily, 机构标题样式.fontFamily, '机构端按钮与标题应使用相同字体');
+  assert.equal(机构筛选输入样式.fontFamily, 机构标题样式.fontFamily, '机构端输入框与标题应使用相同字体');
+  assert.equal(机构状态标签样式.fontFamily, 机构标题样式.fontFamily, '机构端状态标签与标题应使用相同字体');
+  assert.equal(机构主按钮样式.backgroundColor, 平台主按钮样式.backgroundColor, '双端应使用同一青黛主按钮');
   assert.equal(机构主按钮样式.borderRadius, 平台主按钮样式.borderRadius, '双端主按钮圆角必须统一');
-  assert.equal(机构状态标签样式.borderRadius, 平台状态标签样式.borderRadius, '双端状态标签圆角必须统一');
+  assert.equal(机构状态标签样式.borderRadius, 平台状态标签样式.borderRadius, '双端应使用同一台账标签圆角');
   assert.equal(机构筛选输入样式.borderRadius, 登录输入样式.borderRadius, '输入控件圆角必须统一');
 
   await 机构页.setViewportSize({ width: 900, height: 768 });

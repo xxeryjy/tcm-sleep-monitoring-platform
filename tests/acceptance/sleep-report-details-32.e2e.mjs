@@ -360,6 +360,14 @@ try {
   assert.equal(await 周按钮.getAttribute('aria-pressed'), 'false');
 
   await 管理员页面.getByRole('region', { name: '睡眠评分', exact: true }).getByText('91', { exact: true }).waitFor();
+  for (const 定位器 of [
+    管理员页面.getByRole('heading', { level: 1, name: '睡眠报告详情', exact: true }),
+    身份区.getByText('A1:B2:C3:D4:E5:F6', { exact: true }),
+    管理员页面.getByRole('region', { name: '睡眠评分', exact: true }).getByText('91', { exact: true }),
+  ]) {
+    const 字体 = await 定位器.evaluate((元素) => 元素.ownerDocument.defaultView.getComputedStyle(元素).fontFamily);
+    assert.equal(字体, '"Microsoft YaHei", sans-serif', '睡眠报告标题、设备编号和评分应使用微软雅黑');
+  }
   await 管理员页面.getByText('优', { exact: true }).first().waitFor();
   await 管理员页面.getByText('离床事件 2 次', { exact: true }).first().waitFor();
   await 管理员页面.getByText('翻身事件 3 次', { exact: true }).first().waitFor();

@@ -195,12 +195,12 @@ function 校验旧视觉清理() {
     }
   }
 
-  if (/STKaiti|KaiTi|FangSong|SimSun/iu.test(样式文本)) {
-    发现.push('styles.css 仍包含旧书法字体规则');
+  if (!/--font-family-base\s*:\s*"Microsoft YaHei",\s*sans-serif\s*;/u.test(样式文本)) {
+    发现.push('styles.css 的全局字体应为微软雅黑');
   }
-  for (const 匹配 of 样式文本.matchAll(/font-family\s*:\s*([^;]+);/gu)) {
+  for (const 匹配 of 样式文本.matchAll(/\bfont-family\s*:\s*([^;]+);/gu)) {
     const 值 = 匹配[1].trim();
-    if (!/^var\(--font-family-(?:base|heading|mono)\)$/u.test(值)) {
+    if (值 !== 'var(--font-family-base)' && 值 !== 'inherit') {
       发现.push(`styles.css 存在未统一到字体令牌的规则：font-family: ${值}`);
     }
   }

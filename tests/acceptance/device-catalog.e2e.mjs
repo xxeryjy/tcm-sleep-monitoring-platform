@@ -341,7 +341,22 @@ try {
   await 运营页面.goto('/devices');
   await 运营页面.getByRole('heading', { name: '设备目录', exact: true }).waitFor();
   const 未归属行 = 运营页面.getByRole('row', { name: /A1B2C3D4E5F6/ });
+  const 导入控件 = 运营页面.getByLabel('导入设备清单', { exact: true });
+  for (const [定位器, 伪元素] of [
+    [运营页面.getByRole('heading', { name: '导入设备清单', exact: true }), null],
+    [运营页面.getByRole('heading', { name: '设备清单与占用机构', exact: true }), null],
+    [未归属行.getByRole('cell', { name: 'A1B2C3D4E5F6', exact: true }), null],
+    [导入控件, '::file-selector-button'],
+  ]) {
+    const 字体 = await 定位器.evaluate((元素, 目标) => 元素.ownerDocument.defaultView.getComputedStyle(元素, 目标).fontFamily, 伪元素);
+    assert.equal(字体, '"Microsoft YaHei", sans-serif', '设备目录标题、MAC 地址和文件选择按钮应使用微软雅黑');
+  }
   await 未归属行.getByText('未被机构导入', { exact: true }).waitFor();
+  const 表头在首屏 = await 运营页面.getByRole('columnheader', { name: 'MAC', exact: true }).evaluate((元素) => {
+    const { top, bottom } = 元素.getBoundingClientRect();
+    return top >= 0 && bottom <= 元素.ownerDocument.defaultView.innerHeight;
+  });
+  assert.equal(表头在首屏, true, '设备目录首次打开时应能在首屏看到设备表头，无需滚动越过标题');
   assert.equal(
     await 运营页面.getByRole('button', { name: /删除/ }).count(),
     0,

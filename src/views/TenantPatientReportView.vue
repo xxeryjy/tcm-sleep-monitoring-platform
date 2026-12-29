@@ -16,7 +16,7 @@ import type {
 } from '../types';
 
 const 阶段名称 = ['清醒', '快速眼动', '浅睡', '深睡'];
-const 阶段颜色 = ['#c98a38', '#7b68a6', '#4a8f83', '#245c50'];
+const 阶段颜色 = ['#b6864a', '#7d93a8', '#4e6e88', '#20364f'];
 
 const 路由 = useRoute();
 const 导航 = useRouter();
@@ -108,6 +108,15 @@ const 心率均值文本 = computed(() => {
 const 呼吸均值文本 = computed(() => {
   const 均值 = 当前日报告.value?.respiratory.mean;
   return Number.isFinite(均值) ? `${(均值 as number).toFixed(1)} 次/分` : '—';
+});
+const 夜脉时间刻度 = computed(() => {
+  const 报告 = 当前日报告.value;
+  if (!报告 || 报告.sleepStartMs === null || 报告.sleepEndMs === null || 报告.sleepEndMs <= 报告.sleepStartMs) {
+    return [];
+  }
+  return [0, 0.25, 0.5, 0.75, 1].map((比例) =>
+    上海时钟(报告.sleepStartMs! + (报告.sleepEndMs! - 报告.sleepStartMs!) * 比例),
+  );
 });
 
 function 错误文本(错误: unknown, 默认文本: string) {
@@ -350,7 +359,7 @@ watch(患者编号, 初始化);
     </div>
   </div>
 
-  <section v-else-if="患者" class="page-section sleep-report-page">
+  <section v-else-if="患者" class="page-section sleep-report-page sleep-report-page--night-ledger">
     <header class="page-heading sleep-report-heading">
       <div>
         <p class="eyebrow">患者档案 · 只读睡眠报告</p>
@@ -409,6 +418,7 @@ watch(患者编号, 初始化);
     <div v-if="!报告响应 && !报告不可用提示 && !操作错误" class="panel state-box" role="status">正在读取睡眠报告…</div>
 
     <template v-else-if="报告响应?.available && 当前视图 === 'day' && 当前日报告">
+      <div class="report-day-ledger">
       <div class="report-day-top">
         <section class="panel report-score-card" aria-label="睡眠评分">
           <p class="eyebrow">单夜总览</p>
@@ -471,6 +481,9 @@ watch(患者编号, 初始化);
                 :title="分段.title"
               ></span>
             </div>
+            <div v-if="夜脉时间刻度.length" class="report-time-ticks" aria-hidden="true">
+              <span v-for="刻度 in 夜脉时间刻度" :key="刻度">{{ 刻度 }}</span>
+            </div>
             <div class="sleep-stage-rows">
               <div v-for="(名称, 索引) in 阶段名称" :key="名称" class="sleep-stage-row">
                 <span class="sleep-stage-name"><i :style="{ background: 阶段颜色[索引] }"></i>{{ 名称 }}</span>
@@ -498,17 +511,30 @@ watch(患者编号, 初始化);
             <span><i class="trace-respiratory"></i>呼吸率 <small>右轴 次/分</small></span>
           </div>
           <div v-if="心率图.paths.length || 呼吸图.paths.length" class="report-trace-chart">
-            <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="夜间心率与呼吸率趋势曲线">
-              <g class="report-trace-heart">
-                <path v-for="(路径, 索引) in 心率图.paths" :key="`heart-${索引}`" :d="路径" />
-              </g>
-              <g class="report-trace-respiratory">
-                <path v-for="(路径, 索引) in 呼吸图.paths" :key="`resp-${索引}`" :d="路径" />
-              </g>
-            </svg>
-            <div class="report-trace-axis">
-              <span>心率 {{ 心率图.最低 }}–{{ 心率图.最高 }} 次/分</span>
-              <span>呼吸 {{ 呼吸图.最低 }}-{{ 呼吸图.最高 }} 次/分</span>
+            <div v-if="心率图.paths.length" class="report-trace-lane report-trace-lane--heart">
+              <div class="report-trace-lane-head">
+                <span>心率 <small>次/分</small></span>
+                <strong>{{ 心率图.最低 }}–{{ 心率图.最高 }}</strong>
+              </div>
+              <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="夜间心率趋势曲线">
+                <g class="report-trace-heart">
+                  <path v-for="(路径, 索引) in 心率图.paths" :key="`heart-${索引}`" :d="路径" />
+                </g>
+              </svg>
+            </div>
+            <div v-if="呼吸图.paths.length" class="report-trace-lane report-trace-lane--respiratory">
+              <div class="report-trace-lane-head">
+                <span>呼吸率 <small>次/分</small></span>
+                <strong>{{ 呼吸图.最低 }}–{{ 呼吸图.最高 }}</strong>
+              </div>
+              <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="夜间呼吸率趋势曲线">
+                <g class="report-trace-respiratory">
+                  <path v-for="(路径, 索引) in 呼吸图.paths" :key="`resp-${索引}`" :d="路径" />
+                </g>
+              </svg>
+            </div>
+            <div v-if="夜脉时间刻度.length" class="report-time-ticks report-time-ticks--trace" aria-hidden="true">
+              <span v-for="刻度 in 夜脉时间刻度" :key="刻度">{{ 刻度 }}</span>
             </div>
           </div>
           <div v-if="!当前日报告.heartRate.mean" class="report-inline-empty">心率暂无采样</div>
@@ -563,6 +589,7 @@ watch(患者编号, 初始化);
           </div>
         </div>
       </section>
+      </div>
     </template>
 
     <template v-else-if="报告响应?.available && (当前视图 === 'week' || 当前视图 === 'month') && 报告响应.summary">
@@ -603,6 +630,10 @@ watch(患者编号, 初始化);
             </div>
             <span>{{ 报告响应.rangeStart }} 至 {{ 报告响应.rangeEnd }}</span>
           </header>
+          <div class="report-period-legend" aria-hidden="true">
+            <span><i class="period-legend-bar"></i>睡眠时长</span>
+            <span><i class="period-legend-line"></i>评分</span>
+          </div>
           <svg class="report-period-svg" viewBox="0 0 100 40" preserveAspectRatio="none" role="img" aria-label="周期评分与睡眠时长趋势">
             <line x1="10" y1="37" x2="98" y2="37" class="report-trend-axis-line" />
             <rect
@@ -614,7 +645,11 @@ watch(患者编号, 初始化);
             <polyline class="report-score-line" :points="趋势评分折线" />
           </svg>
           <div class="report-trend-labels">
-            <span v-for="报告 in 趋势报告" :key="`label-${报告.date}`">{{ 报告.date.slice(5) }}</span>
+            <span
+              v-for="(报告, 索引) in 趋势报告"
+              :key="`label-${报告.date}`"
+              :class="{ 'is-sparse': 趋势报告.length > 14 && 索引 % 5 !== 0 && 索引 !== 趋势报告.length - 1 }"
+            >{{ 报告.date.slice(5) }}</span>
           </div>
         </section>
 

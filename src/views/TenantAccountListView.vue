@@ -31,7 +31,7 @@ onMounted(加载工作区);
         <button class="button" type="button" @click="加载工作区">重新加载</button>
       </div>
 
-      <section v-else-if="工作区" class="page-section">
+      <section v-else-if="工作区" class="page-section tenant-account-page">
         <header class="page-heading">
           <div>
             <p class="eyebrow">机构账号治理</p>

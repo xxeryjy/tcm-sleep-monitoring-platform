@@ -228,7 +228,10 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="unified-shell" :class="{ 'sidebar-collapsed': 侧栏收起 }">
+  <div
+    class="unified-shell"
+    :class="{ 'sidebar-collapsed': 侧栏收起, 'shell--night-ledger-platform': !是机构端, 'shell--night-ledger-tenant': 是机构端 }"
+  >
     <aside class="app-sidebar" aria-label="侧栏导航">
       <div class="sidebar-brand" aria-label="侧栏品牌">
         <template v-if="是机构端">
@@ -245,7 +248,9 @@ onBeforeUnmount(() => {
           </span>
         </template>
         <template v-else>
-          <span class="sidebar-seal" aria-hidden="true">中</span>
+          <span class="sidebar-brand-mark" aria-hidden="true">
+            <i></i><i></i><i></i><i></i>
+          </span>
           <span class="sidebar-brand-copy">
             <strong>睡眠监护平台</strong>
             <small>平台管理端</small>
