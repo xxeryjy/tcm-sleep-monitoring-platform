@@ -8,6 +8,7 @@ import {
   获取机构患者详情,
 } from '../api';
 import { 当前用户 } from '../auth';
+import PatientProfileDrawer from '../components/PatientProfileDrawer.vue';
 import type {
   ExternalOnlineStatus,
   TenantDevice,
@@ -32,6 +33,8 @@ const 患者抽屉 = ref<TenantPatient | null>(null);
 const 患者抽屉加载 = ref(false);
 const 患者抽屉错误 = ref('');
 const 是机构管理员 = computed(() => 当前用户.value?.role === 'tenant_admin');
+const 设备在线状态不可用 = computed(() => 概览.value?.externalData.status === 'unavailable');
+const 今日报告状态不可用 = computed(() => 概览.value?.reportData.status === 'unavailable');
 
 const 当前趋势 = computed(() =>
   概览.value ? 概览.value.trend.slice(-趋势天数.value) : [],
@@ -172,11 +175,17 @@ onMounted(加载工作台);
 </script>
 
 <template>
-      <div v-if="正在加载" class="panel state-box">正在加载机构工作区…</div>
+      <div v-if="正在加载" class="panel state-box workbench-state-panel" role="status" aria-live="polite">
+        <span class="loading-indicator" aria-hidden="true"></span>
+        <strong>正在加载机构工作区…</strong>
+        <span class="helper-text">正在汇总本机构设备、日报与异常运行状态</span>
+      </div>
 
-      <div v-else-if="加载错误" class="panel state-box">
+      <div v-else-if="加载错误" class="panel state-box workbench-state-panel">
+        <div class="empty-mark" aria-hidden="true">!</div>
         <div class="alert alert-error" role="alert">{{ 加载错误 }}</div>
-        <button class="button" type="button" @click="加载工作台">重新加载</button>
+        <p class="helper-text">未显示任何正常零值，请确认服务恢复后重试。</p>
+        <button class="button button-primary" type="button" @click="加载工作台">重新加载</button>
       </div>
 
       <section v-else-if="工作区 && 概览" class="page-section workbench-page">
@@ -219,24 +228,50 @@ onMounted(加载工作台);
 
         <section class="workbench-kpis" aria-label="工作台指标">
           <button class="panel workbench-kpi workbench-kpi-action" type="button" @click="打开设备清单">
-            <span class="workbench-kpi-label">设备总数</span>
+            <span class="workbench-kpi-topline">
+              <span class="workbench-kpi-label">设备总数</span>
+              <span class="workbench-kpi-arrow" aria-hidden="true">查看</span>
+            </span>
             <span class="workbench-kpi-value">{{ 概览.summary.deviceTotal }}<small>台</small></span>
+            <span class="workbench-kpi-hint">查看本机构完整设备清单</span>
           </button>
           <button class="panel workbench-kpi workbench-kpi-action" type="button" @click="打开设备清单">
-            <span class="workbench-kpi-label">在线设备</span>
-            <span class="workbench-kpi-value">{{ 概览.summary.onlineDevices }}<small>台</small></span>
+            <span class="workbench-kpi-topline">
+              <span class="workbench-kpi-label">在线设备</span>
+              <span class="workbench-kpi-arrow" aria-hidden="true">查看</span>
+            </span>
+            <span class="workbench-kpi-value">
+              <template v-if="设备在线状态不可用">--</template>
+              <template v-else>{{ 概览.summary.onlineDevices }}<small>台</small></template>
+            </span>
+            <span class="workbench-kpi-hint">
+              {{ 设备在线状态不可用 ? '外部设备数据不可用，暂不显示零值' : '在线状态来自外部设备绑定契约' }}
+            </span>
           </button>
           <RouterLink class="panel workbench-kpi workbench-kpi-link" to="/tenant/patients">
-            <span class="workbench-kpi-label">今日睡眠报告</span>
-            <span class="workbench-kpi-value">{{ 概览.summary.todaySleepReports }}<small>份</small></span>
+            <span class="workbench-kpi-topline">
+              <span class="workbench-kpi-label">今日睡眠报告</span>
+              <span class="workbench-kpi-arrow" aria-hidden="true">前往</span>
+            </span>
+            <span class="workbench-kpi-value">
+              <template v-if="今日报告状态不可用">--</template>
+              <template v-else>{{ 概览.summary.todaySleepReports }}<small>份</small></template>
+            </span>
+            <span class="workbench-kpi-hint">
+              {{ 今日报告状态不可用 ? '外部日报不可用，请查看顶部告警' : '进入患者档案查看本机构患者' }}
+            </span>
           </RouterLink>
           <RouterLink
             class="panel workbench-kpi workbench-kpi-link"
             :class="{ 'workbench-kpi-alert': 概览.summary.unreadAbnormalEvents > 0 }"
             to="/tenant/abnormal-events?tab=unread"
           >
-            <span class="workbench-kpi-label">待查阅异常</span>
+            <span class="workbench-kpi-topline">
+              <span class="workbench-kpi-label">待查阅异常</span>
+              <span class="workbench-kpi-arrow" aria-hidden="true">处理</span>
+            </span>
             <span class="workbench-kpi-value">{{ 概览.summary.unreadAbnormalEvents }}<small>条</small></span>
+            <span class="workbench-kpi-hint">进入异常事件列表并定位未读事件</span>
           </RouterLink>
         </section>
 
@@ -489,91 +524,11 @@ onMounted(加载工作台);
         </template>
       </section>
     </div>
-
-    <div
+    <PatientProfileDrawer
       v-if="患者抽屉可见"
-      class="drawer-backdrop workbench-patient-layer"
-      @click.self="关闭患者资料"
-    >
-      <aside class="drawer-panel" role="dialog" aria-modal="true" aria-label="患者资料">
-        <header class="drawer-header">
-          <div>
-            <p class="eyebrow">历史档案查阅</p>
-            <h2>患者资料</h2>
-          </div>
-          <button
-            class="text-button"
-            type="button"
-            aria-label="关闭患者资料"
-            @click="关闭患者资料"
-          >
-            关闭
-          </button>
-        </header>
-        <div class="drawer-body">
-          <div v-if="患者抽屉加载" class="state-box">正在加载患者资料…</div>
-          <template v-else-if="患者抽屉错误">
-            <div class="alert alert-error" role="alert">{{ 患者抽屉错误 }}</div>
-          </template>
-          <template v-else-if="患者抽屉">
-            <dl class="drawer-detail-list">
-              <div>
-                <dt>姓名</dt>
-                <dd>{{ 患者抽屉.name || '未填写姓名' }}</dd>
-              </div>
-              <div>
-                <dt>手机号</dt>
-                <dd>{{ 患者抽屉.mobile || '—' }}</dd>
-              </div>
-              <div>
-                <dt>档案状态</dt>
-                <dd>
-                  {{
-                    患者抽屉.isPlaceholder
-                      ? '空白占位'
-                      : 患者抽屉.deviceLinked
-                        ? '已绑定设备'
-                        : '历史解绑档案'
-                  }}
-                </dd>
-              </div>
-              <div>
-                <dt>关联设备</dt>
-                <dd>
-                  <template v-if="患者抽屉.device">
-                    <span class="strong-cell">{{ 患者抽屉.device.name }}</span>
-                    <span class="table-subtext">{{ 患者抽屉.device.mac }}</span>
-                  </template>
-                  <span v-else>未关联设备</span>
-                </dd>
-              </div>
-              <div>
-                <dt>患者备注</dt>
-                <dd>{{ 患者抽屉.remark || '—' }}</dd>
-              </div>
-            </dl>
-            <section v-if="患者抽屉.presetTags.length || 患者抽屉.customTags.length" class="drawer-section">
-              <h3>患者标签</h3>
-              <div class="patient-tag-list">
-                <span
-                  v-for="标签 in 患者抽屉.presetTags"
-                  :key="`preset-${标签.id}`"
-                  class="tag-color-badge"
-                  :class="`tag-color-${标签.color}`"
-                >
-                  {{ 标签.name }}
-                </span>
-                <span
-                  v-for="名称 in 患者抽屉.customTags"
-                  :key="`custom-${名称}`"
-                  class="patient-custom-tag-chip"
-                >
-                  {{ 名称 }}
-                </span>
-              </div>
-            </section>
-          </template>
-        </div>
-      </aside>
-    </div>
+      :patient="患者抽屉"
+      :loading="患者抽屉加载"
+      :error="患者抽屉错误"
+      @close="关闭患者资料"
+    />
 </template>

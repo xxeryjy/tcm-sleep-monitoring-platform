@@ -3373,3 +3373,497 @@ h3,
     grid-template-columns: 1fr;
   }
 }
+
+/* Ticket 29：机构工作台与设备管理统一重做 */
+.loading-indicator {
+  width: 28px;
+  height: 28px;
+  display: inline-block;
+  border: 3px solid rgba(36, 92, 80, 0.16);
+  border-top-color: var(--color-primary);
+  border-radius: 50%;
+  animation: ticket29-spin 0.8s linear infinite;
+}
+
+@keyframes ticket29-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.workbench-state-panel {
+  gap: 12px;
+  color: var(--ink);
+}
+
+.workbench-state-panel .helper-text {
+  max-width: 520px;
+  margin: 0;
+}
+
+.workbench-kpis {
+  gap: 18px;
+  margin-bottom: 22px;
+}
+
+.workbench-kpi {
+  min-width: 0;
+  min-height: 158px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 11px;
+  padding: 19px 20px;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  text-align: left;
+  text-decoration: none;
+}
+
+.workbench-kpi-action,
+.workbench-kpi-link {
+  appearance: none;
+  cursor: pointer;
+}
+
+.workbench-kpi-topline {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.workbench-kpi-label {
+  color: var(--muted);
+  font-size: 0.84rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+
+.workbench-kpi-arrow {
+  padding: 4px 8px;
+  border-radius: var(--radius-pill);
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+
+.workbench-kpi-value {
+  color: var(--ink);
+  font-size: clamp(2rem, 3.3vw, 2.65rem);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.workbench-kpi-hint {
+  color: var(--muted);
+  font-size: 0.76rem;
+  line-height: 1.55;
+}
+
+.workbench-dialog-layer .workbench-device-dialog {
+  width: min(100%, 1060px);
+  max-height: calc(100dvh - 32px);
+  padding: 22px 24px 24px;
+  overflow-y: auto;
+}
+
+.workbench-device-dialog .drawer-header,
+.workbench-dialog-heading {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.workbench-device-dialog .table-wrap {
+  padding: 0;
+  overflow-x: visible;
+}
+
+.workbench-dialog-table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+}
+
+.workbench-dialog-table th,
+.workbench-dialog-table td {
+  padding: 12px 10px;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
+
+.workbench-dialog-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #f8f4eb;
+}
+
+.workbench-dialog-table th:nth-child(1),
+.workbench-dialog-table td:nth-child(1) {
+  width: 20%;
+}
+
+.workbench-dialog-table th:nth-child(2),
+.workbench-dialog-table td:nth-child(2) {
+  width: 18%;
+}
+
+.workbench-dialog-table th:nth-child(3),
+.workbench-dialog-table td:nth-child(3) {
+  width: 13%;
+}
+
+.workbench-dialog-table th:nth-child(4),
+.workbench-dialog-table td:nth-child(4) {
+  width: 13%;
+}
+
+.workbench-dialog-table th:nth-child(5),
+.workbench-dialog-table td:nth-child(5) {
+  width: 18%;
+}
+
+.workbench-dialog-table th:nth-child(6),
+.workbench-dialog-table td:nth-child(6) {
+  width: 18%;
+}
+
+.workbench-device-pagination {
+  flex-wrap: wrap;
+  padding-top: 2px;
+}
+
+.workbench-device-pagination .button {
+  min-width: 88px;
+}
+
+.patient-profile-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: min(100%, 560px);
+  outline: none;
+}
+
+.patient-profile-drawer .drawer-body {
+  padding-top: 0;
+}
+
+.patient-profile-identity {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 13px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background:
+    linear-gradient(135deg, rgba(36, 92, 80, 0.08), transparent 62%),
+    var(--color-surface-muted);
+}
+
+.patient-profile-avatar {
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border-radius: 15px;
+  color: #fff;
+  background: var(--color-primary);
+  font-weight: 800;
+}
+
+.patient-profile-identity h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 1.05rem;
+}
+
+.patient-profile-identity p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.patient-profile-remark {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.patient-drawer-state {
+  min-height: 220px;
+}
+
+.device-management-page {
+  display: grid;
+  gap: 20px;
+}
+
+.device-page-heading {
+  align-items: center;
+  margin-bottom: 0;
+}
+
+.device-page-heading > div {
+  min-width: 0;
+}
+
+.device-summary-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.device-summary-card {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: baseline;
+  gap: 7px;
+  padding: 18px 20px;
+}
+
+.device-summary-card span {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.device-summary-card strong {
+  color: var(--ink);
+  font-size: 1.9rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.device-summary-card small {
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.device-summary-card.device-summary-online {
+  border-color: rgba(36, 92, 80, 0.35);
+  background:
+    linear-gradient(145deg, rgba(36, 92, 80, 0.1), transparent 65%),
+    var(--paper);
+}
+
+.device-feedback-stack {
+  display: grid;
+  gap: 10px;
+}
+
+.device-feedback-stack:empty {
+  display: none;
+}
+
+.device-import-card {
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) minmax(380px, 1.08fr);
+  align-items: center;
+  gap: 24px;
+  padding: 22px;
+}
+
+.device-import-copy h2 {
+  margin: 4px 0 8px;
+  font-size: 1.35rem;
+}
+
+.device-import-copy .helper-text {
+  margin: 0;
+}
+
+.device-import-rules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 13px;
+}
+
+.device-import-rules span {
+  padding: 5px 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  color: var(--muted);
+  background: var(--color-surface-muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.device-import-card .device-import-controls {
+  align-items: end;
+}
+
+.device-import-card .device-import-file {
+  min-width: 0;
+}
+
+.device-import-card .device-import-file input {
+  min-height: var(--control-height);
+  padding: 8px 10px;
+  border-color: var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--paper);
+}
+
+.device-list-panel {
+  padding: 0;
+  overflow: hidden;
+}
+
+.device-list-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 20px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(248, 244, 235, 0.56);
+}
+
+.device-list-heading h2 {
+  margin: 4px 0 6px;
+  font-size: 1.35rem;
+}
+
+.device-list-heading .helper-text {
+  margin: 0;
+}
+
+.device-list-heading .device-table-toolbar {
+  flex: 0 0 auto;
+  padding: 0;
+}
+
+.device-asset-table {
+  width: 100%;
+  min-width: 1040px;
+  table-layout: fixed;
+}
+
+.device-asset-table th,
+.device-asset-table td {
+  padding: 13px 10px;
+  overflow-wrap: anywhere;
+  vertical-align: middle;
+}
+
+.device-asset-table th:nth-child(1) {
+  width: 12%;
+}
+
+.device-asset-table th:nth-child(2) {
+  width: 8%;
+}
+
+.device-asset-table th:nth-child(3) {
+  width: 13%;
+}
+
+.device-asset-table th:nth-child(4) {
+  width: 10%;
+}
+
+.device-asset-table th:nth-child(5) {
+  width: 13%;
+}
+
+.device-asset-table th:nth-child(6) {
+  width: 9%;
+}
+
+.device-asset-table th:nth-child(7) {
+  width: 15%;
+}
+
+.device-asset-table th:nth-child(8) {
+  width: 10%;
+}
+
+.device-asset-table th:nth-child(9) {
+  width: 10%;
+}
+
+.device-mac-cell {
+  white-space: nowrap;
+}
+
+.device-name-cell,
+.device-time-cell {
+  overflow-wrap: anywhere;
+}
+
+.device-empty-cell {
+  min-height: 110px;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 6px;
+}
+
+.device-empty-cell strong {
+  color: var(--ink);
+}
+
+@media (max-width: 1180px) {
+  .workbench-kpis,
+  .device-summary-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .device-import-card {
+    grid-template-columns: 1fr;
+  }
+
+  .device-list-heading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .device-list-heading .device-table-toolbar {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 680px) {
+  .workbench-kpis,
+  .device-summary-strip {
+    grid-template-columns: 1fr;
+  }
+
+  .device-import-card .device-import-controls {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .device-import-card .device-import-controls .button {
+    width: 100%;
+  }
+
+  .device-list-heading .device-table-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .device-list-heading .device-table-toolbar select {
+    width: 100%;
+  }
+
+  .patient-profile-identity {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .patient-profile-identity .status-badge {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
