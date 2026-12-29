@@ -11,6 +11,7 @@ import { 创建数据存储, 校验密码 } from './database.js';
 import { 异常规则目录, 查询异常规则定义 } from './abnormalRules.js';
 import { 读取外部绑定契约, 转换最后在线时间 } from './externalBindings.js';
 import { 读取日报契约, 转换上海日期, 选择绑定后最新日报 } from './appDayReports.js';
+import { 解析自然日, 计算周期区间, 构建周期汇总 } from './appDayReportDetails.js';
 import { 启动规则任务调度器 } from './sleepRuleTask.js';
 
 const 项目根目录 = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -1995,6 +1996,63 @@ app.get(
         available: false,
         reportData: 日报状态,
       });
+    }
+
+    const 原始周月参数 = request.query?.period;
+    const 原始日期参数 = request.query?.date;
+    if (原始周月参数 !== undefined || 原始日期参数 !== undefined) {
+      const period = String(原始周月参数 ?? 'day').trim() || 'day';
+      if (!['day', 'week', 'month'].includes(period)) {
+        return reply.code(400).send({
+          code: 'REPORT_PERIOD_INVALID',
+          message: '报告周期必须为 day、week 或 month',
+        });
+      }
+      const 指定日期 = String(原始日期参数 ?? '').trim();
+      const 解析日期 = 指定日期 ? 解析自然日(指定日期) : null;
+      if (指定日期 && !解析日期) {
+        return reply.code(400).send({
+          code: 'REPORT_DATE_INVALID',
+          message: '报告日期格式必须为有效的 YYYY-MM-DD',
+        });
+      }
+      const 可读报告 = (日报契约.reportsByMac.get(患者.linked_device_mac) ?? [])
+        .filter((日报) => 日报.date >= 绑定日期)
+        .sort((左, 右) => 右.date.localeCompare(左.date) || 右.id - 左.id);
+      const anchorDate = 解析日期 || 可读报告[0]?.date || 转换上海日期(new Date().toISOString());
+      const { start, end } = 计算周期区间(period, anchorDate);
+      const 报告列表 = [...可读报告]
+        .filter((日报) => 日报.date >= start && 日报.date <= end)
+        .sort((左, 右) => 左.date.localeCompare(右.date) || 左.id - 右.id);
+      const 周期汇总 = period === 'day' ? null : 构建周期汇总(报告列表);
+      if (!报告列表.length) {
+        return {
+          patientId: 编号,
+          available: false,
+          reason: 'NO_REPORT',
+          message: period === 'day' ? '该日暂无睡眠记录' : '该周期暂无睡眠记录',
+          period,
+          anchorDate,
+          rangeStart: start,
+          rangeEnd: end,
+          reports: [],
+          summary: null,
+          reportData: 日报状态,
+        };
+      }
+      return {
+        patientId: 编号,
+        available: true,
+        reason: null,
+        message: null,
+        period,
+        anchorDate,
+        rangeStart: start,
+        rangeEnd: end,
+        reports: 报告列表,
+        summary: 周期汇总,
+        reportData: 日报状态,
+      };
     }
 
     const 最新日报 = 选择绑定后最新日报(

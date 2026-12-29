@@ -307,7 +307,7 @@ try {
   assert.equal(await 甲入口.isDisabled(), false, '有日报时报告入口应可用');
   await 甲入口.click();
   await 页面.waitForURL((地址) => 地址.pathname === `/tenant/patients/${甲患者编号}/report`);
-  await 页面.getByRole('heading', { name: '睡眠报告', exact: true }).waitFor();
+  await 页面.getByRole('heading', { name: '睡眠报告详情', exact: true }).waitFor();
   await 页面.getByRole('button', { name: '返回患者列表', exact: true }).click();
   await 页面.waitForURL((地址) => 地址.pathname === '/tenant/patients');
   await 页面.getByRole('heading', { name: '患者档案', exact: true }).waitFor();

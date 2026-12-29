@@ -29,6 +29,8 @@ import type {
   TenantPatientResponse,
   PlatformPatientDeleteResponse,
   PatientReportEntryResponse,
+  PatientSleepReportResponse,
+  SleepReportPeriod,
   AbnormalRuleListResponse,
   AbnormalRuleUpdateResponse,
   PresetTagDeleteResponse,
@@ -307,6 +309,17 @@ export function 获取机构患者列表(筛选?: TenantPatientFilters) {
 
 export function 获取患者最新日报(编号: number) {
   return 请求<PatientReportEntryResponse>(`/api/tenant/patients/${编号}/report`);
+}
+
+export function 获取患者睡眠报告(
+  编号: number,
+  查询: { period: SleepReportPeriod; date?: string },
+) {
+  const 参数 = new URLSearchParams({ period: 查询.period });
+  if (查询.date) 参数.set('date', 查询.date);
+  return 请求<PatientSleepReportResponse>(
+    `/api/tenant/patients/${编号}/report?${参数.toString()}`,
+  );
 }
 export function 更新机构患者(编号: number, 输入: { name?: string; remark?: string }) {
   return 请求<TenantPatientResponse>(`/api/tenant/patients/${编号}`, {

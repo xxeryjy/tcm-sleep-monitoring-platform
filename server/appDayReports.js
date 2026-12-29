@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
+import { 规范化日报详情 } from './appDayReportDetails.js';
 
 const 默认失败提示 = '外部日报数据暂时不可用，请稍后重试';
 const 请求超时毫秒 = 2_500;
@@ -37,8 +38,12 @@ function 解析日报日期(原值) {
 }
 
 function 解析评分(原值) {
-  const 数值 = Number(原值);
-  if (原值 === null || 原值 === undefined || 原值 === '' || !Number.isFinite(数值)) {
+  const 候选 =
+    原值 && typeof 原值 === 'object' && !Array.isArray(原值)
+      ? 原值.score ?? 原值.sleepScore ?? 原值.value
+      : 原值;
+  const 数值 = Number(候选);
+  if (候选 === null || 候选 === undefined || 候选 === '' || !Number.isFinite(数值)) {
     throw new Error('外部日报契约包含无效评分');
   }
   if (数值 < 0 || 数值 > 100) {
@@ -92,13 +97,17 @@ function 解析契约(原文) {
 
     const 日期 = 解析日报日期(记录.reportDate ?? 记录.report_date ?? 记录.date);
     const 编号 = Number(记录.id ?? 0);
-    const 日报 = {
+    const 评分 = 解析评分(
+      记录.score ?? 记录.sleepScore ?? 记录.sleep_score ?? 记录.evaluation,
+    );
+    const 基础日报 = {
       id: Number.isFinite(编号) ? 编号 : 0,
       mac,
       userId: 记录.userId ?? 记录.user_id ?? null,
       date: 日期,
-      score: 解析评分(记录.score ?? 记录.sleepScore ?? 记录.sleep_score),
+      score: 评分,
     };
+    const 日报 = 规范化日报详情(记录, 基础日报);
     const 键 = `${mac}|${日期}`;
     const 已有 = 按日报键去重.get(键);
     if (!已有 || 日报.id >= 已有.id) 按日报键去重.set(键, 日报);

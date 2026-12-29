@@ -372,6 +372,92 @@ export interface PatientReportEntryResponse {
   report: PatientSleepReport | null;
   reportData: ExternalDataState;
 }
+
+export type SleepReportPeriod = 'day' | 'week' | 'month';
+
+export interface SleepStageSegment {
+  stage: number;
+  startMs: number;
+  endMs: number;
+  offsetMinutes: number;
+  durationMinutes: number;
+}
+
+export interface SleepTracePoint {
+  atMs: number;
+  offsetMinutes: number;
+  value: number | null;
+}
+
+export interface SleepTraceMetric {
+  mean: number | null;
+  validMinutes: number;
+  coverage: number;
+  points: SleepTracePoint[];
+}
+
+export interface SleepNightEvent {
+  type: 'leave' | 'turn';
+  startMs: number;
+  endMs: number;
+  durationMinutes: number;
+}
+
+export interface SleepNightEvents {
+  leaveCount: number;
+  turnCount: number;
+  total: number;
+  exits: SleepNightEvent[];
+  turns: SleepNightEvent[];
+  apneaRisk: string;
+  sleepStress: number | null;
+  respiratoryQuality: number | null;
+}
+
+export interface PatientSleepReportDetail extends PatientSleepReport {
+  mac: string;
+  deviceId: string;
+  userId: number | null;
+  grade: '优' | '良' | '中' | '差' | '—';
+  goBedMs: number | null;
+  leaveBedMs: number | null;
+  sleepStartMs: number | null;
+  sleepEndMs: number | null;
+  inBedMinutes: number;
+  sleepMinutes: number;
+  wakeMinutes: number;
+  deepMinutes: number;
+  lightMinutes: number;
+  remMinutes: number;
+  sleepEfficiency: number | null;
+  stages: SleepStageSegment[];
+  stageDurations: number[];
+  heartRate: SleepTraceMetric;
+  respiratory: SleepTraceMetric;
+  nightEvents: SleepNightEvents;
+}
+
+export interface SleepReportPeriodSummary {
+  reportCount: number;
+  averageScore: number;
+  averageSleepMinutes: number;
+  averageDeepMinutes: number;
+  averageWakeCount: number;
+}
+
+export interface PatientSleepReportResponse {
+  patientId: number;
+  available: boolean;
+  reason: string | null;
+  message: string | null;
+  period: SleepReportPeriod;
+  anchorDate: string;
+  rangeStart: string;
+  rangeEnd: string;
+  reports: PatientSleepReportDetail[];
+  summary: SleepReportPeriodSummary | null;
+  reportData: ExternalDataState;
+}
 export interface PlatformPatientDeleteResponse {
   id: number;
   deleted: boolean;
