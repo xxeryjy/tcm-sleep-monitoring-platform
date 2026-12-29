@@ -73,6 +73,29 @@ onMounted(加载平台工作台);
     </div>
 
     <template v-else-if="概览">
+      <section class="platform-ops-overview" aria-label="平台工作台运营概览">
+        <div class="platform-ops-state">
+          <span class="platform-ops-kicker">运营状态</span>
+          <strong>{{ 概览.summary.institutions === 0 ? '零机构' : `${概览.summary.institutions} 家机构` }}</strong>
+          <small>{{ 概览.summary.deviceTotal === 0 ? '零设备' : `${概览.summary.deviceTotal} 台设备` }}</small>
+        </div>
+        <div class="platform-ops-state">
+          <span class="platform-ops-kicker">外部数据</span>
+          <strong>{{ 概览.degraded ? '外部数据降级' : '外部数据正常' }}</strong>
+          <small>{{ 概览.degraded ? '在线设备与在线率暂不可用' : `在线设备 ${概览.summary.onlineDevices} 台` }}</small>
+        </div>
+        <div class="platform-ops-state">
+          <span class="platform-ops-kicker">待处理</span>
+          <strong>待查阅异常 {{ 概览.summary.unreadAbnormalEvents }}</strong>
+          <small>近 7 日共 {{ 趋势合计 }} 条异常</small>
+        </div>
+        <div class="platform-ops-state">
+          <span class="platform-ops-kicker">监测覆盖</span>
+          <strong>有效在监 {{ 概览.summary.effectiveMonitoringPatients }} 人</strong>
+          <small>按机构隔离汇总</small>
+        </div>
+      </section>
+
       <div
         v-if="概览.degraded"
         class="alert alert-warning"

@@ -5493,3 +5493,375 @@ h3,
     display: none;
   }
 }
+
+/* Ticket 33：平台工作台与机构管理统一重做 */
+.platform-ops-overview {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background:
+    linear-gradient(120deg, rgba(36, 92, 80, 0.08), transparent 46%),
+    var(--paper);
+  box-shadow: var(--shadow-sm);
+}
+
+.platform-ops-state {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: rgba(255, 253, 249, 0.86);
+}
+
+.platform-ops-kicker {
+  color: var(--muted);
+  font-size: 0.67rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.platform-ops-state strong {
+  color: var(--ink);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.platform-ops-state small {
+  color: var(--muted);
+  font-size: 0.7rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.platform-ops-state:first-child {
+  border-color: rgba(36, 92, 80, 0.25);
+  background: var(--color-primary-soft);
+}
+
+.platform-ops-state:first-child strong {
+  color: var(--color-primary);
+}
+
+.platform-top-table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+}
+
+.platform-top-table th,
+.platform-top-table td {
+  padding: 10px 8px;
+  overflow-wrap: anywhere;
+  font-size: 0.78rem;
+}
+
+.platform-top-table th:nth-child(1) {
+  width: 6%;
+}
+
+.platform-top-table th:nth-child(2) {
+  width: 27%;
+}
+
+.platform-top-table th:nth-child(3) {
+  width: 9%;
+}
+
+.platform-top-table th:nth-child(4),
+.platform-top-table th:nth-child(5),
+.platform-top-table th:nth-child(6),
+.platform-top-table th:nth-child(7) {
+  width: 10%;
+}
+
+.platform-top-table th:nth-child(8) {
+  width: 18%;
+}
+
+.tenant-management-page {
+  display: grid;
+  gap: 18px;
+}
+
+.tenant-directory-summary {
+  margin-top: 0;
+}
+
+.tenant-directory-panel {
+  margin-top: 0;
+}
+
+.tenant-directory-wrap {
+  padding: 0 12px 10px;
+  overflow-x: auto;
+}
+
+.tenant-directory-table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+}
+
+.tenant-directory-table th,
+.tenant-directory-table td {
+  padding: 10px 8px;
+  overflow-wrap: anywhere;
+  vertical-align: middle;
+  font-size: 0.79rem;
+  line-height: 1.48;
+}
+
+.tenant-directory-table th {
+  font-size: 0.68rem;
+}
+
+.tenant-directory-table th:nth-child(1) {
+  width: 62px;
+}
+
+.tenant-directory-table th:nth-child(2) {
+  width: 27%;
+}
+
+.tenant-directory-table th:nth-child(3) {
+  width: 15%;
+}
+
+.tenant-directory-table th:nth-child(4) {
+  width: 13%;
+}
+
+.tenant-directory-table th:nth-child(5) {
+  width: 15%;
+}
+
+.tenant-directory-table th:nth-child(6) {
+  width: 10%;
+}
+
+.tenant-directory-table th:nth-child(7) {
+  width: 12%;
+}
+
+.tenant-directory-table .table-logo {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+}
+
+.tenant-name-cell {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.tenant-short-name-cell {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.tenant-create-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(270px, 0.65fr);
+  align-items: start;
+  gap: 18px;
+}
+
+.tenant-create-page > .page-heading {
+  grid-column: 1 / -1;
+  margin-bottom: 0;
+}
+
+.tenant-create-page > .form-panel {
+  margin: 0;
+}
+
+.tenant-brand-preview {
+  position: sticky;
+  top: 96px;
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 22px;
+  overflow: hidden;
+  background:
+    linear-gradient(145deg, rgba(36, 92, 80, 0.08), transparent 52%),
+    var(--paper);
+}
+
+.tenant-preview-logo {
+  width: 78px;
+  height: 78px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  color: var(--muted);
+  background: #fff;
+  box-shadow: var(--shadow-sm);
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.tenant-preview-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.tenant-brand-preview h2 {
+  max-width: 100%;
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+  font-size: 1.28rem;
+  line-height: 1.38;
+}
+
+.tenant-preview-short {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.tenant-preview-fields {
+  width: 100%;
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 0;
+}
+
+.tenant-preview-fields > div {
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(255, 253, 249, 0.84);
+}
+
+.tenant-preview-fields dt {
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+
+.tenant-preview-fields dd {
+  margin: 3px 0 0;
+  overflow-wrap: anywhere;
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+.tenant-detail-page {
+  display: grid;
+  gap: 18px;
+}
+
+.tenant-detail-page > .page-heading {
+  margin-bottom: 0;
+}
+
+.tenant-detail-page > .alert {
+  margin: 0;
+}
+
+.tenant-detail-overview {
+  margin-top: 0;
+}
+
+.tenant-detail-overview .detail-hero {
+  min-width: 0;
+}
+
+.tenant-detail-overview .detail-title {
+  min-width: 0;
+}
+
+.tenant-detail-overview .detail-title h2 {
+  overflow-wrap: anywhere;
+  line-height: 1.32;
+}
+
+.tenant-detail-overview .detail-grid dd {
+  overflow-wrap: anywhere;
+}
+
+.tenant-detail-page .tenant-admin-panel,
+.tenant-detail-page .tenant-account-panel {
+  margin-top: 0;
+}
+
+.tenant-detail-page .tenant-admin-heading h2 {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1100px) {
+  .platform-ops-overview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .tenant-create-page {
+    grid-template-columns: 1fr;
+  }
+
+  .tenant-brand-preview {
+    position: static;
+  }
+}
+
+@media (max-width: 900px) {
+  .tenant-directory-table th:nth-child(4),
+  .tenant-directory-table td:nth-child(4),
+  .tenant-directory-table th:nth-child(3),
+  .tenant-directory-table td:nth-child(3) {
+    display: none;
+  }
+
+  .tenant-directory-table th:nth-child(2) {
+    width: 38%;
+  }
+
+  .tenant-directory-table th:nth-child(5) {
+    width: 24%;
+  }
+
+  .tenant-directory-table th:nth-child(6) {
+    width: 14%;
+  }
+
+  .tenant-directory-table th:nth-child(7) {
+    width: 18%;
+  }
+
+  .tenant-detail-overview .detail-hero {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 680px) {
+  .platform-ops-overview,
+  .tenant-directory-summary {
+    grid-template-columns: 1fr;
+  }
+
+  .tenant-detail-overview .detail-logo-wrap {
+    width: 72px;
+    height: 72px;
+    flex-basis: 72px;
+  }
+
+  .tenant-detail-page .action-group {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}

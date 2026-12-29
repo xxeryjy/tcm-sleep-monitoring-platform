@@ -19,6 +19,7 @@ const 管理员字段错误 = ref('');
 const 管理员提交错误 = ref('');
 const 管理员创建成功 = ref(false);
 const 正在创建管理员 = ref(false);
+const 账号目录版本 = ref(0);
 const 是超级管理员 = computed(() => 当前用户.value?.role === 'super_admin');
 
 async function 加载资料() {
@@ -85,6 +86,7 @@ async function 提交创建管理员() {
     await 创建机构管理员(机构.value.id, 手机号);
     管理员手机号.value = '';
     管理员创建成功.value = true;
+    账号目录版本.value += 1;
   } catch (错误) {
     if (错误 instanceof ApiError) {
       管理员字段错误.value = 错误.fieldErrors?.mobile ?? '';
@@ -101,7 +103,7 @@ onMounted(加载资料);
 </script>
 
 <template>
-  <section class="page-section">
+  <section class="page-section tenant-detail-page">
     <header class="page-heading">
       <div>
         <p class="eyebrow">机构档案</p>
@@ -131,14 +133,14 @@ onMounted(加载资料);
       <RouterLink class="button" to="/tenants">返回机构列表</RouterLink>
     </div>
 
-    <article v-else-if="机构" class="panel detail-card">
+    <section v-else-if="机构" class="panel detail-card tenant-detail-overview" aria-label="机构详情概览">
       <header class="detail-hero">
         <div class="detail-logo-wrap">
           <img class="detail-logo" :src="机构.logoUrl" :alt="`${机构.shortName} Logo`" />
         </div>
         <div class="detail-title">
           <p class="eyebrow">机构全称</p>
-          <h2>{{ 机构.fullName }}</h2>
+          <h2 :title="机构.fullName">{{ 机构.fullName }}</h2>
           <span class="status-badge" :class="`status-${机构.status}`">
             {{ 机构.status === 'enabled' ? '启用' : '停用' }}
           </span>
@@ -167,7 +169,7 @@ onMounted(加载资料);
           <dd>{{ 机构.remark || '暂无备注' }}</dd>
         </div>
       </dl>
-    </article>
+    </section>
 
     <section
       v-if="是超级管理员 && 机构 && !正在加载"
@@ -237,6 +239,7 @@ onMounted(加载资料);
         </div>
       </header>
       <TenantAccountDirectory
+        :key="账号目录版本"
         mode="platform"
         :tenant-id="机构.id"
         :can-manage-platform="是超级管理员"

@@ -116,7 +116,7 @@ onBeforeUnmount(清除Logo预览);
 </script>
 
 <template>
-  <section class="page-section">
+  <section class="page-section tenant-create-page">
     <header class="page-heading">
       <div>
         <p class="eyebrow">机构开户</p>
@@ -254,5 +254,33 @@ onBeforeUnmount(清除Logo预览);
         </button>
       </footer>
     </form>
+
+    <section class="panel tenant-brand-preview" aria-label="机构品牌预览">
+      <div class="tenant-preview-logo">
+        <img v-if="Logo预览地址" :src="Logo预览地址" alt="机构 Logo 预览" />
+        <span v-else aria-hidden="true">Logo</span>
+      </div>
+      <p class="eyebrow">机构端品牌预览</p>
+      <h2 :title="表单.fullName || '机构全称'">{{ 表单.fullName || '机构全称' }}</h2>
+      <p class="tenant-preview-short">{{ 表单.shortName || '机构简称' }}</p>
+      <span class="status-badge" :class="`status-${表单.status}`">
+        {{ 表单.status === 'enabled' ? '启用' : '停用' }}
+      </span>
+      <dl class="tenant-preview-fields">
+        <div>
+          <dt>联系人</dt>
+          <dd>{{ 表单.contactName || '—' }}</dd>
+        </div>
+        <div>
+          <dt>联系电话</dt>
+          <dd>{{ 表单.contactMobile || '—' }}</dd>
+        </div>
+        <div>
+          <dt>品牌说明</dt>
+          <dd>{{ 表单.remark || '暂无备注' }}</dd>
+        </div>
+      </dl>
+      <p class="helper-text">Logo 与机构名称将用于机构端侧栏和登录后的品牌展示。</p>
+    </section>
   </section>
 </template>
