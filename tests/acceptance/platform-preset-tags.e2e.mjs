@@ -332,10 +332,16 @@ try {
     403,
     '运营人员仍不能启停机构',
   );
+  const 运营账号列表响应 = await 运营上下文.request.get(`${baseURL}/api/platform-users`);
+  assert.equal(运营账号列表响应.status(), 200, '运营人员只读查看平台账号');
+  const 运营账号列表 = await 运营账号列表响应.json();
+  assert.ok(Array.isArray(运营账号列表.items), '运营人员读取平台账号列表应返回 items');
   assert.equal(
-    (await 运营上下文.request.get(`${baseURL}/api/platform-users`)).status(),
+    (await 运营上下文.request.post(`${baseURL}/api/platform-users`, {
+      data: { mobile: '13700015099', role: 'platform_operator', status: 'enabled' },
+    })).status(),
     403,
-    '运营人员仍不能访问平台账号管理',
+    '运营人员不能新增平台账号',
   );
 
   // 6. 平台页面参考真实路径：查看模板、按机构查看、新增并编辑标签。
@@ -343,7 +349,7 @@ try {
   await 运营页面.goto('/preset-tags', { waitUntil: 'domcontentloaded' });
   await 运营页面.getByRole('heading', { name: '预设标签', exact: true }).waitFor();
   await 运营页面.getByRole('link', { name: '标签模板', exact: true }).waitFor();
-  assert.equal(await 运营页面.getByRole('link', { name: '平台账号', exact: true }).count(), 0);
+  assert.equal(await 运营页面.getByRole('link', { name: '平台账号', exact: true }).count(), 1);
   assert.equal(await 运营页面.getByRole('link', { name: '操作审计', exact: true }).count(), 0);
   assert.equal(await 运营页面.getByRole('link', { name: /异常规则/ }).count(), 0);
   const 模板表格 = 运营页面.getByRole('table', { name: '平台默认标签模板', exact: true });

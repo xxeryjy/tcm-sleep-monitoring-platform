@@ -281,7 +281,7 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="sidebar-account">
-        <span class="account-mark" aria-hidden="true">{{ 账号首字 }}</span>
+        <span class="sidebar-account-mark" aria-hidden="true">{{ 账号首字 }}</span>
         <span class="sidebar-account-copy">
           <strong>{{ 账号标识 }}</strong>
           <small>{{ 角色名称 }}</small>
@@ -325,7 +325,7 @@ onBeforeUnmount(() => {
 
         <div class="topbar-actions">
           <div class="shell-account" aria-label="当前登录账号">
-            <span class="account-mark" aria-hidden="true">{{ 账号首字 }}</span>
+            <span class="shell-account-mark" aria-hidden="true">{{ 账号首字 }}</span>
             <span class="shell-account-copy">
               <strong>{{ 账号标识 }}</strong>
               <small v-if="!是机构管理员 && 是机构端" class="read-only-chip">只读账号</small>

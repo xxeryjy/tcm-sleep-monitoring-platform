@@ -207,8 +207,21 @@ export async function 校验验收基线(根目录 = 仓库根目录) {
   const 重算摘要 = 统计实际结果(矩阵.cases);
   assert.deepEqual(矩阵.summary, 重算摘要, '矩阵摘要必须按标准状态与不适用排除规则重算一致');
   assert.equal(重算摘要.notApplicableCount, 3, '机构端代解绑不适用用例必须排除在质量门禁之外');
-  assert.equal(重算摘要.executedCaseCount, 0, 'Ticket 27 只校准基线，不得伪造执行结果');
-  assert.equal(重算摘要.gateStatus, '不可发版', '未执行校准基线时发版结论必须为不可发版');
+  assert.ok(
+    重算摘要.gateStatus === '可发版' || 重算摘要.gateStatus === '不可发版',
+    '矩阵发版结论必须使用标准值',
+  );
+  if (矩阵.finalAcceptance?.status === '完成') {
+    assert.equal(重算摘要.actualResultCounts['待执行'], 0, '最终验收完成后不得保留待执行用例');
+    assert.equal(重算摘要.blockedCount, 0, '最终验收完成后阻塞数必须为 0');
+    assert.equal(重算摘要.executionRate, 1, '最终验收完成后执行率必须为 100%');
+    assert.ok(重算摘要.passRate >= 0.8, '最终验收完成后通过率不得低于 80%');
+    assert.equal(重算摘要.p0FailedCount, 0, '最终验收完成后 P0 未通过数必须为 0');
+    assert.equal(重算摘要.gateStatus, '可发版', '最终验收完成时质量门禁必须通过');
+  } else {
+    assert.equal(重算摘要.executedCaseCount, 0, '最终验收前不得伪造执行结果');
+    assert.equal(重算摘要.gateStatus, '不可发版', '最终验收前发版结论必须为不可发版');
+  }
   return 重算摘要;
 }
 
