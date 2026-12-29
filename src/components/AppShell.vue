@@ -105,6 +105,11 @@ const 平台导航组 = computed<导航组[]>(() => {
         { label: '操作审计', to: '/audit-logs', 图标: '审' },
       ],
     });
+  } else {
+    分组.push({
+      title: '账号查看',
+      items: [{ label: '平台账号', to: '/platform-users', 图标: '号' }],
+    });
   }
   return 分组;
 });

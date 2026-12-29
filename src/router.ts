@@ -90,7 +90,7 @@ const 路由 = createRouter({
           path: 'platform-users',
           name: 'platform-users',
           component: PlatformAccountListView,
-          meta: { roles: ['super_admin'] },
+          meta: { roles: ['super_admin', 'platform_operator'] },
         },
         {
           path: 'platform-users/new',

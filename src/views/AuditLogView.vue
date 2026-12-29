@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { ApiError, 获取审计记录 } from '../api';
 import type { AuditLog, PlatformRole } from '../types';
 
@@ -15,6 +15,8 @@ const 状态名称: Record<string, string> = {
 const 记录列表 = ref<AuditLog[]>([]);
 const 正在加载 = ref(true);
 const 加载错误 = ref('');
+const 操作人数 = computed(() => new Set(记录列表.value.map((记录) => 记录.actorAccount)).size);
+const 操作类型数 = computed(() => new Set(记录列表.value.map((记录) => 记录.action)).size);
 
 function 角色文本(值: unknown) {
   return typeof 值 === 'string' ? 角色名称[值 as PlatformRole] ?? 值 : '未知角色';
@@ -59,7 +61,7 @@ function 变更内容(记录: AuditLog) {
     case 'tenant.status_changed':
       return `${状态文本(详情.beforeStatus)} → ${状态文本(详情.afterStatus)}`;
     default:
-      return '—';
+      return Object.keys(详情).length ? JSON.stringify(详情) : '—';
   }
 }
 
@@ -92,7 +94,7 @@ onMounted(加载记录);
 </script>
 
 <template>
-  <section class="page-section">
+  <section class="page-section audit-governance-page">
     <header class="page-heading">
       <div>
         <p class="eyebrow">平台操作留痕</p>
@@ -101,7 +103,25 @@ onMounted(加载记录);
       </div>
     </header>
 
-    <div class="panel">
+    <section class="governance-summary audit-summary" aria-label="操作审计概览">
+      <article class="governance-summary-card governance-summary-primary">
+        <span>审计记录</span>
+        <strong>审计记录 {{ 记录列表.length }}</strong>
+        <small>按操作时间倒序展示</small>
+      </article>
+      <article class="governance-summary-card">
+        <span>操作人</span>
+        <strong>操作人 {{ 操作人数 }}</strong>
+        <small>平台内部账号留痕</small>
+      </article>
+      <article class="governance-summary-card">
+        <span>操作类型</span>
+        <strong>操作类型 {{ 操作类型数 }}</strong>
+        <small>长内容安全换行展示</small>
+      </article>
+    </section>
+
+    <div class="panel governance-panel audit-panel">
       <div v-if="正在加载" class="state-box">正在加载操作审计…</div>
 
       <div v-else-if="加载错误" class="state-box">
@@ -115,8 +135,8 @@ onMounted(加载记录);
         <p>平台内部账号和角色操作发生后会记录在这里。</p>
       </div>
 
-      <div v-else class="table-wrap">
-        <table class="data-table audit-table" aria-label="操作审计记录">
+      <div v-else class="table-wrap audit-table-wrap">
+        <table class="data-table audit-table audit-governance-table" aria-label="操作审计记录">
           <thead>
             <tr>
               <th scope="col">操作时间</th>
@@ -133,9 +153,9 @@ onMounted(加载记录);
                 <span class="strong-cell">{{ 记录.actorAccount }}</span>
                 <span class="table-subtext">{{ 角色文本(记录.actorRole) }}</span>
               </td>
-              <td>{{ 记录.targetAccount || '—' }}</td>
+              <td class="audit-target-cell">{{ 记录.targetAccount || '—' }}</td>
               <td>{{ 操作类型(记录) }}</td>
-              <td>{{ 变更内容(记录) }}</td>
+              <td class="audit-change-cell">{{ 变更内容(记录) }}</td>
             </tr>
           </tbody>
         </table>

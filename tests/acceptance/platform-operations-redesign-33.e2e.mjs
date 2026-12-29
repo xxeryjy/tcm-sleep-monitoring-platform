@@ -274,10 +274,10 @@ try {
 
   await 运营页面.goto('/workbench');
   await 运营页面.getByRole('region', { name: '平台工作台运营概览', exact: true }).waitFor();
-  for (const 菜单 of ['平台账号', '操作审计', '异常规则']) {
+  for (const 菜单 of ['操作审计', '异常规则']) {
     assert.equal(await 运营页面.getByRole('link', { name: 菜单, exact: true }).count(), 0, `平台运营不应看到${菜单}`);
   }
-  for (const 菜单 of ['平台工作台', '机构管理', '设备目录', '患者管理', '标签模板']) {
+  for (const 菜单 of ['平台工作台', '机构管理', '设备目录', '患者管理', '标签模板', '平台账号']) {
     await 运营页面.getByRole('link', { name: 菜单, exact: true }).waitFor();
   }
   await 运营页面.goto(`/tenants/${长机构编号}`);

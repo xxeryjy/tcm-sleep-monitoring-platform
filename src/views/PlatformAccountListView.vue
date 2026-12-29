@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { ApiError, 获取平台账号列表, 更新平台账号 } from '../api';
 import { 当前用户 } from '../auth';
 import type { AccountStatus, PlatformAccount, PlatformRole } from '../types';
@@ -21,6 +21,33 @@ const 待确认账号 = ref<PlatformAccount | null>(null);
 const 正在更新 = ref(false);
 const 创建成功 = ref(sessionStorage.getItem('platform_account_created') === '1');
 const 修改成功 = ref(sessionStorage.getItem('platform_account_updated') === '1');
+const 关键词 = ref('');
+const 角色筛选 = ref<PlatformRole | 'all'>('all');
+const 状态筛选 = ref<AccountStatus | 'all'>('all');
+const 创建日期 = ref('');
+const 当前页码 = ref(1);
+const 每页数量 = 10;
+const 是平台运营 = computed(() => 当前用户.value?.role === 'platform_operator');
+const 启用数 = computed(() => 账号列表.value.filter((账号) => 账号.status === 'enabled').length);
+const 停用数 = computed(() => 账号列表.value.filter((账号) => 账号.status === 'disabled').length);
+const 筛选后账号 = computed(() => {
+  const 搜索词 = 关键词.value.trim().toLowerCase();
+  return 账号列表.value.filter((账号) => {
+    if (角色筛选.value !== 'all' && 账号.role !== 角色筛选.value) return false;
+    if (状态筛选.value !== 'all' && 账号.status !== 状态筛选.value) return false;
+    if (创建日期.value && 账号.createdAt.slice(0, 10) !== 创建日期.value) return false;
+    if (!搜索词) return true;
+    return [登录账号(账号), 账号.username, 角色名称[账号.role], 状态名称[账号.status]]
+      .join(' ')
+      .toLowerCase()
+      .includes(搜索词);
+  });
+});
+const 总页数 = computed(() => Math.max(1, Math.ceil(筛选后账号.value.length / 每页数量)));
+const 当前页账号 = computed(() => {
+  const 起始 = (当前页码.value - 1) * 每页数量;
+  return 筛选后账号.value.slice(起始, 起始 + 每页数量);
+});
 
 if (创建成功.value) sessionStorage.removeItem('platform_account_created');
 if (修改成功.value) sessionStorage.removeItem('platform_account_updated');
@@ -35,6 +62,7 @@ async function 加载账号() {
   try {
     const 结果 = await 获取平台账号列表();
     账号列表.value = 结果.items;
+    if (当前页码.value > 总页数.value) 当前页码.value = 总页数.value;
   } catch (错误) {
     加载错误.value = 错误 instanceof ApiError ? 错误.message : '平台账号加载失败，请稍后重试';
   } finally {
@@ -42,7 +70,26 @@ async function 加载账号() {
   }
 }
 
+function 查询账号() {
+  当前页码.value = 1;
+}
+
+function 重置筛选() {
+  关键词.value = '';
+  角色筛选.value = 'all';
+  状态筛选.value = 'all';
+  创建日期.value = '';
+  当前页码.value = 1;
+}
+
+function 翻页(方向: -1 | 1) {
+  const 目标 = 当前页码.value + 方向;
+  if (目标 < 1 || 目标 > 总页数.value) return;
+  当前页码.value = 目标;
+}
+
 function 请求切换状态(账号: PlatformAccount) {
+  if (是平台运营.value || 账号.id === 当前用户.value?.id) return;
   操作错误.value = '';
   待确认账号.value = 账号;
 }
@@ -73,65 +120,149 @@ onMounted(加载账号);
 </script>
 
 <template>
-  <section class="page-section">
+  <section class="page-section platform-account-governance-page">
     <header class="page-heading">
       <div>
         <p class="eyebrow">平台内部账号</p>
         <h1>平台账号</h1>
-        <p class="helper-text">管理平台超级管理员与运营人员账号、角色及启停状态。</p>
+        <p class="helper-text">
+          平台超级管理员可创建、编辑和启停平台账号；平台运营人员仅只读查看。编辑本人时角色与状态锁定，不能停用自己。
+        </p>
       </div>
-      <RouterLink class="button button-primary" to="/platform-users/new">新建账号</RouterLink>
+      <RouterLink v-if="!是平台运营" class="button button-primary" to="/platform-users/new">新建账号</RouterLink>
+      <span v-else class="read-only-chip">平台账号只读查看</span>
     </header>
 
     <div v-if="创建成功" class="alert alert-success" role="status">平台账号创建成功</div>
     <div v-if="修改成功" class="alert alert-success" role="status">平台账号修改成功</div>
     <div v-if="操作错误" class="alert alert-error" role="alert">{{ 操作错误 }}</div>
 
-    <div class="panel">
-      <div v-if="正在加载" class="state-box">正在加载平台账号…</div>
+    <section class="governance-summary platform-account-summary" aria-label="平台账号概览">
+      <article class="governance-summary-card governance-summary-primary">
+        <span>账号目录</span>
+        <strong>账号总数 {{ 账号列表.length }}</strong>
+        <small>{{ 是平台运营 ? '当前角色只读查看' : '平台内部账号统一管理' }}</small>
+      </article>
+      <article class="governance-summary-card">
+        <span>启用账号</span>
+        <strong>启用 {{ 启用数 }}</strong>
+        <small>可正常登录平台管理端</small>
+      </article>
+      <article class="governance-summary-card">
+        <span>停用账号</span>
+        <strong>停用 {{ 停用数 }}</strong>
+        <small>现有会话与再次登录均受限</small>
+      </article>
+      <article class="governance-summary-card">
+        <span>当前筛选</span>
+        <strong>当前显示 {{ 当前页账号.length }}</strong>
+        <small>共 {{ 筛选后账号.length }} 条，第 {{ 当前页码 }} / {{ 总页数 }} 页</small>
+      </article>
+    </section>
 
+    <section class="panel governance-panel platform-account-panel">
+      <header class="governance-panel-heading">
+        <div>
+          <p class="eyebrow">平台治理账号</p>
+          <h2>内部账号目录</h2>
+          <p class="helper-text">按登录账号、角色、状态和创建日期筛选；启停账号需二次确认。</p>
+        </div>
+        <span class="read-only-chip">{{ 是平台运营 ? '只读模式' : '可维护账号' }}</span>
+      </header>
+
+      <form class="platform-account-filters" @submit.prevent="查询账号">
+        <div class="account-filter-field account-filter-keyword">
+          <label for="platform-account-keyword">关键词</label>
+          <input id="platform-account-keyword" v-model="关键词" type="search" placeholder="登录账号、角色或状态" />
+        </div>
+        <div class="account-filter-field">
+          <label for="platform-account-role">角色</label>
+          <select id="platform-account-role" v-model="角色筛选">
+            <option value="all">全部角色</option>
+            <option value="super_admin">平台超级管理员</option>
+            <option value="platform_operator">平台运营人员</option>
+          </select>
+        </div>
+        <div class="account-filter-field">
+          <label for="platform-account-status">状态</label>
+          <select id="platform-account-status" v-model="状态筛选">
+            <option value="all">全部状态</option>
+            <option value="enabled">启用</option>
+            <option value="disabled">停用</option>
+          </select>
+        </div>
+        <div class="account-filter-field">
+          <label for="platform-account-created">创建日期</label>
+          <input id="platform-account-created" v-model="创建日期" type="date" />
+        </div>
+        <div class="platform-account-filter-actions">
+          <button class="button button-primary" type="submit">查询</button>
+          <button class="button button-secondary" type="button" @click="重置筛选">重置</button>
+        </div>
+      </form>
+
+      <div v-if="正在加载" class="state-box">正在加载平台账号…</div>
       <div v-else-if="加载错误" class="state-box">
         <div class="alert alert-error" role="alert">{{ 加载错误 }}</div>
-        <button class="button" type="button" @click="加载账号">重新加载</button>
+        <button class="button button-primary" type="button" @click="加载账号">重新加载</button>
       </div>
+      <template v-else>
+        <div class="table-wrap platform-account-wrap">
+          <table class="data-table platform-account-table" aria-label="平台账号列表">
+            <thead>
+              <tr>
+                <th scope="col">登录账号</th>
+                <th scope="col">角色</th>
+                <th scope="col">状态</th>
+                <th scope="col">创建日期</th>
+                <th scope="col">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="账号 in 当前页账号" :key="账号.id">
+                <td>
+                  <span class="strong-cell platform-account-identity">{{ 登录账号(账号) }}</span>
+                  <span v-if="账号.id === 当前用户?.id" class="table-subtext">当前账号</span>
+                </td>
+                <td>{{ 角色名称[账号.role] }}</td>
+                <td>
+                  <span class="status-badge" :class="`status-${账号.status}`">
+                    {{ 状态名称[账号.status] }}
+                  </span>
+                </td>
+                <td>{{ 账号.createdAt.slice(0, 10) }}</td>
+                <td>
+                  <div v-if="!是平台运营" class="action-group platform-account-actions">
+                    <RouterLink class="text-link" :to="`/platform-users/${账号.id}/edit`">编辑</RouterLink>
+                    <button
+                      v-if="账号.id !== 当前用户?.id"
+                      class="text-button"
+                      type="button"
+                      @click="请求切换状态(账号)"
+                    >
+                      {{ 账号.status === 'enabled' ? '停用' : '启用' }}
+                    </button>
+                  </div>
+                  <span v-else class="table-subtext">只读查看</span>
+                </td>
+              </tr>
+              <tr v-if="!当前页账号.length">
+                <td colspan="5" class="empty-cell">暂无符合条件的平台账号</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
 
-      <div v-else class="table-wrap">
-        <table class="data-table" aria-label="平台账号列表">
-          <thead>
-            <tr>
-              <th scope="col">登录账号</th>
-              <th scope="col">角色</th>
-              <th scope="col">状态</th>
-              <th scope="col">操作</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="账号 in 账号列表" :key="账号.id">
-              <td class="strong-cell">{{ 登录账号(账号) }}</td>
-              <td>{{ 角色名称[账号.role] }}</td>
-              <td>
-                <span class="status-badge" :class="`status-${账号.status}`">
-                  {{ 状态名称[账号.status] }}
-                </span>
-              </td>
-              <td>
-                <div class="action-group">
-                  <RouterLink class="text-link" :to="`/platform-users/${账号.id}/edit`">编辑</RouterLink>
-                  <button
-                    v-if="账号.id !== 当前用户?.id"
-                    class="text-button"
-                    type="button"
-                    @click="请求切换状态(账号)"
-                  >
-                    {{ 账号.status === 'enabled' ? '停用' : '启用' }}
-                  </button>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
+        <footer class="account-pagination platform-account-pagination">
+          <span>共 {{ 筛选后账号.length }} 个账号</span>
+          <span>第 {{ 当前页码 }} / {{ 总页数 }} 页</span>
+          <div class="account-pagination-actions">
+            <button class="button button-secondary" type="button" :disabled="当前页码 <= 1" @click="翻页(-1)">上一页</button>
+            <button class="button button-secondary" type="button" :disabled="当前页码 >= 总页数" @click="翻页(1)">下一页</button>
+          </div>
+        </footer>
+      </template>
+    </section>
 
     <div v-if="待确认账号" class="dialog-backdrop" @click.self="取消切换状态">
       <section class="dialog-card" role="dialog" aria-modal="true" aria-labelledby="account-status-dialog-title">
@@ -147,9 +278,7 @@ onMounted(加载账号);
         <div class="dialog-actions">
           <button class="button" type="button" :disabled="正在更新" @click="取消切换状态">取消</button>
           <button class="button button-primary" type="button" :disabled="正在更新" @click="确认切换状态">
-            {{ 正在更新
-              ? '正在处理…'
-              : 待确认账号.status === 'enabled' ? '确认停用' : '确认启用' }}
+            {{ 正在更新 ? '正在处理…' : 待确认账号.status === 'enabled' ? '确认停用' : '确认启用' }}
           </button>
         </div>
       </section>

@@ -6244,3 +6244,254 @@ h3,
     width: 16%;
   }
 }
+
+/* Ticket 35：平台异常规则、账号与操作审计统一重做 */
+.abnormal-rule-governance-page,
+.platform-account-governance-page,
+.audit-governance-page {
+  display: grid;
+  gap: 18px;
+}
+
+.abnormal-rule-governance-page > .page-heading,
+.platform-account-governance-page > .page-heading,
+.audit-governance-page > .page-heading {
+  margin-bottom: 0;
+}
+
+.abnormal-rule-overview,
+.platform-account-summary,
+.audit-summary {
+  margin-top: 0;
+}
+
+.abnormal-rule-governance-page .abnormal-rule-panel {
+  margin-top: 0;
+}
+
+.abnormal-rule-governance-page .abnormal-rule-toolbar {
+  align-items: center;
+}
+
+.abnormal-rule-governance-page .abnormal-rule-tenant-field {
+  width: min(380px, 100%);
+}
+
+.abnormal-rule-card {
+  min-width: 0;
+}
+
+.abnormal-rule-card-heading > div {
+  min-width: 0;
+}
+
+.abnormal-rule-card-heading h2,
+.abnormal-rule-details dd {
+  overflow-wrap: anywhere;
+}
+
+.platform-account-summary {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.platform-account-panel {
+  margin-top: 0;
+}
+
+.platform-account-filters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: end;
+  gap: 11px 12px;
+  padding: 15px 18px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(248, 244, 235, 0.54);
+}
+
+.platform-account-filter-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.platform-account-wrap,
+.audit-table-wrap {
+  padding: 0 12px 10px;
+  overflow-x: auto;
+}
+
+.platform-account-table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+}
+
+.platform-account-table th,
+.platform-account-table td {
+  padding: 10px 8px;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+  font-size: 0.78rem;
+  line-height: 1.48;
+}
+
+.platform-account-table th {
+  font-size: 0.68rem;
+}
+
+.platform-account-table th:nth-child(1) {
+  width: 27%;
+}
+
+.platform-account-table th:nth-child(2) {
+  width: 21%;
+}
+
+.platform-account-table th:nth-child(3) {
+  width: 15%;
+}
+
+.platform-account-table th:nth-child(4) {
+  width: 16%;
+}
+
+.platform-account-table th:nth-child(5) {
+  width: 21%;
+}
+
+.platform-account-identity {
+  overflow-wrap: anywhere;
+}
+
+.platform-account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.platform-account-actions .text-button {
+  padding: 0;
+}
+
+.platform-account-pagination {
+  margin: 0;
+}
+
+.audit-panel {
+  margin-top: 0;
+}
+
+.audit-governance-table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+}
+
+.audit-governance-table th,
+.audit-governance-table td {
+  padding: 10px 8px;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+  font-size: 0.76rem;
+  line-height: 1.5;
+  white-space: normal;
+}
+
+.audit-governance-table th {
+  font-size: 0.67rem;
+}
+
+.audit-governance-table th:nth-child(1) {
+  width: 18%;
+}
+
+.audit-governance-table th:nth-child(2) {
+  width: 17%;
+}
+
+.audit-governance-table th:nth-child(3) {
+  width: 19%;
+}
+
+.audit-governance-table th:nth-child(4) {
+  width: 14%;
+}
+
+.audit-governance-table th:nth-child(5) {
+  width: 32%;
+}
+
+.audit-target-cell {
+  overflow-wrap: anywhere;
+}
+
+.audit-change-cell {
+  max-width: 100%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+}
+
+@media (max-width: 1080px) {
+  .platform-account-summary,
+  .platform-account-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .platform-account-filter-actions {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 900px) {
+  .abnormal-rule-governance-page .abnormal-rule-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .abnormal-rule-governance-page .abnormal-rule-tenant-field {
+    width: 100%;
+  }
+
+  .audit-governance-table th:nth-child(1),
+  .audit-governance-table td:nth-child(1) {
+    width: 21%;
+  }
+
+  .audit-governance-table th:nth-child(2) {
+    width: 21%;
+  }
+
+  .audit-governance-table th:nth-child(3) {
+    width: 22%;
+  }
+
+  .audit-governance-table th:nth-child(4) {
+    width: 16%;
+  }
+
+  .audit-governance-table th:nth-child(5) {
+    width: 20%;
+  }
+}
+
+@media (max-width: 680px) {
+  .abnormal-rule-overview,
+  .platform-account-summary,
+  .audit-summary,
+  .platform-account-filters {
+    grid-template-columns: 1fr;
+  }
+
+  .platform-account-filter-actions {
+    grid-column: auto;
+    flex-direction: column;
+  }
+
+  .platform-account-filter-actions .button {
+    width: 100%;
+  }
+}

@@ -317,13 +317,14 @@ try {
   await 运营页.waitForURL('**/tenants');
   const 运营导航 = 运营页.getByRole('navigation', { name: '平台端主导航' });
   await 运营导航.waitFor();
-  for (const 隐藏菜单 of ['异常规则', '平台账号', '操作审计']) {
+  for (const 隐藏菜单 of ['异常规则', '操作审计']) {
     assert.equal(
       await 运营导航.getByRole('link', { name: 隐藏菜单, exact: true }).count(),
       0,
       `平台运营人员不应看到无权限菜单：${隐藏菜单}`,
     );
   }
+  await 运营导航.getByRole('link', { name: '平台账号', exact: true }).waitFor();
 
   // 4. 机构管理员：登录后机构品牌同步、分组侧栏、唯一高亮、窄屏收起与展开。
   const 机构上下文 = await 浏览器.newContext({

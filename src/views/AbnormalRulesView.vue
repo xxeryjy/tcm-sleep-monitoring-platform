@@ -120,7 +120,7 @@ onMounted(加载页面);
 </script>
 
 <template>
-  <section class="page-section">
+  <section class="page-section abnormal-rule-governance-page">
     <header class="page-heading">
       <div>
         <p class="eyebrow">平台规则治理</p>
@@ -144,7 +144,25 @@ onMounted(加载页面);
       <div v-if="操作提示" class="alert alert-success" role="status">{{ 操作提示 }}</div>
       <div v-if="操作错误" class="alert alert-error" role="alert">{{ 操作错误 }}</div>
 
-      <section class="panel abnormal-rule-panel">
+      <section class="governance-summary abnormal-rule-overview" aria-label="异常规则治理概览">
+        <div class="governance-summary-card governance-summary-primary">
+          <span>固定规则目录</span>
+          <strong>规则总数 {{ 总规则数 }}</strong>
+          <small>固定目录 H01～H14</small>
+        </div>
+        <div class="governance-summary-card">
+          <span>当前机构开启</span>
+          <strong>已开启 {{ 已开启数 }}</strong>
+          <small>按机构独立保存</small>
+        </div>
+        <div class="governance-summary-card">
+          <span>当前机构关闭</span>
+          <strong>已关闭 {{ 已关闭数 }}</strong>
+          <small>关闭不删除历史事件、阅读状态或备注</small>
+        </div>
+      </section>
+
+      <section class="panel abnormal-rule-panel governance-panel">
         <header class="abnormal-rule-toolbar">
           <div>
             <p class="eyebrow">租户隔离配置</p>
@@ -175,11 +193,6 @@ onMounted(加载页面);
         </div>
 
         <template v-else>
-          <div class="abnormal-rule-summary" aria-label="规则开关统计">
-            <span>规则总数 {{ 总规则数 }}</span>
-            <span>已开启 {{ 已开启数 }}</span>
-            <span>已关闭 {{ 已关闭数 }}</span>
-          </div>
 
           <div class="abnormal-rule-list">
             <article

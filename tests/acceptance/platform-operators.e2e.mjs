@@ -303,13 +303,16 @@ try {
   await 运营页面.getByRole('heading', { name: '机构管理' }).waitFor();
 
   // 运营人员菜单隐藏、路由拦截、业务允许与高权限接口拒绝一致。
-  assert.equal(await 运营页面.getByRole('link', { name: '平台账号' }).count(), 0);
+  assert.equal(await 运营页面.getByRole('link', { name: '平台账号' }).count(), 1, '平台运营应可进入平台账号只读列表');
   assert.equal(await 运营页面.getByRole('link', { name: '操作审计' }).count(), 0);
   assert.equal(await 运营页面.getByRole('link', { name: /异常规则/ }).count(), 0);
   assert.equal(await 运营页面.getByRole('button', { name: /机构启停|启用|停用|删除设备/ }).count(), 0);
 
   await 运营页面.goto('/platform-users');
-  await 运营页面.waitForURL('**/tenants');
+  await 运营页面.getByRole('heading', { name: '平台账号', exact: true }).waitFor();
+  assert.equal(await 运营页面.getByRole('link', { name: '新建账号', exact: true }).count(), 0, '平台运营不得出现新建账号入口');
+  assert.equal(await 运营页面.getByRole('link', { name: '编辑', exact: true }).count(), 0, '平台运营不得出现编辑账号入口');
+  assert.equal(await 运营页面.getByRole('button', { name: /停用|启用/ }).count(), 0, '平台运营不得出现账号启停入口');
   await 运营页面.goto('/audit-logs');
   await 运营页面.waitForURL('**/tenants');
 
@@ -343,8 +346,8 @@ try {
   assert.equal(运营租户矩阵响应.status(), 200);
 
   const 运营读取账号响应 = await 运营上下文.request.get(`${baseURL}/api/platform-users`);
-  assert.equal(运营读取账号响应.status(), 403, '运营人员不能查看平台账号管理接口');
-  assert.equal((await 运营读取账号响应.json()).code, 'FORBIDDEN');
+  assert.equal(运营读取账号响应.status(), 200, '运营人员应可只读查看平台账号列表');
+  assert.ok(Array.isArray((await 运营读取账号响应.json()).items), '平台账号只读接口应返回账号列表');
 
   const 运营创建账号响应 = await 运营上下文.request.post(`${baseURL}/api/platform-users`, {
     data: { mobile: '13500000004', role: 'platform_operator', status: 'enabled' },

@@ -3076,7 +3076,7 @@ app.post('/api/tenants/:id/admins', { preHandler: 要求角色('super_admin') },
   }
 });
 
-app.get('/api/platform-users', { preHandler: 要求角色('super_admin') }, async () => ({
+app.get('/api/platform-users', { preHandler: 要求角色('super_admin', 'platform_operator') }, async () => ({
   items: 存储.平台账号列表().map(转换为平台账号),
 }));
 
