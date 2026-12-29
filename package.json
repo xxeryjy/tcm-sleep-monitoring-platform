@@ -8,7 +8,7 @@
     "build": "vite build",
     "start": "node server/index.js",
     "typecheck": "vue-tsc --noEmit",
-    "test:e2e": "npm run test:e2e:ticket-01 && npm run test:e2e:ticket-02 && npm run test:e2e:ticket-03 && npm run test:e2e:ticket-04 && npm run test:e2e:ticket-05 && npm run test:e2e:ticket-06 && npm run test:e2e:ticket-07 && npm run test:e2e:ticket-08 && npm run test:e2e:ticket-09 && npm run test:e2e:ticket-10 && npm run test:e2e:ticket-11 && npm run test:e2e:ticket-12 && npm run test:e2e:ticket-13 && npm run test:e2e:ticket-14 && npm run test:e2e:ticket-15 && npm run test:e2e:ticket-16 && npm run test:e2e:ticket-17 && npm run test:e2e:ticket-18 && npm run test:e2e:ticket-19 && npm run test:e2e:ticket-20 && npm run test:e2e:ticket-21 && npm run test:e2e:ticket-22 && npm run test:e2e:ticket-23 && npm run test:e2e:ticket-24 && npm run test:e2e:ticket-25 && npm run test:e2e:ticket-26 && npm run test:e2e:ticket-28 && npm run test:e2e:ticket-29 && npm run test:e2e:ticket-30",
+    "test:e2e": "npm run test:e2e:ticket-01 && npm run test:e2e:ticket-02 && npm run test:e2e:ticket-03 && npm run test:e2e:ticket-04 && npm run test:e2e:ticket-05 && npm run test:e2e:ticket-06 && npm run test:e2e:ticket-07 && npm run test:e2e:ticket-08 && npm run test:e2e:ticket-09 && npm run test:e2e:ticket-10 && npm run test:e2e:ticket-11 && npm run test:e2e:ticket-12 && npm run test:e2e:ticket-13 && npm run test:e2e:ticket-14 && npm run test:e2e:ticket-15 && npm run test:e2e:ticket-16 && npm run test:e2e:ticket-17 && npm run test:e2e:ticket-18 && npm run test:e2e:ticket-19 && npm run test:e2e:ticket-20 && npm run test:e2e:ticket-21 && npm run test:e2e:ticket-22 && npm run test:e2e:ticket-23 && npm run test:e2e:ticket-24 && npm run test:e2e:ticket-25 && npm run test:e2e:ticket-26 && npm run test:e2e:ticket-28 && npm run test:e2e:ticket-29 && npm run test:e2e:ticket-30 && npm run test:e2e:ticket-31",
     "test": "npm run build && npm run test:acceptance-baseline && npm run test:e2e",
     "test:acceptance-baseline": "node tests/acceptance/acceptance-baseline.mjs",
     "test:e2e:ticket-01": "node tests/acceptance/platform-admin.e2e.mjs",
@@ -40,7 +40,8 @@
     "test:e2e:ticket-26": "node tests/acceptance/platform-workbench.e2e.mjs",
     "test:e2e:ticket-28": "node tests/acceptance/design-navigation-auth.e2e.mjs",
     "test:e2e:ticket-29": "node tests/acceptance/institution-redesign-29.e2e.mjs",
-    "test:e2e:ticket-30": "node tests/acceptance/institution-patient-management.e2e.mjs && node tests/acceptance/patient-sleep-report.e2e.mjs"
+    "test:e2e:ticket-30": "node tests/acceptance/institution-patient-management.e2e.mjs && node tests/acceptance/patient-sleep-report.e2e.mjs",
+    "test:e2e:ticket-31": "node tests/acceptance/institution-governance-redesign-31.e2e.mjs"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.6",

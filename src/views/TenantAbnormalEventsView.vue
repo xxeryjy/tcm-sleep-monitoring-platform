@@ -68,6 +68,11 @@ function 错误文本(错误: unknown, 默认文本: string) {
   return 错误 instanceof ApiError ? 错误.message : 默认文本;
 }
 
+function 异常规则名称(规则编号: string, 规则名称: string) {
+  const 名称 = 规则名称?.trim();
+  return 名称 || '未识别异常类型';
+}
+
 function 显示时间(时间: string | null) {
   if (!时间) return '—';
   return 时间.slice(0, 16).replace('T', ' ');
@@ -325,8 +330,8 @@ onMounted(加载页面);
         <button class="button" type="button" @click="加载页面">重新加载</button>
       </div>
 
-      <section v-else class="page-section">
-        <header class="page-heading">
+      <section v-else class="page-section tenant-governance-page event-governance-page">
+        <header class="page-heading governance-page-heading">
           <div>
             <p class="eyebrow">异常查阅与留痕</p>
             <h1>异常事件</h1>
@@ -338,41 +343,69 @@ onMounted(加载页面);
               }}
             </p>
           </div>
+          <span class="read-only-chip">{{ 是机构管理员 ? '可标读与备注' : '只读查看' }}</span>
         </header>
 
-        <div v-if="操作提示" class="alert alert-success patient-notice" role="status">
-          {{ 操作提示 }}
-        </div>
-        <div v-if="操作错误" class="alert alert-error patient-notice" role="alert">
-          {{ 操作错误 }}
+        <div class="patient-notice-stack" aria-live="polite">
+          <div v-if="操作提示" class="alert alert-success patient-notice" role="status">
+            {{ 操作提示 }}
+          </div>
+          <div v-if="操作错误" class="alert alert-error patient-notice" role="alert">
+            {{ 操作错误 }}
+          </div>
         </div>
 
-        <section class="panel abnormal-event-panel">
-          <div class="filter-tabs" role="tablist" aria-label="异常事件状态">
-            <button
-              type="button"
-              role="tab"
-              :aria-selected="当前Tab === 'unread'"
-              :class="{ active: 当前Tab === 'unread' }"
-              @click="切换Tab('unread')"
-            >
-              未读事件 {{ 汇总.unread }}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              :aria-selected="当前Tab === 'read'"
-              :class="{ active: 当前Tab === 'read' }"
-              @click="切换Tab('read')"
-            >
-              已读事件 {{ 汇总.read }}
-            </button>
-          </div>
+        <section class="panel governance-panel event-governance-panel">
+          <section class="governance-summary" aria-label="异常事件概览">
+            <article class="governance-summary-card governance-summary-primary">
+              <span>待处理</span>
+              <strong>未读 {{ 汇总.unread }}</strong>
+              <small>当前机构全部未读事件</small>
+            </article>
+            <article class="governance-summary-card">
+              <span>已完成</span>
+              <strong>已读 {{ 汇总.read }}</strong>
+              <small>已留下阅读人记录</small>
+            </article>
+            <article class="governance-summary-card">
+              <span>筛选结果</span>
+              <strong>结果 {{ 分页.total }}</strong>
+              <small>共 {{ 分页.total }} 条结果</small>
+            </article>
+          </section>
+
+          <header class="governance-panel-heading">
+            <div>
+              <p class="eyebrow">事件队列</p>
+              <h2>查阅与留痕</h2>
+              <p class="helper-text">按状态、类型和日期筛选事件；超长内容与未识别规则均以安全文本展示。</p>
+            </div>
+            <div class="filter-tabs" role="tablist" aria-label="异常事件状态">
+              <button
+                type="button"
+                role="tab"
+                :aria-selected="当前Tab === 'unread'"
+                :class="{ active: 当前Tab === 'unread' }"
+                @click="切换Tab('unread')"
+              >
+                未读事件 {{ 汇总.unread }}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                :aria-selected="当前Tab === 'read'"
+                :class="{ active: 当前Tab === 'read' }"
+                @click="切换Tab('read')"
+              >
+                已读事件 {{ 汇总.read }}
+              </button>
+            </div>
+          </header>
 
           <div class="patient-filters abnormal-event-filters" aria-label="异常事件筛选">
             <div class="patient-filter-field">
               <label for="abnormal-event-keyword">关键词</label>
-              <input id="abnormal-event-keyword" v-model="关键词" type="search" />
+              <input id="abnormal-event-keyword" v-model="关键词" type="search" placeholder="患者、设备、规则或描述" />
             </div>
             <div class="patient-filter-field">
               <label for="abnormal-event-rule">异常类型</label>
@@ -407,36 +440,41 @@ onMounted(加载页面);
               </select>
             </div>
             <div class="patient-filter-actions">
-              <button class="button" type="button" @click="查询事件">查询</button>
+              <button class="button button-primary" type="button" @click="查询事件">查询</button>
               <button class="button button-secondary" type="button" @click="重置筛选">重置筛选</button>
             </div>
           </div>
 
-          <div v-if="是机构管理员" class="abnormal-event-actions">
-            <button
-              class="button button-secondary"
-              type="button"
-              :disabled="!选中编号.length || 正在标读"
-              @click="批量标为已读"
-            >
-              批量标为已读
-            </button>
-            <button
-              class="button"
-              type="button"
-              :disabled="正在全部标读 || 汇总.unread === 0"
-              @click="全部确认 = true"
-            >
-              全部标为已读
-            </button>
-            <span class="helper-text">已选择 {{ 选中编号.length }} 条</span>
+          <div v-if="是机构管理员" class="abnormal-event-actions governance-action-bar">
+            <div class="governance-action-copy">
+              <strong>批量处理</strong>
+              <span class="helper-text">已选择 {{ 选中编号.length }} 条</span>
+            </div>
+            <div class="governance-action-buttons">
+              <button
+                class="button button-secondary"
+                type="button"
+                :disabled="!选中编号.length || 正在标读"
+                @click="批量标为已读"
+              >
+                批量标为已读
+              </button>
+              <button
+                class="button button-primary"
+                type="button"
+                :disabled="正在全部标读 || 汇总.unread === 0"
+                @click="全部确认 = true"
+              >
+                全部标为已读
+              </button>
+            </div>
           </div>
 
-          <div class="table-wrap">
-            <table class="data-table abnormal-event-table" aria-label="异常事件列表">
+          <div class="table-wrap event-governance-table-wrap">
+            <table class="data-table abnormal-event-table event-governance-table" aria-label="异常事件列表">
               <thead>
                 <tr>
-                  <th v-if="是机构管理员" scope="col" class="abnormal-event-checkbox-cell">
+                  <th v-if="是机构管理员" scope="col" class="abnormal-event-checkbox-cell event-col-select">
                     <input
                       type="checkbox"
                       :checked="当前页全部选中"
@@ -444,20 +482,18 @@ onMounted(加载页面);
                       @change="全选当前页"
                     />
                   </th>
-                  <th scope="col">状态</th>
-                  <th scope="col">异常规则</th>
-                  <th scope="col">患者</th>
-                  <th scope="col">发生时间</th>
-                  <th scope="col">评估日期</th>
-                  <th scope="col">设备</th>
-                  <th scope="col">阅读人</th>
-                  <th scope="col">事件备注</th>
-                  <th scope="col">操作</th>
+                  <th scope="col" class="event-col-rule">状态与异常规则</th>
+                  <th scope="col" class="event-col-patient">患者</th>
+                  <th scope="col" class="event-col-device">设备</th>
+                  <th scope="col" class="event-col-time">时间</th>
+                  <th scope="col" class="event-col-reader">阅读人</th>
+                  <th scope="col" class="event-col-remark">事件备注</th>
+                  <th scope="col" class="event-col-actions">操作</th>
                 </tr>
               </thead>
               <tbody>
                 <tr v-for="事件 in 事件列表" :key="事件.id">
-                  <td v-if="是机构管理员" class="abnormal-event-checkbox-cell">
+                  <td v-if="是机构管理员" class="abnormal-event-checkbox-cell event-col-select">
                     <input
                       type="checkbox"
                       :checked="选中编号.includes(事件.id)"
@@ -465,37 +501,42 @@ onMounted(加载页面);
                       @change="切换勾选(事件.id)"
                     />
                   </td>
-                  <td>
+                  <td class="event-col-rule event-rule-cell">
                     <span
                       class="status-badge"
                       :class="事件.isRead ? 'status-enabled' : 'status-disabled'"
                     >
                       {{ 事件.isRead ? '已读' : '未读' }}
                     </span>
-                  </td>
-                  <td>
                     <span class="strong-cell">{{ 事件.ruleCode }}</span>
-                    <span class="table-subtext">{{ 事件.eventCode }} · {{ 事件.ruleName }}</span>
+                    <span class="table-subtext">{{ 事件.eventCode }} · <span class="event-rule-name">{{ 异常规则名称(事件.ruleCode, 事件.ruleName) }}</span></span>
                   </td>
-                  <td>
+                  <td class="event-col-patient event-patient-cell">
                     <button
-                      class="text-button"
+                      class="event-patient-button"
                       type="button"
+                      :title="事件.patientName"
                       @click="打开患者抽屉(事件.patientId, 事件)"
                     >
                       {{ 事件.patientName }}
                     </button>
                     <span class="table-subtext">{{ 事件.patientMobile || '—' }}</span>
                   </td>
-                  <td>{{ 显示时间(事件.occurTime) }}</td>
-                  <td>{{ 事件.evalDate }}</td>
-                  <td>
-                    <span>{{ 事件.deviceMac || '—' }}</span>
-                    <span class="table-subtext">{{ 事件.deviceName }}</span>
+                  <td class="event-col-device">
+                    <span class="event-mono">{{ 事件.deviceMac || '—' }}</span>
+                    <span class="table-subtext">{{ 事件.deviceName || '未知设备' }}</span>
                   </td>
-                  <td>{{ 事件.readByName || '—' }}</td>
-                  <td class="abnormal-event-remark-preview">{{ 事件.remark || '—' }}</td>
-                  <td class="abnormal-event-row-actions">
+                  <td class="event-col-time">
+                    <span class="strong-cell">{{ 显示时间(事件.occurTime) }}</span>
+                    <span class="table-subtext">评估 {{ 事件.evalDate }}</span>
+                  </td>
+                  <td class="event-col-reader">{{ 事件.readByName || '—' }}</td>
+                  <td class="event-col-remark">
+                    <span class="abnormal-event-remark-preview" :title="事件.remark || '—'">
+                      {{ 事件.remark || '—' }}
+                    </span>
+                  </td>
+                  <td class="event-col-actions abnormal-event-row-actions">
                     <button class="text-button" type="button" @click="打开事件详情(事件)">
                       查看详情
                     </button>
@@ -511,15 +552,18 @@ onMounted(加载页面);
                   </td>
                 </tr>
                 <tr v-if="!事件列表.length">
-                  <td :colspan="是机构管理员 ? 10 : 9" class="empty-cell">
-                    暂无符合条件的{{ 当前Tab === 'unread' ? '未读' : '已读' }}异常事件
+                  <td :colspan="是机构管理员 ? 8 : 7" class="empty-cell">
+                    <div class="governance-empty-state">
+                      <strong>暂无符合条件的{{ 当前Tab === 'unread' ? '未读' : '已读' }}异常事件</strong>
+                      <span class="helper-text">可调整筛选条件，或点击“重置筛选”恢复全部事件。</span>
+                    </div>
                   </td>
                 </tr>
               </tbody>
             </table>
           </div>
 
-          <div class="patient-pagination" aria-label="异常事件分页">
+          <div class="patient-pagination governance-pagination" aria-label="异常事件分页">
             <span>{{ 页码文本 }}</span>
             <button
               class="button button-secondary"
@@ -540,7 +584,6 @@ onMounted(加载页面);
           </div>
         </section>
       </section>
-
     <div v-if="事件详情" class="drawer-backdrop drawer-event-layer" @click.self="关闭事件详情">
       <aside class="drawer-panel" role="dialog" aria-modal="true" aria-label="事件详情">
         <header class="drawer-header">
@@ -563,7 +606,7 @@ onMounted(加载页面);
               <dt>异常规则</dt>
               <dd>
                 <span>{{ 事件详情.ruleCode }}</span> · <span>{{ 事件详情.eventCode }}</span> ·
-                {{ 事件详情.ruleName }}
+                {{ 异常规则名称(事件详情.ruleCode, 事件详情.ruleName) }}
               </dd>
             </div>
             <div>

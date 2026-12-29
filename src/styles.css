@@ -4285,3 +4285,443 @@ h3,
     justify-self: start;
   }
 }
+
+/* Ticket 31：机构异常事件与账号管理统一重做 */
+.tenant-governance-page {
+  display: grid;
+  gap: 18px;
+}
+
+.governance-page-heading {
+  align-items: center;
+  margin-bottom: 0;
+}
+
+.governance-page-heading > div {
+  min-width: 0;
+}
+
+.governance-panel {
+  padding: 0;
+  overflow: hidden;
+}
+
+.governance-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--line);
+  background:
+    linear-gradient(120deg, rgba(36, 92, 80, 0.06), transparent 48%),
+    rgba(248, 244, 235, 0.66);
+}
+
+.governance-summary-card {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  padding: 13px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--paper);
+  box-shadow: var(--shadow-sm);
+}
+
+.governance-summary-card > span {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.governance-summary-card > strong {
+  color: var(--ink);
+  font-size: 1.08rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.governance-summary-card > small {
+  color: var(--muted);
+  font-size: 0.72rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.governance-summary-primary {
+  border-color: rgba(36, 92, 80, 0.28);
+  background: var(--color-primary-soft);
+}
+
+.governance-summary-primary > strong {
+  color: var(--color-primary);
+}
+
+.governance-panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 17px 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.governance-panel-heading > div:first-child {
+  min-width: 0;
+}
+
+.governance-panel-heading h2 {
+  margin: 0;
+  font-size: 1.16rem;
+}
+
+.governance-panel-heading .helper-text {
+  margin-top: 4px;
+  font-size: 0.8rem;
+}
+
+.event-governance-panel .abnormal-event-filters {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 11px 12px;
+  padding: 15px 18px;
+}
+
+.event-governance-panel .patient-filter-actions {
+  grid-column: 1 / -1;
+}
+
+.governance-action-bar {
+  justify-content: space-between;
+  padding: 12px 18px;
+}
+
+.governance-action-copy,
+.governance-action-buttons {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.governance-action-copy .helper-text {
+  margin: 0;
+}
+
+.event-governance-table-wrap,
+.account-table-wrap {
+  padding: 0 12px 10px;
+  overflow-x: auto;
+}
+
+.event-governance-table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+}
+
+.event-governance-table th,
+.event-governance-table td {
+  padding: 9px 7px;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+  font-size: 0.76rem;
+  line-height: 1.45;
+}
+
+.event-governance-table th {
+  font-size: 0.67rem;
+  letter-spacing: 0.02em;
+}
+
+.event-governance-table .event-col-select {
+  width: 34px;
+  padding-inline: 4px;
+}
+
+.event-governance-table .event-col-rule {
+  width: 20%;
+}
+
+.event-governance-table .event-col-patient {
+  width: 18%;
+}
+
+.event-governance-table .event-col-device {
+  width: 12%;
+}
+
+.event-governance-table .event-col-time {
+  width: 15%;
+}
+
+.event-governance-table .event-col-reader {
+  width: 9%;
+}
+
+.event-governance-table .event-col-remark {
+  width: 12%;
+}
+
+.event-governance-table .event-col-actions {
+  width: 14%;
+}
+
+.event-rule-cell .status-badge,
+.event-patient-cell .status-badge {
+  margin-bottom: 4px;
+}
+
+.event-rule-cell > span,
+.event-patient-cell > span,
+.event-col-device > span,
+.event-col-time > span {
+  display: block;
+}
+
+.event-patient-button {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  color: var(--color-primary);
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 800;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.event-patient-button:hover,
+.event-patient-button:focus-visible {
+  text-decoration: underline;
+}
+
+.event-patient-button:focus-visible {
+  outline: 2px solid rgba(36, 92, 80, 0.28);
+  outline-offset: 2px;
+}
+
+.event-mono {
+  display: block;
+  overflow-wrap: anywhere;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 0.69rem;
+  font-weight: 700;
+}
+
+.event-governance-table .abnormal-event-remark-preview {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.event-governance-table .abnormal-event-row-actions {
+  white-space: normal;
+}
+
+.event-governance-table .abnormal-event-row-actions .text-button {
+  display: block;
+  padding: 0;
+  margin: 0;
+  text-align: left;
+}
+
+.event-governance-table .abnormal-event-row-actions .text-button + .text-button {
+  margin-top: 4px;
+}
+
+.governance-empty-state {
+  min-height: 104px;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 5px;
+}
+
+.governance-empty-state strong {
+  color: var(--ink);
+}
+
+.governance-pagination {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  padding: 13px 18px;
+  border-top: 1px solid var(--line);
+  background: rgba(248, 244, 235, 0.44);
+}
+
+.governance-account-directory {
+  gap: 16px;
+}
+
+.account-governance-summary {
+  margin-top: 0;
+}
+
+.account-governance-panel {
+  margin-top: 0;
+}
+
+.account-governance-table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+}
+
+.account-governance-table th,
+.account-governance-table td {
+  padding: 10px 8px;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.account-governance-table th {
+  font-size: 0.69rem;
+}
+
+.account-governance-table th:nth-child(1) {
+  width: 22%;
+}
+
+.account-governance-table th:nth-child(2) {
+  width: 15%;
+}
+
+.account-governance-table th:nth-child(3) {
+  width: 15%;
+}
+
+.account-governance-table th:nth-child(4) {
+  width: 10%;
+}
+
+.account-governance-table th:nth-child(5) {
+  width: 13%;
+}
+
+.account-governance-table th:nth-child(6) {
+  width: 25%;
+}
+
+.account-governance-table .action-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 9px;
+}
+
+.account-governance-table .action-group .text-button {
+  padding: 0;
+}
+
+@media (max-width: 1100px) {
+  .event-governance-panel .abnormal-event-filters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .governance-panel-heading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .governance-panel-heading .filter-tabs {
+    align-self: flex-start;
+  }
+
+  .event-governance-panel .abnormal-event-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .event-governance-table .event-col-device,
+  .event-governance-table .event-col-reader,
+  .event-governance-table .event-col-remark,
+  .account-governance-table .account-col-secondary {
+    display: none;
+  }
+
+  .event-governance-table .event-col-rule {
+    width: 31%;
+  }
+
+  .event-governance-table .event-col-patient {
+    width: 29%;
+  }
+
+  .event-governance-table .event-col-time {
+    width: 18%;
+  }
+
+  .event-governance-table .event-col-actions {
+    width: 22%;
+  }
+
+  .account-governance-table th:nth-child(1) {
+    width: 28%;
+  }
+
+  .account-governance-table th:nth-child(2) {
+    width: 20%;
+  }
+
+  .account-governance-table th:nth-child(3) {
+    width: 22%;
+  }
+
+  .account-governance-table th:nth-child(6) {
+    width: 30%;
+  }
+}
+
+@media (max-width: 620px) {
+  .governance-summary {
+    grid-template-columns: 1fr;
+  }
+
+  .governance-action-bar,
+  .governance-action-buttons {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .governance-action-buttons .button {
+    width: 100%;
+  }
+}
+
+@media (max-width: 560px) {
+  .event-governance-table .event-col-time {
+    display: none;
+  }
+
+  .event-governance-table .event-col-rule {
+    width: 34%;
+  }
+
+  .event-governance-table .event-col-patient {
+    width: 34%;
+  }
+
+  .event-governance-table .event-col-actions {
+    width: 32%;
+  }
+
+  .governance-panel-heading .filter-tabs {
+    width: 100%;
+  }
+
+  .governance-panel-heading .filter-tabs button {
+    flex: 1;
+    padding-inline: 8px;
+  }
+}

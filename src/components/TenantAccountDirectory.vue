@@ -59,6 +59,7 @@ const 重置错误 = ref('');
 
 const 是平台模式 = computed(() => props.mode === 'platform');
 const 是本人 = (账号: TenantAccount) => !是平台模式.value && 账号.id === 当前用户.value?.id;
+const 当前页平台停用数 = computed(() => 账号列表.value.filter((账号) => 账号.platformDisabled).length);
 
 function 错误文本(错误: unknown, 默认文本: string) {
   return 错误 instanceof ApiError ? 错误.message : 默认文本;
@@ -234,9 +235,29 @@ onMounted(加载账号);
 </script>
 
 <template>
-  <div class="tenant-account-directory" :aria-label="是平台模式 ? '平台机构账号管理' : '机构账号管理'">
-    <div v-if="操作提示" class="alert alert-success" role="status">{{ 操作提示 }}</div>
-    <div v-if="操作错误" class="alert alert-error" role="alert">{{ 操作错误 }}</div>
+  <div class="tenant-account-directory governance-account-directory" :aria-label="是平台模式 ? '平台机构账号管理' : '机构账号管理'">
+    <section class="governance-summary account-governance-summary" aria-label="账号概览">
+      <article class="governance-summary-card governance-summary-primary">
+        <span>当前结果</span>
+        <strong>账号总数 {{ 总数 }}</strong>
+        <small>共 {{ 总页数 }} 页可翻阅</small>
+      </article>
+      <article class="governance-summary-card">
+        <span>本页展示</span>
+        <strong>本页 {{ 账号列表.length }}</strong>
+        <small>每页 {{ 每页数量 }} 个账号</small>
+      </article>
+      <article class="governance-summary-card">
+        <span>平台治理</span>
+        <strong>平台停用 {{ 当前页平台停用数 }}</strong>
+        <small>平台停用优先级始终有效</small>
+      </article>
+    </section>
+
+    <div class="patient-notice-stack" aria-live="polite">
+      <div v-if="操作提示" class="alert alert-success" role="status">{{ 操作提示 }}</div>
+      <div v-if="操作错误" class="alert alert-error" role="alert">{{ 操作错误 }}</div>
+    </div>
 
     <div class="account-toolbar">
       <div class="filter-tabs" role="tablist" aria-label="账号状态筛选">
@@ -306,21 +327,29 @@ onMounted(加载账号);
       </div>
     </form>
 
-    <div class="panel account-table-panel">
+    <div class="panel account-table-panel governance-panel account-governance-panel">
+      <header class="governance-panel-heading">
+        <div>
+          <p class="eyebrow">统一账号目录</p>
+          <h2>{{ 是平台模式 ? '机构账号查看' : '普通只读账号' }}</h2>
+          <p class="helper-text">按状态、手机号、角色和创建日期筛选；机构管理员只维护普通只读账号，平台停用与本人保护规则保持不变。</p>
+        </div>
+        <span class="read-only-chip">{{ 是平台模式 ? '平台只读' : '仅管理普通账号' }}</span>
+      </header>
       <div v-if="正在加载" class="state-box">正在加载机构账号…</div>
       <div v-else-if="加载错误" class="state-box">
         <div class="alert alert-error" role="alert">{{ 加载错误 }}</div>
         <button class="button" type="button" @click="加载账号">重新加载</button>
       </div>
-      <div v-else class="table-wrap">
-        <table class="data-table account-table" aria-label="机构账号列表">
+      <div v-else class="table-wrap account-table-wrap">
+        <table class="data-table account-table account-governance-table" aria-label="机构账号列表">
           <thead>
             <tr>
               <th scope="col">账号手机号</th>
               <th scope="col">角色</th>
               <th scope="col">状态</th>
-              <th scope="col">首次改密</th>
-              <th scope="col">创建日期</th>
+              <th scope="col" class="account-col-secondary">首次改密</th>
+              <th scope="col" class="account-col-secondary">创建日期</th>
               <th scope="col">操作</th>
             </tr>
           </thead>
@@ -340,8 +369,8 @@ onMounted(加载账号);
                   {{ 状态名称[账号.status] }}
                 </span>
               </td>
-              <td>{{ 账号.mustChangePassword ? '待修改' : '已完成' }}</td>
-              <td>{{ 账号.createdAt.slice(0, 10) }}</td>
+              <td class="account-col-secondary">{{ 账号.mustChangePassword ? '待修改' : '已完成' }}</td>
+              <td class="account-col-secondary">{{ 账号.createdAt.slice(0, 10) }}</td>
               <td>
                 <div v-if="!是平台模式" class="action-group">
                   <template v-if="是本人(账号)">
