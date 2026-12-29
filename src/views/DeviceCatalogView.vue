@@ -2,7 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue';
 import { ApiError, 新增设备, 更新设备, 导入设备清单, 获取设备目录, 删除全局设备 } from '../api';
 import { 当前用户 } from '../auth';
-import type { Device } from '../types';
+import type { Device, DeviceImportResponse } from '../types';
 
 const 设备列表 = ref<Device[]>([]);
 const 是超级管理员 = computed(() => 当前用户.value?.role === 'super_admin');
@@ -20,6 +20,27 @@ const 导入错误 = ref('');
 const 选中文件 = ref<File | null>(null);
 const 文件输入 = ref<HTMLInputElement | null>(null);
 const 表单 = reactive({ mac: '', model: '', name: '' });
+const 设备关键词 = ref('');
+const 机构占用筛选 = ref<'all' | 'occupied' | 'unoccupied'>('all');
+const 导入结果 = ref<DeviceImportResponse | null>(null);
+const 待删除设备 = ref<Device | null>(null);
+const 已占用数 = computed(() => 设备列表.value.filter((设备) => Boolean(设备.importedTenant)).length);
+const 未占用数 = computed(() => 设备列表.value.length - 已占用数.value);
+const 筛选后设备 = computed(() => {
+  const 关键词 = 设备关键词.value.trim().toLowerCase();
+  return 设备列表.value.filter((设备) => {
+    if (机构占用筛选.value === 'occupied' && !设备.importedTenant) return false;
+    if (机构占用筛选.value === 'unoccupied' && 设备.importedTenant) return false;
+    if (!关键词) return true;
+    return [
+      设备.mac,
+      设备.model,
+      设备.name,
+      设备.importedTenant?.fullName ?? '',
+      设备.importedTenant?.shortName ?? '',
+    ].join(' ').toLowerCase().includes(关键词);
+  });
+});
 
 function 错误文本(错误: unknown, 默认文本: string) {
   return 错误 instanceof ApiError ? 错误.message : 默认文本;
@@ -37,19 +58,37 @@ async function 加载设备() {
   }
 }
 
-async function 删除单个设备(设备: Device) {
+function 请求删除设备(设备: Device) {
+  if (!是超级管理员.value) return;
   操作错误.value = '';
   操作提示.value = '';
+  待删除设备.value = 设备;
+}
+
+async function 确认删除设备() {
+  const 设备 = 待删除设备.value;
+  if (!设备 || !是超级管理员.value) return;
   正在删除编号.value = 设备.id;
   try {
     await 删除全局设备(设备.id);
+    待删除设备.value = null;
     操作提示.value = `已删除设备 ${设备.mac}`;
     await 加载设备();
   } catch (错误) {
+    待删除设备.value = null;
     操作错误.value = 错误文本(错误, '删除设备失败，请稍后重试');
   } finally {
     正在删除编号.value = null;
   }
+}
+
+function 重置设备筛选() {
+  设备关键词.value = '';
+  机构占用筛选.value = 'all';
+}
+
+function 筛选设备() {
+  操作错误.value = '';
 }
 
 function 打开新增对话框() {
@@ -119,11 +158,13 @@ async function 提交导入() {
   正在导入.value = true;
   try {
     const 结果 = await 导入设备清单(选中文件.value);
+    导入结果.value = 结果;
     操作提示.value = `已导入 ${结果.importedCount} 台设备`;
     选中文件.value = null;
     if (文件输入.value) 文件输入.value.value = '';
     await 加载设备();
   } catch (错误) {
+    导入结果.value = null;
     导入错误.value = 错误文本(错误, '设备清单导入失败，请检查文件内容');
   } finally {
     正在导入.value = false;
@@ -134,7 +175,7 @@ onMounted(加载设备);
 </script>
 
 <template>
-  <section class="page-section">
+  <section class="page-section device-asset-page">
     <header class="page-heading device-heading">
       <div>
         <p class="eyebrow">全局设备资产</p>
@@ -148,6 +189,24 @@ onMounted(加载设备);
 
     <div v-if="操作提示" class="alert alert-success" role="status">{{ 操作提示 }}</div>
     <div v-if="操作错误" class="alert alert-error" role="alert">{{ 操作错误 }}</div>
+
+    <section class="governance-summary device-asset-summary" aria-label="设备资产概览">
+      <article class="governance-summary-card governance-summary-primary">
+        <span>设备资产</span>
+        <strong>设备总数 {{ 设备列表.length }}</strong>
+        <small>全局设备目录</small>
+      </article>
+      <article class="governance-summary-card">
+        <span>当前占用</span>
+        <strong>已占用 {{ 已占用数 }}</strong>
+        <small>已被机构导入使用</small>
+      </article>
+      <article class="governance-summary-card">
+        <span>可分配</span>
+        <strong>未占用 {{ 未占用数 }}</strong>
+        <small>可供机构后续导入</small>
+      </article>
+    </section>
 
     <section class="panel device-import-panel" aria-label="设备清单批量导入">
       <div>
@@ -168,58 +227,94 @@ onMounted(加载设备);
             @change="选择导入文件"
           />
         </div>
-        <button class="button" type="button" :disabled="正在导入 || !选中文件" @click="提交导入">
+        <button class="button button-primary" type="button" :disabled="正在导入 || !选中文件" @click="提交导入">
           {{ 正在导入 ? '正在导入…' : '导入设备' }}
         </button>
       </div>
       <div v-if="导入错误" class="alert alert-error" role="alert">{{ 导入错误 }}</div>
+      <section v-if="导入结果" class="device-import-result" aria-label="设备导入结果">
+        <div class="alert alert-success" role="status">
+          成功导入 {{ 导入结果.importedCount }} 台，忽略 0 行
+        </div>
+        <p class="helper-text">最近导入的 {{ 导入结果.items.length }} 台设备已进入全局目录，可在下方继续筛选或编辑。</p>
+      </section>
     </section>
 
-    <section class="panel account-table-panel">
+    <section class="panel governance-panel device-directory-panel">
+      <header class="governance-panel-heading">
+        <div>
+          <p class="eyebrow">全局目录</p>
+          <h2>设备清单与占用机构</h2>
+          <p class="helper-text">按 MAC、型号、设备名称或占用机构筛选；危险删除操作仅平台超级管理员可见并需二次确认。</p>
+        </div>
+        <span class="read-only-chip">{{ 是超级管理员 ? '可维护与删除' : '可维护不可删除' }}</span>
+      </header>
+
+      <div class="device-directory-filters" aria-label="设备筛选">
+        <div class="patient-filter-field">
+          <label for="device-keyword">设备关键词</label>
+          <input id="device-keyword" v-model="设备关键词" type="search" placeholder="MAC、型号、名称或机构" />
+        </div>
+        <div class="patient-filter-field">
+          <label for="device-occupancy">机构占用</label>
+          <select id="device-occupancy" v-model="机构占用筛选">
+            <option value="all">全部设备</option>
+            <option value="occupied">已被机构占用</option>
+            <option value="unoccupied">未被机构占用</option>
+          </select>
+        </div>
+        <div class="device-filter-actions">
+          <button class="button button-primary" type="button" @click="筛选设备">筛选设备</button>
+          <button class="button button-secondary" type="button" @click="重置设备筛选">重置筛选</button>
+        </div>
+      </div>
+
       <div v-if="正在加载" class="state-box">正在加载全局设备目录…</div>
       <div v-else-if="加载错误" class="state-box">
         <div class="alert alert-error" role="alert">{{ 加载错误 }}</div>
         <button class="button" type="button" @click="加载设备">重新加载</button>
       </div>
-      <div v-else class="table-wrap">
-        <table class="data-table device-table" aria-label="全局设备目录">
+      <div v-else class="table-wrap device-governance-wrap">
+        <table class="data-table device-table device-governance-table" aria-label="全局设备目录">
           <thead>
             <tr>
               <th scope="col">MAC</th>
               <th scope="col">型号</th>
               <th scope="col">名称</th>
-              <th scope="col">导入机构</th>
+              <th scope="col">当前占用机构</th>
               <th scope="col">更新时间</th>
               <th scope="col">操作</th>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="设备 in 设备列表" :key="设备.id">
-              <td><span class="strong-cell">{{ 设备.mac }}</span></td>
-              <td>{{ 设备.model }}</td>
-              <td>{{ 设备.name }}</td>
-              <td>
-                <span v-if="设备.importedTenant">{{ 设备.importedTenant.fullName }}</span>
+            <tr v-for="设备 in 筛选后设备" :key="设备.id">
+              <td class="device-mono-cell"><span class="strong-cell">{{ 设备.mac }}</span></td>
+              <td class="device-model-cell">{{ 设备.model }}</td>
+              <td class="device-name-cell">{{ 设备.name }}</td>
+              <td class="device-tenant-cell">
+                <span v-if="设备.importedTenant" :title="设备.importedTenant.fullName">{{ 设备.importedTenant.fullName }}</span>
                 <span v-else class="table-subtext">未被机构导入</span>
               </td>
-              <td>{{ 设备.updatedAt.slice(0, 10) }}</td>
+              <td class="device-time-cell">{{ 设备.updatedAt.slice(0, 10) }}</td>
               <td>
-                <span class="action-group">
+                <span class="action-group device-row-actions">
                   <button class="text-button" type="button" @click="打开编辑对话框(设备)">编辑</button>
                   <button
                     v-if="是超级管理员"
-                    class="text-button"
+                    class="text-button danger-text"
                     type="button"
                     :disabled="正在删除编号 === 设备.id"
-                    @click="删除单个设备(设备)"
+                    @click="请求删除设备(设备)"
                   >
                     {{ 正在删除编号 === 设备.id ? '正在删除…' : '删除' }}
                   </button>
                 </span>
               </td>
             </tr>
-            <tr v-if="!设备列表.length">
-              <td colspan="6" class="empty-cell">暂无设备，请先新增或批量导入</td>
+            <tr v-if="!筛选后设备.length">
+              <td colspan="6" class="empty-cell">
+                {{ 设备列表.length ? '暂无符合条件的设备' : '暂无设备，请先新增或批量导入' }}
+              </td>
             </tr>
           </tbody>
         </table>
@@ -238,35 +333,15 @@ onMounted(加载设备);
         <form class="form-stack account-dialog-form" @submit.prevent="提交表单">
           <div class="field">
             <label for="device-mac">MAC</label>
-            <input
-              id="device-mac"
-              v-model="表单.mac"
-              type="text"
-              maxlength="24"
-              autocomplete="off"
-              placeholder="请输入 12 位英文字母或数字"
-            />
+            <input id="device-mac" v-model="表单.mac" type="text" maxlength="24" autocomplete="off" placeholder="请输入 12 位英文字母或数字" />
           </div>
           <div class="field">
             <label for="device-model">型号</label>
-            <input
-              id="device-model"
-              v-model="表单.model"
-              type="text"
-              maxlength="32"
-              autocomplete="off"
-              placeholder="请输入 1～32 个字符"
-            />
+            <input id="device-model" v-model="表单.model" type="text" maxlength="32" autocomplete="off" placeholder="请输入 1～32 个字符" />
           </div>
           <div class="field">
             <label for="device-name">设备名称</label>
-            <input
-              id="device-name"
-              v-model="表单.name"
-              type="text"
-              autocomplete="off"
-              placeholder="留空时自动生成"
-            />
+            <input id="device-name" v-model="表单.name" type="text" autocomplete="off" placeholder="留空时自动生成" />
           </div>
           <span v-if="表单错误" class="field-error" role="alert">{{ 表单错误 }}</span>
           <div class="dialog-actions">
@@ -276,6 +351,20 @@ onMounted(加载设备);
             </button>
           </div>
         </form>
+      </section>
+    </div>
+
+    <div v-if="待删除设备" class="dialog-backdrop" @click.self="待删除设备 = null">
+      <section class="dialog-card" role="dialog" aria-modal="true" aria-label="确认删除设备">
+        <p class="eyebrow">危险操作确认</p>
+        <h2>确认删除设备</h2>
+        <p>将删除全局设备 {{ 待删除设备.mac }}（{{ 待删除设备.name }}）。若设备已被机构占用，机构端对应记录也会同步移除；该操作不可撤销。</p>
+        <div class="dialog-actions">
+          <button class="button button-secondary" type="button" :disabled="正在删除编号 !== null" @click="待删除设备 = null">取消</button>
+          <button class="button button-danger" type="button" :disabled="正在删除编号 !== null" @click="确认删除设备">
+            {{ 正在删除编号 !== null ? '正在删除…' : '确认删除' }}
+          </button>
+        </div>
       </section>
     </div>
   </section>

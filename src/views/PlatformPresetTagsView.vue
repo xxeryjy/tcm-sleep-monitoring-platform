@@ -37,6 +37,9 @@ const 标签表单 = reactive({
 const 选中机构 = computed(
   () => 机构列表.value.find((机构) => String(机构.id) === 选中机构编号.value) ?? null,
 );
+const 模板启用数 = computed(() => 模板标签.value.filter((标签) => 标签.enabled).length);
+const 机构标签启用数 = computed(() => 机构标签.value.filter((标签) => 标签.enabled).length);
+const 已使用标签数 = computed(() => 机构标签.value.filter((标签) => 标签.used).length);
 
 function 错误文本(错误: unknown, 默认文本: string) {
   return 错误 instanceof ApiError ? 错误.message : 默认文本;
@@ -195,7 +198,7 @@ onMounted(加载页面);
 </script>
 
 <template>
-  <section class="page-section">
+  <section class="page-section preset-tag-governance-page">
     <header class="page-heading">
       <div>
         <p class="eyebrow">平台患者标签治理</p>
@@ -215,6 +218,24 @@ onMounted(加载页面);
     <template v-else>
       <div v-if="操作提示" class="alert alert-success" role="status">{{ 操作提示 }}</div>
       <div v-if="操作错误" class="alert alert-error" role="alert">{{ 操作错误 }}</div>
+
+      <section class="governance-summary preset-tag-summary" aria-label="预设标签概览">
+        <article class="governance-summary-card governance-summary-primary">
+          <span>平台默认模板</span>
+          <strong>模板标签 {{ 模板标签.length }}</strong>
+          <small>其中启用 {{ 模板启用数 }} 个</small>
+        </article>
+        <article class="governance-summary-card">
+          <span>当前机构标签</span>
+          <strong>机构标签 {{ 机构标签.length }}</strong>
+          <small>{{ 选中机构 ? 选中机构.fullName : '尚未选择机构' }}</small>
+        </article>
+        <article class="governance-summary-card">
+          <span>使用与状态</span>
+          <strong>{{ 选中机构 ? `启用 ${机构标签启用数}` : '等待选择机构' }}</strong>
+          <small>已使用标签 {{ 已使用标签数 }} 个，仅可停用</small>
+        </article>
+      </section>
 
       <section
         v-if="编辑范围"
@@ -263,7 +284,7 @@ onMounted(加载页面);
         </div>
       </section>
 
-      <section class="panel preset-tag-panel">
+      <section class="panel preset-tag-panel governance-panel preset-tag-governance-panel">
         <header class="preset-tag-panel-heading">
           <div>
             <p class="eyebrow">开户初始化快照</p>
@@ -271,8 +292,8 @@ onMounted(加载页面);
           </div>
           <button class="button" type="button" @click="打开新增('template')">新增模板标签</button>
         </header>
-        <div class="table-wrap">
-          <table class="data-table preset-tag-table" aria-label="平台默认标签模板">
+        <div class="table-wrap preset-tag-table-wrap">
+          <table class="data-table preset-tag-table preset-tag-governance-table" aria-label="平台默认标签模板">
             <thead>
               <tr>
                 <th scope="col">排序</th>
@@ -312,7 +333,7 @@ onMounted(加载页面);
         </div>
       </section>
 
-      <section class="panel preset-tag-panel">
+      <section class="panel preset-tag-panel governance-panel preset-tag-governance-panel">
         <header class="preset-tag-panel-heading preset-tag-tenant-heading">
           <div>
             <p class="eyebrow">机构标签配置</p>
@@ -342,7 +363,7 @@ onMounted(加载页面);
 
         <div v-if="正在加载机构标签" class="state-box">正在加载机构预设标签…</div>
         <div v-else class="table-wrap">
-          <table class="data-table preset-tag-table" aria-label="机构预设标签">
+          <table class="data-table preset-tag-table preset-tag-governance-table" aria-label="机构预设标签">
             <thead>
               <tr>
                 <th scope="col">排序</th>

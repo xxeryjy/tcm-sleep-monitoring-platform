@@ -455,6 +455,9 @@ try {
     0,
     '超级管理员页面也不应出现报废或跨院调拨入口',
   );
+  await 页面行.getByRole('button', { name: '删除', exact: true }).click();
+  const 删除确认框 = 超级管理员页面.getByRole('dialog', { name: '确认删除设备', exact: true });
+  await 删除确认框.waitFor();
   const [页面删除响应] = await Promise.all([
     超级管理员页面.waitForResponse((响应) => {
       return (
@@ -462,7 +465,7 @@ try {
         new URL(响应.url()).pathname === `/api/devices/${页面删除设备.id}`
       );
     }),
-    页面行.getByRole('button', { name: '删除', exact: true }).click(),
+    删除确认框.getByRole('button', { name: '确认删除', exact: true }).click(),
   ]);
   assert.equal(页面删除响应.status(), 200, '超级管理员页面应能调用全局设备删除接口');
   await 超级管理员页面.getByRole('status').filter({ hasText: '已删除设备' }).waitFor();

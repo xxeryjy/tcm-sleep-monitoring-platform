@@ -446,6 +446,9 @@ try {
   await 甲行.getByText(甲手机号, { exact: true }).waitFor();
   await 甲行.getByText(甲机构.fullName, { exact: true }).waitFor();
   assert.equal(await 超级表格.getByRole('row', { name: /乙院待删患者/ }).count(), 0);
+  await 甲行.getByRole('button', { name: '删除', exact: true }).click();
+  const 患者删除确认框 = 超级页面.getByRole('dialog', { name: '确认删除平台患者', exact: true });
+  await 患者删除确认框.waitFor();
   const [超级删除响应] = await Promise.all([
     超级页面.waitForResponse((项) => {
       return (
@@ -453,7 +456,7 @@ try {
         new URL(项.url()).pathname === `/api/platform/patients/${甲患者编号}`
       );
     }),
-    甲行.getByRole('button', { name: '删除', exact: true }).click(),
+    患者删除确认框.getByRole('button', { name: '确认删除', exact: true }).click(),
   ]);
   assert.equal(超级删除响应.status(), 200, '平台超级管理员应能通过页面删除患者');
   await 超级页面

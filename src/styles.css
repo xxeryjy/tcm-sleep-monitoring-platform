@@ -5865,3 +5865,382 @@ h3,
     flex-direction: column;
   }
 }
+
+/* Ticket 34：平台设备、患者与标签模板统一重做 */
+.button-danger {
+  border-color: var(--color-danger);
+  color: #fff;
+  background: var(--color-danger);
+}
+
+.button-danger:hover:not(:disabled) {
+  background: var(--color-danger-hover);
+}
+
+.device-asset-page,
+.platform-patient-page,
+.preset-tag-governance-page {
+  display: grid;
+  gap: 18px;
+}
+
+.device-asset-page > .page-heading,
+.platform-patient-page > .page-heading,
+.preset-tag-governance-page > .page-heading {
+  margin-bottom: 0;
+}
+
+.device-asset-summary,
+.platform-patient-summary,
+.preset-tag-summary {
+  margin-top: 0;
+}
+
+.device-directory-panel,
+.platform-patient-panel,
+.preset-tag-governance-panel {
+  margin-top: 0;
+}
+
+.device-directory-filters {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.5fr) minmax(170px, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+  padding: 15px 18px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(248, 244, 235, 0.54);
+}
+
+.device-filter-actions,
+.platform-patient-filter-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.device-governance-wrap,
+.platform-patient-wrap,
+.preset-tag-table-wrap {
+  padding: 0 12px 10px;
+  overflow-x: auto;
+}
+
+.device-governance-table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+}
+
+.device-governance-table th,
+.device-governance-table td {
+  padding: 10px 8px;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+  font-size: 0.77rem;
+  line-height: 1.48;
+}
+
+.device-governance-table th {
+  font-size: 0.67rem;
+}
+
+.device-governance-table th:nth-child(1) {
+  width: 15%;
+}
+
+.device-governance-table th:nth-child(2) {
+  width: 15%;
+}
+
+.device-governance-table th:nth-child(3) {
+  width: 18%;
+}
+
+.device-governance-table th:nth-child(4) {
+  width: 27%;
+}
+
+.device-governance-table th:nth-child(5) {
+  width: 11%;
+}
+
+.device-governance-table th:nth-child(6) {
+  width: 14%;
+}
+
+.device-mono-cell,
+.device-model-cell {
+  overflow-wrap: anywhere;
+}
+
+.device-tenant-cell > span {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.device-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 9px;
+}
+
+.device-row-actions .text-button {
+  padding: 0;
+}
+
+.device-import-result {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 4px;
+}
+
+.device-import-result .helper-text {
+  margin-top: 0;
+  font-size: 0.76rem;
+}
+
+.platform-patient-summary .governance-summary-card:first-child strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.platform-patient-toolbar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: end;
+  gap: 11px 12px;
+  padding: 15px 18px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(248, 244, 235, 0.54);
+}
+
+.platform-patient-toolbar .patient-filter-field {
+  min-width: 0;
+}
+
+.platform-patient-filter-actions {
+  grid-column: 1 / -1;
+  justify-content: flex-end;
+}
+
+.platform-patient-governance-table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+}
+
+.platform-patient-governance-table th,
+.platform-patient-governance-table td {
+  padding: 9px 7px;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+
+.platform-patient-governance-table th {
+  font-size: 0.66rem;
+}
+
+.platform-patient-governance-table th:nth-child(1) {
+  width: 19%;
+}
+
+.platform-patient-governance-table th:nth-child(2) {
+  width: 15%;
+}
+
+.platform-patient-governance-table th:nth-child(3) {
+  width: 12%;
+}
+
+.platform-patient-governance-table th:nth-child(4) {
+  width: 18%;
+}
+
+.platform-patient-governance-table th:nth-child(5) {
+  width: 8%;
+}
+
+.platform-patient-governance-table th:nth-child(6) {
+  width: 11%;
+}
+
+.platform-patient-governance-table th:nth-child(7) {
+  width: 8%;
+}
+
+.platform-patient-governance-table th:nth-child(8) {
+  width: 9%;
+}
+
+.platform-patient-tenant-cell {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.platform-patient-name {
+  overflow-wrap: anywhere;
+}
+
+.platform-patient-mono {
+  overflow-wrap: anywhere;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 0.7rem;
+}
+
+.platform-patient-remark {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.preset-tag-summary {
+  margin-bottom: 0;
+}
+
+.preset-tag-governance-table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+}
+
+.preset-tag-governance-table th,
+.preset-tag-governance-table td {
+  padding: 10px 9px;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+  font-size: 0.78rem;
+  line-height: 1.48;
+}
+
+.preset-tag-governance-table th:nth-child(1) {
+  width: 9%;
+}
+
+.preset-tag-governance-table th:nth-child(2) {
+  width: 27%;
+}
+
+.preset-tag-governance-table th:nth-child(3) {
+  width: 16%;
+}
+
+.preset-tag-governance-table th:nth-child(4) {
+  width: 25%;
+}
+
+.preset-tag-governance-table th:nth-child(5) {
+  width: 23%;
+}
+
+.preset-tag-governance-table .preset-tag-actions {
+  flex-wrap: wrap;
+  gap: 5px 10px;
+}
+
+.preset-tag-governance-table .preset-tag-actions .text-button {
+  padding: 0;
+}
+
+@media (max-width: 1080px) {
+  .platform-patient-toolbar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .platform-patient-filter-actions {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 900px) {
+  .device-directory-filters {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .device-filter-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+  }
+
+  .preset-tag-governance-table th:nth-child(1),
+  .preset-tag-governance-table td:nth-child(1) {
+    display: none;
+  }
+
+  .preset-tag-governance-table th:nth-child(2) {
+    width: 32%;
+  }
+
+  .preset-tag-governance-table th:nth-child(3) {
+    width: 18%;
+  }
+
+  .preset-tag-governance-table th:nth-child(4) {
+    width: 25%;
+  }
+
+  .preset-tag-governance-table th:nth-child(5) {
+    width: 25%;
+  }
+}
+
+@media (max-width: 680px) {
+  .device-asset-summary,
+  .platform-patient-summary,
+  .preset-tag-summary,
+  .device-directory-filters,
+  .platform-patient-toolbar {
+    grid-template-columns: 1fr;
+  }
+
+  .device-filter-actions,
+  .platform-patient-filter-actions {
+    grid-column: auto;
+    flex-direction: column;
+  }
+
+  .device-filter-actions .button,
+  .platform-patient-filter-actions .button {
+    width: 100%;
+  }
+
+  .platform-patient-governance-table th:nth-child(1),
+  .platform-patient-governance-table td:nth-child(1),
+  .platform-patient-governance-table th:nth-child(4),
+  .platform-patient-governance-table td:nth-child(4),
+  .platform-patient-governance-table th:nth-child(6),
+  .platform-patient-governance-table td:nth-child(6) {
+    display: none;
+  }
+
+  .platform-patient-governance-table th:nth-child(2) {
+    width: 32%;
+  }
+
+  .platform-patient-governance-table th:nth-child(3) {
+    width: 24%;
+  }
+
+  .platform-patient-governance-table th:nth-child(5) {
+    width: 14%;
+  }
+
+  .platform-patient-governance-table th:nth-child(7) {
+    width: 14%;
+  }
+
+  .platform-patient-governance-table th:nth-child(8) {
+    width: 16%;
+  }
+}
