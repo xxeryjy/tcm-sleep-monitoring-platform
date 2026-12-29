@@ -1,15 +1,19 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import type { RouteLocationRaw } from 'vue-router';
 import type { TenantPatient } from '../types';
 
 const props = defineProps<{
   patient: TenantPatient | null;
   loading: boolean;
   error: string;
+  canEdit?: boolean;
+  reportTo?: RouteLocationRaw;
 }>();
 
 const emit = defineEmits<{
   close: [];
+  edit: [];
 }>();
 
 const 抽屉容器 = ref<HTMLElement | null>(null);
@@ -83,7 +87,7 @@ onBeforeUnmount(() => {
       </header>
 
       <div class="drawer-body">
-        <div v-if="loading" class="state-box patient-drawer-state">
+        <div v-if="loading" class="state-box patient-drawer-state" role="status">
           <span class="loading-indicator" aria-hidden="true"></span>
           正在加载患者资料…
         </div>
@@ -140,6 +144,10 @@ onBeforeUnmount(() => {
               </dd>
             </div>
             <div>
+              <dt>绑定时间</dt>
+              <dd>{{ patient.boundAt ? patient.boundAt.slice(0, 10) : '—' }}</dd>
+            </div>
+            <div>
               <dt>患者备注</dt>
               <dd class="patient-profile-remark">{{ patient.remark || '—' }}</dd>
             </div>
@@ -169,6 +177,39 @@ onBeforeUnmount(() => {
               </span>
             </div>
           </section>
+
+          <section class="drawer-section patient-report-entry" aria-label="报告入口">
+            <div>
+              <p class="eyebrow">睡眠报告</p>
+              <h3>最新日报</h3>
+            </div>
+            <template v-if="patient.reportAvailable && patient.latestReport">
+              <p class="patient-report-summary">
+                <strong>{{ patient.latestReport.score }}</strong>
+                <span>{{ patient.latestReport.date }}</span>
+              </p>
+              <RouterLink
+                v-if="reportTo"
+                class="button button-primary"
+                :to="reportTo"
+              >
+                查看报告详情
+              </RouterLink>
+            </template>
+            <div v-else class="alert alert-warning">
+              {{
+                !patient.deviceLinked
+                  ? '患者未关联设备，历史睡眠报告不可回溯；机构端不提供代解绑入口。'
+                  : patient.reportMessage || '暂无可用睡眠报告'
+              }}
+            </div>
+          </section>
+
+          <div v-if="canEdit" class="drawer-actions patient-archive-actions">
+            <button class="button button-primary" type="button" @click="emit('edit')">
+              编辑档案
+            </button>
+          </div>
         </template>
       </div>
     </aside>

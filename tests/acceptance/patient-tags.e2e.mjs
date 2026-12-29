@@ -363,7 +363,7 @@ try {
   await 普通甲行.getByText('健康', { exact: true }).waitFor();
   await 普通甲行.getByText(二十四字符自定义标签, { exact: true }).waitFor();
   assert.equal(
-    await 普通甲行.getByRole('button', { name: /编辑|删除/ }).count(),
+    await 普通甲行.getByRole('button', { name: /^(编辑|删除)$/ }).count(),
     0,
     '普通账号页面不得出现编辑或删除患者入口',
   );

@@ -3867,3 +3867,421 @@ h3,
     justify-self: start;
   }
 }
+
+/* Ticket 30：机构患者管理与患者档案统一重做 */
+.patient-management-page {
+  display: grid;
+  gap: 18px;
+}
+
+.patient-page-heading {
+  align-items: center;
+  margin-bottom: 0;
+}
+
+.patient-page-heading > div {
+  min-width: 0;
+}
+
+.patient-notice-stack {
+  display: grid;
+  gap: 10px;
+}
+
+.patient-notice-stack:empty {
+  display: none;
+}
+
+.patient-operation-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.patient-operation-error .patient-notice {
+  flex: 1;
+}
+
+.patient-list-panel {
+  padding: 0;
+  overflow: hidden;
+}
+
+.patient-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(248, 244, 235, 0.62);
+}
+
+.patient-summary span {
+  min-width: 0;
+  padding: 10px 13px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  color: var(--ink);
+  background: var(--paper);
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  text-align: center;
+}
+
+.patient-summary span:nth-child(2) {
+  border-color: rgba(36, 92, 80, 0.28);
+  background: var(--color-primary-soft);
+}
+
+.patient-filters {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 11px 12px;
+  padding: 15px 18px;
+}
+
+.patient-filter-field {
+  min-width: 0;
+  gap: 5px;
+}
+
+.patient-filter-field label {
+  font-size: 0.76rem;
+}
+
+.patient-filter-field input,
+.patient-filter-field select {
+  min-height: 38px;
+  padding: 7px 10px;
+  font-size: 0.84rem;
+}
+
+.patient-filter-actions {
+  grid-column: span 4;
+  justify-content: flex-end;
+}
+
+.patient-table-wrap {
+  padding: 0 12px 10px;
+  overflow-x: auto;
+}
+
+.patient-table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+}
+
+.patient-table th,
+.patient-table td {
+  padding: 10px 8px;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+  font-size: 0.81rem;
+  line-height: 1.48;
+}
+
+.patient-table th {
+  font-size: 0.7rem;
+  letter-spacing: 0.03em;
+}
+
+.patient-table th:nth-child(1) {
+  width: 17%;
+}
+
+.patient-table th:nth-child(2) {
+  width: 16%;
+}
+
+.patient-table th:nth-child(3) {
+  width: 14%;
+}
+
+.patient-table th:nth-child(4) {
+  width: 15%;
+}
+
+.patient-table th:nth-child(5) {
+  width: 9%;
+}
+
+.patient-table th:nth-child(6) {
+  width: 14%;
+}
+
+.patient-table th:nth-child(7) {
+  width: 8%;
+}
+
+.patient-table th:nth-child(8) {
+  width: 7%;
+}
+
+.patient-identity-cell {
+  min-width: 0;
+}
+
+.patient-name-button {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  color: var(--color-primary);
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 800;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.patient-name-button:hover,
+.patient-name-button:focus-visible {
+  text-decoration: underline;
+}
+
+.patient-name-button:focus-visible {
+  outline: 2px solid rgba(36, 92, 80, 0.28);
+  outline-offset: 2px;
+}
+
+.patient-mobile-readonly {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 0.73rem;
+  white-space: nowrap;
+}
+
+.patient-tags-cell {
+  min-width: 0;
+}
+
+.patient-tag-list {
+  gap: 4px;
+}
+
+.patient-preview-tag {
+  max-width: 100%;
+  overflow: hidden;
+  padding: 3px 7px;
+  font-size: 0.68rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.patient-tag-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  padding: 3px 7px;
+  border: 1px dashed rgba(36, 92, 80, 0.38);
+  border-radius: var(--radius-pill);
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
+  cursor: help;
+  font-size: 0.68rem;
+  font-weight: 800;
+}
+
+.patient-remark-preview {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.patient-device-cell .status-badge {
+  margin-bottom: 4px;
+}
+
+.patient-device-cell .table-subtext,
+.patient-report-cell > span,
+.patient-report-cell > button {
+  display: block;
+}
+
+.patient-report-cell .text-button {
+  margin-top: 3px;
+  padding: 0;
+}
+
+.patient-row-actions {
+  white-space: normal;
+}
+
+.patient-row-actions .text-button {
+  display: block;
+  padding: 0;
+  text-align: left;
+}
+
+.patient-row-actions .text-button + .text-button {
+  margin-top: 3px;
+}
+
+.patient-empty-cell {
+  min-height: 116px;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 6px;
+}
+
+.patient-empty-cell strong {
+  color: var(--ink);
+}
+
+.patient-pagination {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  padding: 14px 18px;
+  border-top: 1px solid var(--line);
+  background: rgba(248, 244, 235, 0.42);
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.patient-profile-drawer .patient-report-entry {
+  background:
+    linear-gradient(145deg, rgba(36, 92, 80, 0.06), transparent 70%),
+    #fffdf9;
+}
+
+.patient-report-summary {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0;
+}
+
+.patient-report-summary strong {
+  color: var(--color-primary);
+  font-size: 2.2rem;
+  line-height: 1;
+}
+
+.patient-report-summary span {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.patient-archive-actions {
+  padding-top: 4px;
+}
+
+.patient-report-page {
+  display: grid;
+  gap: 18px;
+}
+
+.patient-report-heading {
+  align-items: center;
+  margin-bottom: 0;
+}
+
+.patient-report-patient-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 20px;
+}
+
+.patient-report-patient-card h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 1.2rem;
+}
+
+.patient-report-patient-card p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.patient-report-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 18px;
+}
+
+.patient-report-card {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  padding: 20px;
+}
+
+.patient-report-score {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--color-primary);
+}
+
+.patient-report-score strong {
+  font-size: clamp(2.4rem, 5vw, 3.7rem);
+  line-height: 1;
+}
+
+.patient-report-score span {
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+@media (max-width: 1200px) {
+  .patient-table {
+    min-width: 960px;
+  }
+}
+
+@media (max-width: 900px) {
+  .patient-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .patient-filter-actions {
+    grid-column: 1 / -1;
+  }
+
+  .patient-report-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 620px) {
+  .patient-summary,
+  .patient-filters,
+  .patient-report-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .patient-filter-actions {
+    grid-column: auto;
+    flex-direction: column;
+  }
+
+  .patient-filter-actions .button {
+    width: 100%;
+  }
+
+  .patient-operation-error,
+  .patient-report-patient-card {
+    align-items: stretch;
+    grid-template-columns: 1fr;
+  }
+
+  .patient-report-patient-card .status-badge {
+    justify-self: start;
+  }
+}

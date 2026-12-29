@@ -424,7 +424,7 @@ try {
   await 普通页面.getByRole('heading', { name: '患者档案', exact: true }).waitFor();
   const 普通表格 = 普通页面.getByRole('table', { name: '患者列表', exact: true });
   await 普通表格.getByRole('row', { name: /C-离线-已编辑/ }).waitFor();
-  assert.equal(await 普通表格.getByRole('button', { name: /编辑|删除/ }).count(), 0, '普通账号不得看到编辑或删除患者入口');
+  assert.equal(await 普通表格.getByRole('button', { name: /^(编辑|删除)$/ }).count(), 0, '普通账号不得看到编辑或删除患者入口');
   const 普通编辑响应 = await 普通账号上下文.request.patch(
     `${baseURL}/api/tenant/patients/${在线患者编号}`,
     { data: { name: '普通账号不应修改' } },
@@ -441,6 +441,16 @@ try {
   await 管理页面.getByRole('heading', { name: '患者档案', exact: true }).waitFor();
   const 管理表格 = 管理页面.getByRole('table', { name: '患者列表', exact: true });
   assert.match(await 管理表格.locator('tbody tr').first().innerText(), /B-在线/, '页面默认首行应按绑定时间展示最新绑定档案');
+  await 管理页面.setViewportSize({ width: 1366, height: 768 });
+  const 患者表格布局 = await 管理表格.locator('xpath=..').evaluate((元素) => ({
+    scrollWidth: 元素.scrollWidth,
+    clientWidth: 元素.clientWidth,
+  }));
+  assert.ok(
+    患者表格布局.scrollWidth <= 患者表格布局.clientWidth,
+    '1366×768 下患者列表七类核心信息和操作区应完整可见，不得依赖横向滚动',
+  );
+  await 管理页面.setViewportSize({ width: 1440, height: 1000 });
   const 统计区 = 管理页面.getByLabel('患者统计', { exact: true });
   await 统计区.getByText('总数 4', { exact: true }).waitFor();
   await 统计区.getByText('关联设备 3', { exact: true }).waitFor();

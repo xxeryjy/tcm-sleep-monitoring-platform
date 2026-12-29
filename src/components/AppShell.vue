@@ -64,6 +64,7 @@ const 页面标题 = computed(() => {
     'tenant-workspace': '机构工作台',
     'tenant-devices': '设备管理',
     'tenant-patients': '患者管理',
+    'tenant-patient-report': '睡眠报告',
     'tenant-abnormal-events': '异常事件',
     'tenant-accounts': '账号管理',
     'account-password': '修改密码',
@@ -134,6 +135,7 @@ const 当前导航组 = computed(() => (是机构端.value ? 机构导航组.val
 function 是当前菜单(路径: string) {
   if (路径 === '/tenants') return 路由.path === '/tenants' || 路由.path.startsWith('/tenants/');
   if (路径 === '/platform-users') return 路由.path.startsWith('/platform-users');
+  if (路径 === '/tenant/patients') return 路由.path === '/tenant/patients' || 路由.path.startsWith('/tenant/patients/');
   return 路由.path === 路径;
 }
 

@@ -295,15 +295,27 @@ try {
   await 页面.goto('/tenant/patients', { waitUntil: 'domcontentloaded' });
   await 页面.getByRole('heading', { name: '患者档案', exact: true }).waitFor();
   const 表格 = 页面.getByRole('table', { name: '患者列表', exact: true });
+  await 页面.setViewportSize({ width: 1366, height: 768 });
   const 甲行 = 表格.getByRole('row', { name: /日报患者甲/ });
   await 甲行.getByText('88.5', { exact: true }).waitFor();
   await 甲行.getByText(今天, { exact: true }).first().waitFor();
+  await 页面.getByLabel('按姓名筛选', { exact: true }).fill('日报患者甲');
+  await 页面.getByLabel('患者排序', { exact: true }).selectOption('name_asc');
+  await 页面.getByRole('button', { name: '查询', exact: true }).click();
+  await 表格.getByRole('row', { name: /无日报患者乙/ }).waitFor({ state: 'detached' });
   const 甲入口 = 甲行.getByRole('button', { name: '查看报告', exact: true });
   assert.equal(await 甲入口.isDisabled(), false, '有日报时报告入口应可用');
   await 甲入口.click();
-  await 页面
-    .getByText(`已读取 ${今天} 日报，88.5 分；报告详情页尚未开放`, { exact: true })
-    .waitFor();
+  await 页面.waitForURL((地址) => 地址.pathname === `/tenant/patients/${甲患者编号}/report`);
+  await 页面.getByRole('heading', { name: '睡眠报告', exact: true }).waitFor();
+  await 页面.getByRole('button', { name: '返回患者列表', exact: true }).click();
+  await 页面.waitForURL((地址) => 地址.pathname === '/tenant/patients');
+  await 页面.getByRole('heading', { name: '患者档案', exact: true }).waitFor();
+  assert.equal(await 页面.getByLabel('按姓名筛选', { exact: true }).inputValue(), '日报患者甲');
+  assert.equal(await 页面.getByLabel('患者排序', { exact: true }).inputValue(), 'name_asc');
+  assert.equal(await 表格.locator('tbody tr').count(), 1, '返回患者列表后应保持原筛选和排序结果');
+  await 页面.getByRole('button', { name: '重置筛选', exact: true }).click();
+  await 表格.getByRole('row', { name: /无日报患者乙/ }).waitFor();
 
   const 乙行 = 表格.getByRole('row', { name: /无日报患者乙/ });
   await 乙行.getByText('--', { exact: true }).waitFor();
@@ -311,13 +323,9 @@ try {
   const 乙入口 = 乙行.getByRole('button', { name: '查看报告', exact: true });
   assert.equal(await 乙入口.isDisabled(), true, '无日报时报告入口必须不可用');
   assert.equal(
-    await 页面.getByRole('button', { name: /周报|月报|报告详情/ }).count(),
+    await 页面.getByRole('button', { name: /周报|月报/ }).count(),
     0,
-    '本 Ticket 不得展示未确认的周报、月报或最终报告详情能力',
-  );
-  assert.equal(
-    await 页面.getByRole('link', { name: /周报|月报|报告详情/ }).count(),
-    0,
+    'Ticket 30 只衔接当前最新报告详情入口，不得提前展示周报或月报能力',
   );
 
   // 3. 绑定后新增日报成为最新日报，且报告契约保持只读。

@@ -19,6 +19,7 @@ import TenantDetailView from './views/TenantDetailView.vue';
 import TenantDevicesView from './views/TenantDevicesView.vue';
 import TenantAbnormalEventsView from './views/TenantAbnormalEventsView.vue';
 import TenantPatientsView from './views/TenantPatientsView.vue';
+import TenantPatientReportView from './views/TenantPatientReportView.vue';
 import TenantListView from './views/TenantListView.vue';
 import TenantWorkspaceView from './views/TenantWorkspaceView.vue';
 
@@ -125,6 +126,12 @@ const 路由 = createRouter({
           path: 'tenant/patients',
           name: 'tenant-patients',
           component: TenantPatientsView,
+          meta: { roles: ['tenant_admin', 'tenant_viewer'] },
+        },
+        {
+          path: 'tenant/patients/:id/report',
+          name: 'tenant-patient-report',
+          component: TenantPatientReportView,
           meta: { roles: ['tenant_admin', 'tenant_viewer'] },
         },
         {
