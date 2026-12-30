@@ -1,3 +1,4 @@
+import { 输入后台日期 } from './admin-controls.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -428,9 +429,11 @@ try {
 
   await 月按钮.click();
   await 身份区.getByText('统计月份：2026-12', { exact: true }).waitFor();
-  assert.equal(await 管理员页面.getByLabel('选择报告月份', { exact: true }).getAttribute('type'), 'month');
+  await 管理员页面.getByLabel('选择报告月份', { exact: true }).click();
+  await 管理员页面.getByRole('grid').waitFor();
+  await 管理员页面.keyboard.press('Escape');
   await 管理员页面.getByText('共 3 份报告', { exact: true }).first().waitFor();
-  await 管理员页面.getByLabel('选择报告月份', { exact: true }).fill('2026-11');
+  await 输入后台日期(管理员页面.getByLabel('选择报告月份', { exact: true }), '2026-11');
   await 身份区.getByText('统计月份：2026-11', { exact: true }).waitFor();
   await 管理员页面.getByText('共 30 份报告', { exact: true }).first().waitFor();
   const 月度列表 = 管理员页面.getByRole('list', { name: '每日报告', exact: true });
@@ -440,31 +443,31 @@ try {
   const 列表滚动 = await 月度列表.evaluate((元素) => ({ 高: 元素.clientHeight, 滚动高: 元素.scrollHeight }));
   assert.ok(列表滚动.滚动高 > 列表滚动.高, '月报告超过 28 天时列表应独立滚动');
 
-  await 管理员页面.getByLabel('选择报告月份', { exact: true }).fill('2026-03');
+  await 输入后台日期(管理员页面.getByLabel('选择报告月份', { exact: true }), '2026-03');
   await 身份区.getByText('统计月份：2026-03', { exact: true }).waitFor();
   await 管理员页面.getByRole('button', { name: '上一周期', exact: true }).click();
   await 身份区.getByText('统计月份：2026-02', { exact: true }).waitFor();
   assert.equal(await 管理员页面.getByLabel('选择报告月份', { exact: true }).inputValue(), '2026-02', '跨月回退应得到合法自然月');
-  await 管理员页面.getByLabel('选择报告月份', { exact: true }).fill('2025-01');
+  await 输入后台日期(管理员页面.getByLabel('选择报告月份', { exact: true }), '2025-01');
   await 管理员页面.getByText('该周期暂无睡眠记录', { exact: true }).waitFor();
   assert.equal(await 管理员页面.getByRole('region', { name: '周期汇总', exact: true }).count(), 0, '周期空态不得渲染零分汇总');
-  await 管理员页面.getByLabel('选择报告月份', { exact: true }).fill('2026-12');
+  await 输入后台日期(管理员页面.getByLabel('选择报告月份', { exact: true }), '2026-12');
 
   await 日按钮.click();
   const 日期选择 = 管理员页面.getByLabel('选择报告日期', { exact: true });
-  await 日期选择.fill('2026-11-10');
+  await 输入后台日期(日期选择, '2026-11-10');
   await 身份区.getByText('报告日期：2026-11-10', { exact: true }).waitFor();
   const 单点色块 = 管理员页面.locator('.sleep-stage-segment');
   assert.equal(await 单点色块.count(), 1, '单点分期应渲染单个色块');
   const 单点宽度 = await 单点色块.evaluate((元素) => ({ 宽: 元素.getBoundingClientRect().width, 父宽: 元素.parentElement.getBoundingClientRect().width }));
   assert.ok(单点宽度.宽 >= 单点宽度.父宽 - 2, '单点色块应铺满时间轴');
-  await 日期选择.fill('2026-11-11');
+  await 输入后台日期(日期选择, '2026-11-11');
   await 管理员页面.getByText('该报告暂无睡眠分期数据', { exact: true }).waitFor();
-  await 日期选择.fill('2025-01-01');
+  await 输入后台日期(日期选择, '2025-01-01');
   await 管理员页面.getByText('该日暂无睡眠记录', { exact: true }).waitFor();
   assert.equal(await 管理员页面.getByRole('region', { name: '睡眠评分', exact: true }).count(), 0, '日空态不得显示零分评分卡');
 
-  await 日期选择.fill('2026-12-03');
+  await 输入后台日期(日期选择, '2026-12-03');
   await 管理员页面.getByRole('region', { name: '睡眠评分', exact: true }).getByText('91', { exact: true }).waitFor();
   await 管理员页面.route('**/api/tenant/patients/*/report*', async (路由) => {
     await 路由.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ code: 'REPORT_EXTERNAL_UNAVAILABLE', message: '模拟报告接口失败' }) });
@@ -478,7 +481,7 @@ try {
   await 管理员页面.getByText('该日暂无睡眠记录', { exact: true }).waitFor();
 
   await 管理员页面.setViewportSize({ width: 1024, height: 768 });
-  await 日期选择.fill('2026-12-03');
+  await 输入后台日期(日期选择, '2026-12-03');
   await 管理员页面.getByRole('region', { name: '睡眠评分', exact: true }).getByText('91', { exact: true }).waitFor();
   await 断言无横向溢出(管理员页面, '1024 日视图长姓名布局');
   const 身份尺寸 = await 身份区.evaluate((元素) => ({ 宽: 元素.clientWidth, 滚动宽: 元素.scrollWidth }));

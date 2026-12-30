@@ -78,6 +78,7 @@ export interface TenantAccount {
   id: number;
   tenantId: number;
   mobile: string;
+  name: string;
   role: TenantRole;
   status: AccountStatus;
   platformDisabled: boolean;
@@ -340,6 +341,7 @@ export interface TenantPatientListResponse {
 }
 
 export interface TenantPatientFilters {
+  reportOnly?: boolean;
   name?: string;
   mobile?: string;
   mac?: string;

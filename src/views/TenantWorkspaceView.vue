@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import AdminOverlay from '../components/AdminOverlay.vue';
+import AdminButton from '../components/AdminButton.vue';
+import AdminOption from '../components/AdminOption.vue';
+import AdminSelect from '../components/AdminSelect.vue';
 import { computed, onMounted, ref } from 'vue';
 import {
   ApiError,
@@ -185,7 +189,7 @@ onMounted(加载工作台);
         <div class="empty-mark" aria-hidden="true">!</div>
         <div class="alert alert-error" role="alert">{{ 加载错误 }}</div>
         <p class="helper-text">未显示任何正常零值，请确认服务恢复后重试。</p>
-        <button class="button button-primary" type="button" @click="加载工作台">重新加载</button>
+        <AdminButton class="button button-primary" type="button" @click="加载工作台">重新加载</AdminButton>
       </div>
 
       <section v-else-if="工作区 && 概览" class="page-section workbench-page">
@@ -248,7 +252,7 @@ onMounted(加载工作台);
               {{ 设备在线状态不可用 ? '外部设备数据不可用，暂不显示零值' : '在线状态来自外部设备绑定契约' }}
             </span>
           </button>
-          <RouterLink class="panel workbench-kpi workbench-kpi-link" to="/tenant/patients">
+          <RouterLink class="panel workbench-kpi workbench-kpi-link" to="/tenant/patients?reportOnly=1">
             <span class="workbench-kpi-topline">
               <span class="workbench-kpi-label">今日睡眠报告</span>
               <span class="workbench-kpi-arrow" aria-hidden="true">前往</span>
@@ -364,22 +368,22 @@ onMounted(加载工作台);
               </p>
             </div>
             <div class="workbench-range-switch" role="group" aria-label="趋势时间范围">
-              <button
+              <AdminButton
                 class="button button-secondary"
                 type="button"
                 :aria-pressed="趋势天数 === 3"
                 @click="趋势天数 = 3"
               >
                 近 3 日
-              </button>
-              <button
+              </AdminButton>
+              <AdminButton
                 class="button button-secondary"
                 type="button"
                 :aria-pressed="趋势天数 === 7"
                 @click="趋势天数 = 7"
               >
                 近 7 日
-              </button>
+              </AdminButton>
             </div>
           </header>
           <p v-if="当前趋势无异常" class="helper-text workbench-trend-empty">
@@ -428,12 +432,9 @@ onMounted(加载工作台);
         </section>
       </section>
 
-    <div v-if="设备清单弹窗" class="dialog-backdrop workbench-dialog-layer" @click.self="关闭设备清单">
+    <AdminOverlay v-if="设备清单弹窗" title="设备清单" wide class="workbench-dialog-layer" @close="关闭设备清单">
       <section
         class="dialog-card workbench-device-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-label="设备清单"
       >
         <header class="workbench-dialog-heading">
           <div>
@@ -452,23 +453,23 @@ onMounted(加载工作台);
 
         <div class="workbench-device-toolbar">
           <label for="workbench-device-status">连接状态</label>
-          <select
+          <AdminSelect
             id="workbench-device-status"
             v-model="设备状态筛选"
             @change="设备筛选变更"
           >
-            <option value="all">全部</option>
-            <option value="online">在线</option>
-            <option value="offline">离线</option>
-            <option value="unknown">未知</option>
-          </select>
+            <AdminOption value="all" label="全部" />
+            <AdminOption value="online" label="在线" />
+            <AdminOption value="offline" label="离线" />
+            <AdminOption value="unknown" label="未知" />
+          </AdminSelect>
           <span>共 {{ 设备清单.length }} 台设备，固定每页 10 条</span>
         </div>
 
         <div v-if="设备清单加载" class="state-box">正在加载设备清单…</div>
         <div v-else-if="设备清单错误" class="state-box">
           <div class="alert alert-error" role="alert">{{ 设备清单错误 }}</div>
-          <button class="button" type="button" @click="加载设备清单">重新加载设备清单</button>
+          <AdminButton class="button" type="button" @click="加载设备清单">重新加载设备清单</AdminButton>
         </div>
         <template v-else>
           <div class="table-wrap">
@@ -504,26 +505,26 @@ onMounted(加载工作台);
           </div>
           <div class="workbench-device-pagination" aria-label="设备清单分页">
             <span>第 {{ 设备页码 }} / {{ 设备总页数 }} 页</span>
-            <button
+            <AdminButton
               class="button button-secondary"
               type="button"
               :disabled="设备页码 <= 1"
               @click="翻设备页(-1)"
             >
               上一页
-            </button>
-            <button
+            </AdminButton>
+            <AdminButton
               class="button button-secondary"
               type="button"
               :disabled="设备页码 >= 设备总页数"
               @click="翻设备页(1)"
             >
               下一页
-            </button>
+            </AdminButton>
           </div>
         </template>
       </section>
-    </div>
+    </AdminOverlay>
     <PatientProfileDrawer
       v-if="患者抽屉可见"
       :patient="患者抽屉"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AdminButton from '../components/AdminButton.vue';
 import { computed, onMounted, ref } from 'vue';
 import { ApiError, 获取平台工作台概览 } from '../api';
 import type { PlatformWorkbenchOverviewResponse } from '../types';
@@ -69,7 +70,7 @@ onMounted(加载平台工作台);
 
     <div v-else-if="加载错误" class="panel state-box">
       <div class="alert alert-error" role="alert">{{ 加载错误 }}</div>
-      <button class="button" type="button" @click="加载平台工作台">重新加载</button>
+      <AdminButton class="button" type="button" @click="加载平台工作台">重新加载</AdminButton>
     </div>
 
     <template v-else-if="概览">

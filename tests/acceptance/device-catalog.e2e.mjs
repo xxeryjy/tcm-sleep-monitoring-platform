@@ -386,6 +386,19 @@ try {
     mimeType: 'text/csv',
     buffer: Buffer.from(页面导入CSV, 'utf8'),
   });
+  const 目录表格 = 运营页面.getByRole('table', { name: '全局设备目录', exact: true });
+  let 导入请求次数 = 0;
+  let 目录请求次数 = 0;
+  运营页面.on('request', (请求) => {
+    if (请求.method() === 'POST' && new URL(请求.url()).pathname === '/api/devices/import') 导入请求次数 += 1;
+  });
+  await 运营页面.route('**/api/devices', async (route) => {
+    if (route.request().method() === 'GET' && ++目录请求次数 === 1) {
+      await route.abort('failed');
+      return;
+    }
+    await route.continue();
+  });
   const [页面导入响应] = await Promise.all([
     运营页面.waitForResponse((response) => {
       return (
@@ -396,7 +409,20 @@ try {
     运营页面.getByRole('button', { name: '导入设备', exact: true }).click(),
   ]);
   assert.equal(页面导入响应.status(), 201, '页面应能上传 CSV 完成批量导入');
-  await 运营页面.getByRole('row', { name: /112233445566/ }).getByText('页面导入设备', { exact: true }).waitFor();
+  const 页面导入反馈 = 运营页面.getByRole('region', { name: '设备导入结果', exact: true });
+  await 页面导入反馈.getByText('成功导入 1 台，忽略 0 行', { exact: true }).waitFor();
+  const 刷新失败 = 页面导入反馈.getByRole('alert').filter({ hasText: '设备已导入，列表刷新失败' });
+  await 刷新失败.waitFor({ timeout: 3500 });
+  await 目录表格.getByRole('row', { name: /000000000001/ }).waitFor();
+  assert.equal(await 目录表格.getByRole('row', { name: /112233445566/ }).count(), 0);
+  await 页面导入反馈.getByRole('button', { name: '重试刷新列表', exact: true }).click();
+  await 刷新失败.waitFor({ state: 'hidden' });
+  const 导入设备行 = 目录表格.getByRole('row', { name: /112233445566/ });
+  await 导入设备行.getByText('页面导入设备', { exact: true }).waitFor();
+  assert.equal(await 导入设备行.count(), 1, '刷新后同一设备只有一行');
+  assert.equal(导入请求次数, 1, '重试刷新不能再次提交 CSV');
+  assert.equal(目录请求次数, 2, '自动刷新和手动重试各请求一次');
+  await 运营页面.unroute('**/api/devices');
 
   // 8. 设备存在归属后，总后台列表显示当前导入机构；本票不实现机构导入接口，直接准备占用夹具。
   const 数据库 = new DatabaseSync(path.join(数据目录, 'tcm.sqlite'));

@@ -56,7 +56,7 @@ import PasswordChangeForm from '../components/PasswordChangeForm.vue';
       <div class="login-card">
         <p class="eyebrow">账号安全</p>
         <h1>修改初始密码</h1>
-        <p class="helper-text">首次登录必须修改默认密码，修改后当前会话会立即失效。</p>
+        <p class="helper-text">为保护账号，首次登录必须更换初始密码。保存后请使用新密码登录。</p>
         <PasswordChangeForm />
       </div>
       <p class="login-footnote">中医馆睡眠监护平台 · 账号安全</p>

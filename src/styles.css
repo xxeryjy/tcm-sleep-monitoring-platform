@@ -428,11 +428,9 @@ img {
 @keyframes page-in {
   from {
     opacity: 0;
-    transform: translateY(6px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
   }
 }
 
@@ -880,7 +878,6 @@ img {
   place-items: center;
   padding: 20px;
   background: rgba(26, 38, 34, 0.46);
-  backdrop-filter: blur(4px);
 }
 
 .dialog-card {
@@ -6269,7 +6266,7 @@ img {
   gap: 0;
   padding: 44px clamp(40px, 5.2vw, 76px) 46px;
   color: var(--night-moon);
-  background-color: var(--night-indigo);
+  background-color: var(--admin-primary);
   background-image: linear-gradient(to right, rgba(244, 246, 243, 0.055) 1px, transparent 1px);
   background-size: 12.5% 100%;
 }
@@ -6309,7 +6306,7 @@ img {
   width: 4px;
   display: block;
   border-radius: 2px 2px 1px 1px;
-  background: var(--night-indigo);
+  background: var(--admin-primary);
 }
 
 .login-page--night-ledger .story-mark i:nth-child(1) { height: 44%; }
@@ -6328,7 +6325,7 @@ img {
 .login-page--night-ledger .story-brand div > span {
   display: block;
   margin-top: 5px;
-  color: rgba(244, 246, 243, 0.7);
+  color: rgba(244, 246, 243, 0.86);
   font-size: 11px;
   letter-spacing: 0.18em;
 }
@@ -6340,7 +6337,7 @@ img {
 
 .login-page--night-ledger .story-content .eyebrow {
   margin: 0 0 16px;
-  color: rgba(244, 246, 243, 0.72);
+  color: rgba(244, 246, 243, 0.86);
   font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.16em;
@@ -6360,7 +6357,7 @@ img {
 .login-page--night-ledger .story-content p:last-child {
   max-width: 540px;
   margin: 24px 0 0;
-  color: rgba(244, 246, 243, 0.76);
+  color: rgba(244, 246, 243, 0.86);
   font-size: 15px;
   line-height: 1.9;
 }
@@ -6378,7 +6375,7 @@ img {
   justify-content: space-between;
   gap: 16px;
   margin-bottom: 12px;
-  color: rgba(244, 246, 243, 0.7);
+  color: rgba(244, 246, 243, 0.86);
   font-size: 12px;
   letter-spacing: 0.06em;
 }
@@ -6449,7 +6446,7 @@ img {
   justify-content: space-between;
   gap: 8px;
   margin-top: 9px;
-  color: rgba(244, 246, 243, 0.65);
+  color: rgba(244, 246, 243, 0.86);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
@@ -6485,7 +6482,7 @@ img {
 
 .login-page--night-ledger .login-card h1 {
   margin: 0;
-  color: var(--night-indigo);
+  color: var(--admin-primary-hover);
   font-size: clamp(2.15rem, 3.2vw, 2.75rem);
   font-weight: 600;
   line-height: 1.2;
@@ -6504,7 +6501,7 @@ img {
 .login-page--night-ledger .login-card .field { gap: 7px; }
 
 .login-page--night-ledger .login-card .field label {
-  color: var(--night-indigo);
+  color: var(--admin-primary-hover);
   font-size: 14px;
   font-weight: 500;
 }
@@ -6513,7 +6510,7 @@ img {
   height: 48px;
   padding: 0 14px;
   border: 1px solid #c4d2ce;
-  border-radius: 9px;
+  border-radius: var(--admin-radius-control);
   outline: none;
   color: var(--night-ink);
   background: var(--night-paper);
@@ -6524,34 +6521,41 @@ img {
 .login-page--night-ledger .login-card .field input::placeholder { color: var(--night-muted-soft); }
 
 .login-page--night-ledger .login-card .field input:focus {
-  border-color: var(--night-indigo);
+  border-color: var(--admin-primary-hover);
   box-shadow: 0 0 0 3px rgba(32, 54, 79, 0.12);
 }
 
 .login-page--night-ledger .login-card .button-primary {
   min-height: 48px;
-  border-color: var(--night-indigo);
-  border-radius: 9px;
+  border-color: var(--admin-primary-hover);
+  border-radius: var(--admin-radius-control);
   color: #ffffff;
-  background: var(--night-indigo);
+  background: var(--admin-primary);
   box-shadow: none;
   font-size: 14px;
   font-weight: 600;
 }
 
 .login-page--night-ledger .login-card .button-primary:hover:not(:disabled) {
-  border-color: var(--night-indigo-deep);
-  background: var(--night-indigo-deep);
+  border-color: var(--admin-primary-hover);
+  background: var(--admin-primary-hover);
   box-shadow: none;
   transform: none;
+}
+
+/* Element Plus 的焦点外框与原生控件共用后台焦点色。 */
+.login-page--night-ledger .login-card .el-input__wrapper:focus-within,
+.login-page--night-ledger .login-card .button-primary:focus-visible {
+  outline: 2px solid var(--admin-focus);
+  outline-offset: 2px;
 }
 
 .login-page--night-ledger .login-card .alert { border-radius: 8px; font-size: 13px; }
 
 .login-page--night-ledger .login-card .alert-success {
-  border-color: #c4d5d0;
-  color: var(--night-indigo);
-  background: #e8efec;
+  border-color: var(--admin-selection-border);
+  color: var(--admin-primary-hover);
+  background: var(--admin-primary-soft);
 }
 
 .login-page--night-ledger .login-footnote {
@@ -6748,9 +6752,10 @@ img {
 
 .sleep-report-page--night-ledger .report-view-switch button.active,
 .sleep-report-page--night-ledger .report-view-switch button[aria-pressed='true'] {
-  color: #ffffff;
-  background: var(--night-indigo);
-  box-shadow: none;
+  color: var(--admin-primary);
+  background: var(--admin-primary-soft);
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px var(--admin-selection-border);
 }
 
 .sleep-report-page--night-ledger .report-period-nav .button {
@@ -7395,7 +7400,7 @@ img {
 :is(.shell--night-ledger-platform, .shell--night-ledger-tenant) .button {
   min-height: 40px;
   border-color: #cad8d4;
-  border-radius: 9px;
+  border-radius: var(--admin-radius-control);
   color: var(--night-indigo);
   background: var(--night-paper);
   box-shadow: none;
@@ -7411,14 +7416,14 @@ img {
 }
 
 :is(.shell--night-ledger-platform, .shell--night-ledger-tenant) .button-primary {
-  border-color: var(--night-indigo);
+  border-color: var(--admin-primary);
   color: #ffffff;
-  background: var(--night-indigo);
+  background: var(--admin-primary);
 }
 
 :is(.shell--night-ledger-platform, .shell--night-ledger-tenant) .button-primary:hover:not(:disabled) {
-  border-color: var(--night-indigo-deep);
-  background: var(--night-indigo-deep);
+  border-color: var(--admin-primary-hover);
+  background: var(--admin-primary-hover);
 }
 
 :is(.shell--night-ledger-platform, .shell--night-ledger-tenant) .button-danger {
@@ -7556,7 +7561,6 @@ img {
 
 :is(.shell--night-ledger-platform, .shell--night-ledger-tenant) .dialog-backdrop {
   background: rgba(22, 43, 65, 0.52);
-  backdrop-filter: blur(4px);
 }
 
 :is(.shell--night-ledger-platform, .shell--night-ledger-tenant) .dialog-card {
@@ -7707,9 +7711,10 @@ img {
 
 :is(.shell--night-ledger-platform, .shell--night-ledger-tenant) .filter-tabs button.active,
 :is(.shell--night-ledger-platform, .shell--night-ledger-tenant) .filter-tabs button[aria-selected='true'] {
-  color: #ffffff;
-  background: var(--night-indigo);
-  box-shadow: none;
+  color: var(--admin-primary);
+  background: var(--admin-primary-soft);
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px var(--admin-selection-border);
 }
 
 :is(.shell--night-ledger-platform, .shell--night-ledger-tenant) .device-directory-filters,
@@ -8296,7 +8301,7 @@ img {
 .shell--night-ledger-tenant .workbench-patient-link { color: var(--night-indigo); font-weight: 500; }
 .shell--night-ledger-tenant .workbench-range-switch { gap: 2px; padding: 3px; border: 1px solid var(--night-line); border-radius: 9px; background: #e9efec; }
 .shell--night-ledger-tenant .workbench-range-switch .button { min-height: 32px; padding-inline: 11px; border: 0; border-radius: 6px; color: var(--night-muted); background: transparent; font-size: 12px; }
-.shell--night-ledger-tenant .workbench-range-switch .button[aria-pressed='true'] { color: #ffffff; background: var(--night-indigo); }
+.shell--night-ledger-tenant .workbench-range-switch .button[aria-pressed='true'] { color: var(--admin-primary); background: var(--admin-primary-soft); font-weight: 700; box-shadow: inset 0 0 0 1px var(--admin-selection-border); }
 
 .shell--night-ledger-tenant .workbench-trend-bars { gap: clamp(10px, 2vw, 22px); padding: 12px 4px 0; }
 .shell--night-ledger-tenant .workbench-trend-bar { color: var(--night-muted); font-size: 12px; font-weight: 400; }
@@ -8498,7 +8503,6 @@ img {
 
 .shell--night-ledger-tenant .drawer-backdrop {
   background: rgba(22, 43, 65, 0.5);
-  backdrop-filter: blur(4px);
 }
 
 .shell--night-ledger-tenant .drawer-panel {
@@ -8707,4 +8711,53 @@ img {
   color: #87989e;
   cursor: not-allowed;
   text-decoration: none;
+}
+
+/* 两端共用：账号入口、列表工具栏与操作确认 */
+.app-icon { display: inline-block; width: 18px; height: 18px; flex: 0 0 18px; vertical-align: middle; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.sidebar-nav-item { position: relative; }
+.sidebar-nav-item[data-tooltip]:is(:hover, :focus-visible)::after {
+  position: fixed;
+  z-index: 25;
+  left: calc(var(--sidebar-collapsed-width) + 6px);
+  padding: 6px 10px;
+  border-radius: 6px;
+  color: #fff;
+  background: #1d3348;
+  content: attr(data-tooltip);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.ui-account-area { position: relative; }
+.ui-account-trigger { min-height: 40px; display: flex; align-items: center; gap: 9px; padding: 4px 7px; border: 1px solid transparent; border-radius: 8px; color: var(--night-indigo); background: transparent; cursor: pointer; }
+.ui-account-trigger:is(:hover, [aria-expanded="true"]) { border-color: var(--night-line); background: var(--night-paper); }
+.ui-account-name { max-width: 12ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.ui-account-popover { z-index: 22; min-width: 180px; padding: 5px; border: 1px solid var(--night-line, #d4e0dc); border-radius: 10px; color: var(--night-ink, #24332f); background: var(--night-paper, #fff); box-shadow: 0 12px 25px rgba(29, 51, 72, .13); }
+.ui-account-popover { position: absolute; inset: calc(100% + 7px) 0 auto auto; }
+.ui-account-identity { display: grid; gap: 4px; margin: 0 0 4px; padding: 8px 10px; border-bottom: 1px solid var(--night-line); font-size: 13px; }
+.ui-account-identity small { color: var(--night-muted); }
+.ui-account-popover :is(a, button) { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 5px 10px; border: 0; border-radius: 6px; color: inherit; background: transparent; text-align: start; font-size: 13px; cursor: pointer; }
+.ui-account-popover :is(a, button):is(:hover, :focus-visible) { background: var(--night-fog, #edf3f2); }
+.ui-account-popover .ui-account-signout { color: var(--night-danger, #a03226); }
+.ui-account-area :focus-visible, .sidebar-nav-item:focus-visible { outline: 2px solid #377463; outline-offset: 2px; }
+.action-confirm-dialog { position: fixed; inset: 0; width: min(440px, calc(100% - 32px)); max-height: calc(100dvh - 32px); margin: auto; border: 1px solid var(--night-line, #d4e0dc); }
+.action-confirm-dialog::backdrop { background: rgba(29, 51, 72, .47); }
+.ui-list-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ui-search-field { min-width: min(100%, 215px); display: flex; align-items: center; gap: 7px; padding-inline: 10px; min-height: 36px; border: 1px solid var(--night-line); border-radius: 8px; background: var(--night-paper); }
+.ui-search-field:focus-within { outline: 2px solid #377463; outline-offset: 1px; }
+.ui-search-field input { width: 100%; min-width: 0; border: 0; padding: 6px 0; outline: none; background: transparent; }
+.ui-search-field .app-icon { color: var(--night-muted); width: 15px; height: 15px; flex-basis: 15px; }
+:is(.shell--night-ledger-platform, .shell--night-ledger-tenant) .page-heading h1 { font-size: clamp(1.7rem, 2.2vw, 2.1rem); }
+:is(.shell--night-ledger-platform, .shell--night-ledger-tenant) .app-workspace { padding-top: 25px; }
+:is(.shell--night-ledger-platform, .shell--night-ledger-tenant) .tenant-name-cell { display: table-cell; overflow: visible; }
+:is(.shell--night-ledger-platform, .shell--night-ledger-tenant) .ui-import-disclosure { margin: 0 16px 14px; }
+.shell--night-ledger-tenant .ui-device-heading .device-table-toolbar { flex-wrap: wrap; }
+.login-page--night-ledger .story-content h2 { font-size: clamp(2rem, 4vw, 3.4rem); }
+:is(.shell--night-ledger-platform, .shell--night-ledger-tenant) .password-panel:has(> .password-change-form) { grid-template-columns: minmax(0, 420px); justify-content: start; }
+@media (max-width: 560px) {
+  .ui-account-name { display: none; }
+  .ui-account-trigger { gap: 4px; }
+  .ui-list-toolbar { width: 100%; }
+  .ui-search-field { flex: 1 1 160px; }
 }

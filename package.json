@@ -52,6 +52,7 @@
     "@fastify/cookie": "^11.1.6",
     "@fastify/multipart": "^10.1.10",
     "@fastify/static": "^11.0.0",
+    "element-plus": "2.14.10",
     "fastify": "^5.12.10",
     "vue": "^3.5.48",
     "vue-router": "^5.7.7"

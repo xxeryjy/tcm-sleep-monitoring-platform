@@ -1,4 +1,9 @@
 <script setup lang="ts">
+import AdminButton from '../components/AdminButton.vue';
+import AdminOverlay from '../components/AdminOverlay.vue';
+import AdminInput from '../components/AdminInput.vue';
+import AdminOption from '../components/AdminOption.vue';
+import AdminSelect from '../components/AdminSelect.vue';
 import { computed, onMounted, reactive, ref } from 'vue';
 import {
   ApiError,
@@ -28,6 +33,9 @@ const 操作提示 = ref('');
 const 表单错误 = ref('');
 const 编辑范围 = ref<'template' | 'tenant' | null>(null);
 const 编辑标签编号 = ref<number | null>(null);
+const 标签表单标题 = computed(() => 编辑标签编号.value === null
+  ? 编辑范围.value === 'template' ? '新增模板标签' : '新增机构标签'
+  : 编辑范围.value === 'template' ? '编辑平台模板标签' : '编辑机构预设标签');
 const 标签表单 = reactive({
   name: '',
   color: 'red' as PresetTagColor,
@@ -212,7 +220,7 @@ onMounted(加载页面);
     <div v-if="正在加载" class="panel state-box">正在加载预设标签…</div>
     <div v-else-if="加载错误" class="panel state-box">
       <div class="alert alert-error" role="alert">{{ 加载错误 }}</div>
-      <button class="button" type="button" @click="加载页面">重新加载</button>
+      <AdminButton class="button" type="button" @click="加载页面">重新加载</AdminButton>
     </div>
 
     <template v-else>
@@ -237,52 +245,58 @@ onMounted(加载页面);
         </article>
       </section>
 
-      <section
+      <AdminOverlay
         v-if="编辑范围"
-        class="panel preset-tag-form-panel"
-        aria-label="标签编辑表单"
+        :title="标签表单标题"
+        :busy="正在保存"
+        @close="取消编辑"
       >
-        <div class="preset-tag-form-heading">
-          <div>
-            <p class="eyebrow">{{ 编辑范围 === 'template' ? '平台默认模板' : '机构预设标签' }}</p>
-            <h2>{{ 编辑标签编号 ? '编辑标签' : '新增标签' }}</h2>
+        <section
+          class="dialog-card admin-short-form preset-tag-form-panel"
+          aria-label="标签编辑表单"
+        >
+          <div class="preset-tag-form-heading">
+            <div>
+              <p class="eyebrow">{{ 编辑范围 === 'template' ? '平台默认模板' : '机构预设标签' }}</p>
+              <h2>{{ 标签表单标题 }}</h2>
+            </div>
+            <button class="text-button" type="button" :disabled="正在保存" @click="取消编辑">关闭</button>
           </div>
-          <button class="text-button" type="button" @click="取消编辑">关闭</button>
-        </div>
-        <div class="preset-tag-form-grid">
-          <div class="form-field">
-            <label for="preset-tag-name">标签名称</label>
-            <input id="preset-tag-name" v-model="标签表单.name" type="text" maxlength="24" />
+          <div class="preset-tag-form-grid">
+            <div class="form-field">
+              <label for="preset-tag-name">标签名称</label>
+              <AdminInput id="preset-tag-name" v-model="标签表单.name" type="text" maxlength="24" />
+            </div>
+            <div class="form-field">
+              <label for="preset-tag-color">色系</label>
+              <AdminSelect id="preset-tag-color" v-model="标签表单.color">
+                <AdminOption value="green" label="绿色（健康/稳定）" />
+                <AdminOption value="red" label="红色（需关注）" />
+              </AdminSelect>
+            </div>
+            <div class="form-field">
+              <label for="preset-tag-order">排序</label>
+              <AdminInput id="preset-tag-order" v-model.number="标签表单.sortOrder" type="number" min="0" max="9999" />
+            </div>
+            <div class="form-field">
+              <label for="preset-tag-enabled">状态</label>
+              <AdminSelect id="preset-tag-enabled" v-model="标签表单.enabled">
+                <AdminOption value="enabled" label="启用" />
+                <AdminOption value="disabled" label="停用" />
+              </AdminSelect>
+            </div>
           </div>
-          <div class="form-field">
-            <label for="preset-tag-color">色系</label>
-            <select id="preset-tag-color" v-model="标签表单.color">
-              <option value="green">绿色（健康/稳定）</option>
-              <option value="red">红色（需关注）</option>
-            </select>
+          <span v-if="表单错误" class="field-error" role="alert">{{ 表单错误 }}</span>
+          <div class="preset-tag-form-actions">
+            <AdminButton class="button button-secondary" type="button" :disabled="正在保存" @click="取消编辑">
+              取消
+            </AdminButton>
+            <AdminButton class="button button-primary" type="button" :disabled="正在保存" @click="保存标签">
+              {{ 正在保存 ? '正在保存…' : '保存标签' }}
+            </AdminButton>
           </div>
-          <div class="form-field">
-            <label for="preset-tag-order">排序</label>
-            <input id="preset-tag-order" v-model.number="标签表单.sortOrder" type="number" min="0" max="9999" />
-          </div>
-          <div class="form-field">
-            <label for="preset-tag-enabled">状态</label>
-            <select id="preset-tag-enabled" v-model="标签表单.enabled">
-              <option value="enabled">启用</option>
-              <option value="disabled">停用</option>
-            </select>
-          </div>
-        </div>
-        <span v-if="表单错误" class="field-error" role="alert">{{ 表单错误 }}</span>
-        <div class="preset-tag-form-actions">
-          <button class="button" type="button" :disabled="正在保存" @click="保存标签">
-            {{ 正在保存 ? '正在保存…' : '保存标签' }}
-          </button>
-          <button class="button button-secondary" type="button" :disabled="正在保存" @click="取消编辑">
-            取消
-          </button>
-        </div>
-      </section>
+        </section>
+      </AdminOverlay>
 
       <section class="panel preset-tag-panel governance-panel preset-tag-governance-panel">
         <header class="preset-tag-panel-heading">
@@ -290,7 +304,7 @@ onMounted(加载页面);
             <p class="eyebrow">开户初始化快照</p>
             <h2>平台默认标签模板</h2>
           </div>
-          <button class="button" type="button" @click="打开新增('template')">新增模板标签</button>
+          <AdminButton class="button" type="button" @click="打开新增('template')">新增模板标签</AdminButton>
         </header>
         <div class="table-wrap preset-tag-table-wrap">
           <table class="data-table preset-tag-table preset-tag-governance-table" aria-label="平台默认标签模板">
@@ -343,21 +357,19 @@ onMounted(加载页面);
           <div class="preset-tag-tenant-tools">
             <div class="patient-filter-field">
               <label for="preset-tag-tenant">选择机构</label>
-              <select id="preset-tag-tenant" v-model="选中机构编号" @change="切换机构并加载">
-                <option value="">请选择机构</option>
-                <option v-for="机构 in 机构列表" :key="机构.id" :value="String(机构.id)">
-                  {{ 机构.fullName }}
-                </option>
-              </select>
+              <AdminSelect id="preset-tag-tenant" v-model="选中机构编号" @change="切换机构并加载">
+                <AdminOption value="" label="请选择机构" />
+                <AdminOption v-for="机构 in 机构列表" :key="机构.id" :value="String(机构.id)" :label="机构.fullName" />
+              </AdminSelect>
             </div>
-            <button
+            <AdminButton
               class="button"
               type="button"
               :disabled="!选中机构 || 正在加载机构标签"
               @click="打开新增('tenant')"
             >
               新增机构标签
-            </button>
+            </AdminButton>
           </div>
         </header>
 

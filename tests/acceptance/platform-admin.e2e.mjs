@@ -125,18 +125,21 @@ try {
 
   // 1. 进入登录页并使用固定超级管理员账号登录。
   await page.goto('/');
-  await page.waitForURL('**/login');
-  await page.getByRole('heading', { name: '平台管理端登录' }).waitFor();
+  await page.waitForURL((地址) => 地址.pathname === '/login');
+  assert.equal(new URL(page.url()).searchParams.get('redirect'), '/workbench');
+  await page.getByRole('heading', { name: '登录睡眠监护平台' }).waitFor();
   await page.getByLabel('账号').fill('admin');
   await page.getByLabel('密码').fill('admin123');
   await page.getByRole('button', { name: '登录' }).click();
-  await page.waitForURL('**/tenants');
+  await page.waitForURL('**/workbench');
+  await page.getByRole('link', { name: '机构管理', exact: true }).click();
   await page.getByRole('heading', { name: '机构管理' }).waitFor();
   await page.getByText('暂无机构，请先创建首家机构').waitFor();
 
   // 2. 创建首家机构并确认列表展示。
-  await page.getByRole('link', { name: '新建机构' }).first().click();
-  await page.waitForURL('**/tenants/new');
+  await page.getByRole('button', { name: '新建机构' }).first().click();
+  await page.getByRole('dialog', { name: '新建机构' }).waitFor();
+  await page.waitForURL('**/tenants');
   await page.getByRole('heading', { name: '新建机构' }).waitFor();
   await page.getByLabel('机构全称').fill('和济堂中医馆');
   await page.getByLabel('机构简称').fill('和济堂');
@@ -168,20 +171,22 @@ try {
   await page.getByRole('row', { name: /和济堂中医馆/ }).getByRole('img', { name: '和济堂 Logo' }).waitFor();
 
   // 4. 可以进入机构资料页并看到完整字段。
-  await page.getByRole('row', { name: /和济堂中医馆/ }).getByRole('link', { name: '查看资料' }).click();
-  await page.waitForURL(/\/tenants\/\d+$/);
-  await page.getByRole('heading', { name: '机构资料' }).waitFor();
-  await page.getByRole('img', { name: '和济堂 Logo' }).waitFor();
+  await page.getByRole('row', { name: /和济堂中医馆/ }).getByRole('button', { name: '查看资料' }).click();
+  const 资料弹窗 = page.getByRole('dialog', { name: '机构资料' });
+  await 资料弹窗.waitFor();
+  await page.waitForURL('**/tenants');
+  await 资料弹窗.getByRole('img', { name: '和济堂 Logo' }).waitFor();
   for (const 预期文本 of ['和济堂中医馆', '和济堂', '陈院长', '13710068911', '首家试点机构', '启用']) {
-    assert.ok(await page.getByText(预期文本, { exact: true }).count(), `资料页应显示“${预期文本}”`);
+    assert.ok(await 资料弹窗.getByText(预期文本, { exact: true }).count(), `资料页应显示“${预期文本}”`);
   }
-  const 资料地址 = page.url();
 
   // 5. 使用相同机构全称再次创建时被拒绝，且原机构数据不被覆盖。
-  await page.getByRole('link', { name: '返回机构列表' }).click();
+  await 资料弹窗.getByRole('button', { name: '关闭', exact: true }).click();
+  await 资料弹窗.waitFor({ state: 'hidden' });
   await page.waitForURL('**/tenants');
-  await page.getByRole('link', { name: '新建机构' }).first().click();
-  await page.waitForURL('**/tenants/new');
+  await page.getByRole('button', { name: '新建机构' }).first().click();
+  await page.getByRole('dialog', { name: '新建机构' }).waitFor();
+  await page.waitForURL('**/tenants');
   await page.getByLabel('机构全称').fill('和济堂中医馆');
   await page.getByLabel('机构简称').fill('重复机构');
   await page.getByLabel('机构 Logo').setInputFiles({
@@ -200,7 +205,8 @@ try {
   ]);
   assert.equal(重复响应.status(), 409, '重复机构全称必须由后端以 409 Conflict 拒绝');
   await page.getByRole('alert').filter({ hasText: '机构全称已存在' }).waitFor();
-  assert.match(page.url(), /\/tenants\/new$/, '重复创建失败后应停留在新建机构页面');
+  await page.getByRole('dialog', { name: '新建机构' }).waitFor();
+  assert.match(page.url(), /\/tenants$/, '重复创建失败不应离开机构列表');
 
   const 列表响应 = await page.request.get(`${baseURL}/api/tenants`);
   assert.equal(列表响应.status(), 200, '登录后应能读取机构列表接口');
@@ -230,7 +236,7 @@ try {
   await 停止服务(服务);
   服务 = 启动服务(port, 数据目录);
   await 等待服务可用(baseURL, 服务);
-  await page.goto(资料地址);
+  await page.goto(`/tenants/${列表结果.items[0].id}`);
   await page.getByRole('heading', { name: '机构资料' }).waitFor();
   await page.getByRole('img', { name: '和济堂 Logo' }).waitFor();
   await page.getByText('首家试点机构', { exact: true }).waitFor();

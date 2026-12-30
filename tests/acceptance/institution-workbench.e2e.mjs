@@ -538,6 +538,7 @@ try {
   await 写入日报契约(日报契约文件, [
     { id: 10, mac: 'A25000000001', reportDate: 今日, score: 80, deleted: false },
     { id: 11, mac: 'A25000000001', reportDate: 今日, score: 88, deleted: false },
+    { id: 17, mac: 'A25000000001', reportDate: 上海日期(1), score: 99, deleted: false },
     { id: 12, mac: 'A25000000002', reportDate: 今日, score: 90, deleted: false },
     { id: 13, mac: 'A25000000003', reportDate: 今日, score: 91, deleted: true },
     { id: 14, mac: 'A25000000004', reportDate: 上海日期(-1), score: 92, deleted: false },
@@ -684,7 +685,7 @@ try {
   let 设备清单弹窗 = 页面.getByRole('dialog', { name: '设备清单', exact: true });
   await 设备清单弹窗.getByRole('heading', { name: '设备清单', exact: true }).waitFor();
   await 设备清单弹窗.getByRole('table', { name: '工作台设备清单', exact: true }).waitFor();
-  assert.equal(await 设备清单弹窗.getByLabel('连接状态', { exact: true }).inputValue(), 'all');
+  await 设备清单弹窗.locator('.admin-select').getByText('全部', { exact: true }).waitFor();
   assert.equal(await 设备清单弹窗.locator('tbody tr').count(), 10, '设备清单固定每页 10 条');
   await 设备清单弹窗.getByRole('button', { name: '下一页', exact: true }).click();
   assert.equal(await 设备清单弹窗.locator('tbody tr').count(), 2);
@@ -695,7 +696,7 @@ try {
   设备清单弹窗 = 页面.getByRole('dialog', { name: '设备清单', exact: true });
   await 设备清单弹窗.getByRole('heading', { name: '设备清单', exact: true }).waitFor();
   await 设备清单弹窗.getByRole('table', { name: '工作台设备清单', exact: true }).waitFor();
-  assert.equal(await 设备清单弹窗.getByLabel('连接状态', { exact: true }).inputValue(), 'all');
+  await 设备清单弹窗.locator('.admin-select').getByText('全部', { exact: true }).waitFor();
   assert.equal(await 设备清单弹窗.locator('tbody tr').count(), 10);
   await 设备清单弹窗.getByRole('button', { name: '关闭设备清单', exact: true }).click();
   await 设备清单弹窗.waitFor({ state: 'detached' });
@@ -711,9 +712,28 @@ try {
     响应.request().method() === 'GET' && new URL(响应.url()).pathname === '/api/tenant/patients',
   );
   await 今日报告链接.click();
-  await 今日报告请求;
+  const 今日报告响应 = await 今日报告请求;
   await 页面.waitForURL((地址) => 地址.pathname === '/tenant/patients');
-  await 页面.getByRole('heading', { name: '患者档案', exact: true }).waitFor();
+  assert.equal(new URL(页面.url()).searchParams.get('reportOnly'), '1', '今日报告卡片必须预选有日报筛选');
+  assert.equal(今日报告响应.status(), 200);
+  const 筛选后患者 = await 读取JSON(今日报告响应);
+  assert.equal(筛选后患者.summary.total, 2, '筛选与工作台报告指标应使用相同口径');
+  assert.deepEqual(筛选后患者.items.map((项) => 项.deviceMac).sort(), ['A25000000001', 'A25000000002']);
+  assert.ok(筛选后患者.items.every((项) => 项.latestReport.date === 今日));
+  const 标记 = 页面.getByRole('button', { name: '移除当日有报告筛选' });
+  await 标记.waitFor();
+  await 页面.reload();
+  await 标记.waitFor();
+  const [全部患者响应] = await Promise.all([
+    页面.waitForResponse((响应) => {
+      const 地址 = new URL(响应.url());
+      return 地址.pathname === '/api/tenant/patients' && !地址.searchParams.has('reportOnly');
+    }),
+    标记.click(),
+  ]);
+  assert.ok((await 读取JSON(全部患者响应)).summary.total > 2, '移除标记后应恢复未筛选列表');
+  await 标记.waitFor({ state: 'detached' });
+  await 页面.waitForURL((地址) => !地址.searchParams.has('reportOnly'));
 
   await 页面.goto('/tenant', { waitUntil: 'domcontentloaded' });
   await 页面.getByRole('heading', { name: '机构管理端', exact: true }).waitFor();

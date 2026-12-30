@@ -1,3 +1,4 @@
+import { 选择后台选项, 输入后台日期 } from './admin-controls.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -587,7 +588,30 @@ try {
   await 失败重试页.goto('/tenant/abnormal-events', { waitUntil: 'domcontentloaded' });
   await 失败重试页.getByText('模拟异常事件加载失败', { exact: true }).waitFor();
   await 失败重试页.getByRole('button', { name: '重新加载', exact: true }).click();
-  await 失败重试页.getByRole('tab', { name: /未读事件\s*15/ }).waitFor();
+  const 未读标签 = 失败重试页.getByRole('tab', { name: /未读事件\s*15/ });
+  const 已读标签 = 失败重试页.getByRole('tab', { name: /已读事件\s*3/ });
+  await 未读标签.waitFor();
+  assert.equal(await 未读标签.evaluate((元素) => 元素.ownerDocument.defaultView.getComputedStyle(元素).backgroundColor), 'rgb(232, 244, 238)', '选中标签使用浅绿，而非主操作实色');
+  await 失败重试页.unroute('**/api/tenant/abnormal-events?**');
+  let 已读请求数 = 0;
+  await 失败重试页.route('**/api/tenant/abnormal-events?**', async (route) => {
+    if (new URL(route.request().url()).searchParams.get('status') === 'read' && ++已读请求数 === 1) {
+      await route.abort('failed');
+      return;
+    }
+    await route.continue();
+  });
+  await 已读标签.click();
+  await 失败重试页.getByRole('alert').first().waitFor({ timeout: 4000 });
+  assert.equal(await 未读标签.getAttribute('aria-selected'), 'true', '切换失败后应继续显示与数据一致的未读标签');
+  assert.equal(await 已读标签.getAttribute('aria-selected'), 'false');
+  await 点击并等待列表(失败重试页, () => 失败重试页.getByRole('button', { name: '重试切换', exact: true }).click());
+  const 已读表格 = 失败重试页.getByRole('table', { name: '异常事件列表', exact: true });
+  await 已读表格.getByText('已读', { exact: true }).first().waitFor();
+  assert.equal(await 已读标签.getAttribute('aria-selected'), 'true');
+  assert.equal(await 已读表格.getByText('未读', { exact: true }).count(), 0);
+  assert.equal(await 已读表格.getByText('已读', { exact: true }).count(), 3);
+  assert.equal(已读请求数, 2, '一次失败切换和一次重试应各请求一次已读列表');
   await 失败重试页.close();
 
   管理页 = await 管理员上下文.newPage();
@@ -598,7 +622,7 @@ try {
   await 管理页.getByText(/内部定时规则任务/).waitFor();
   const 事件表格 = 管理页.getByRole('table', { name: '异常事件列表', exact: true });
 
-  await 管理页.getByLabel('异常类型').selectOption('H09');
+  await 选择后台选项(管理页.getByLabel('异常类型'), 'H09');
   await 点击并等待列表(管理页, () => 管理页.getByRole('button', { name: '查询', exact: true }).click());
   await 事件表格.getByText('H09', { exact: true }).waitFor();
   assert.equal(await 事件表格.locator('tbody tr').count(), 1, '按 14 类异常编码筛选应只显示匹配事件');
@@ -610,14 +634,14 @@ try {
   assert.equal(await 事件表格.locator('tbody tr').count(), 1, '关键词应匹配患者姓名');
 
   await 点击并等待列表(管理页, () => 管理页.getByRole('button', { name: '重置筛选', exact: true }).click());
-  await 管理页.getByLabel('开始日期').fill('2026-12-01');
-  await 管理页.getByLabel('结束日期').fill('2026-12-03');
+  await 输入后台日期(管理页.getByLabel('开始日期'), '2026-12-01');
+  await 输入后台日期(管理页.getByLabel('结束日期'), '2026-12-03');
   await 点击并等待列表(管理页, () => 管理页.getByRole('button', { name: '查询', exact: true }).click());
   await 事件表格.getByText('H03', { exact: true }).waitFor();
   assert.equal(await 事件表格.locator('tbody tr').count(), 3, '日期范围应包含起止日期');
 
   await 点击并等待列表(管理页, () => 管理页.getByRole('button', { name: '重置筛选', exact: true }).click());
-  await 管理页.getByLabel('排序').selectOption('earliest');
+  await 选择后台选项(管理页.getByLabel('排序'), 'earliest');
   await 点击并等待列表(管理页, () => 管理页.getByRole('button', { name: '查询', exact: true }).click());
   await 事件表格.getByText('H01', { exact: true }).first().waitFor();
   assert.match(
@@ -627,7 +651,7 @@ try {
   );
 
   await 点击并等待列表(管理页, () => 管理页.getByRole('button', { name: '重置筛选', exact: true }).click());
-  await 管理页.getByLabel('每页数量').selectOption('5');
+  await 选择后台选项(管理页.getByLabel('每页数量'), '5');
   await 点击并等待列表(管理页, () => 管理页.getByRole('button', { name: '查询', exact: true }).click());
   await 管理页.getByText('第 1 / 3 页', { exact: true }).waitFor();
   await 管理页.getByRole('button', { name: '下一页', exact: true }).click();

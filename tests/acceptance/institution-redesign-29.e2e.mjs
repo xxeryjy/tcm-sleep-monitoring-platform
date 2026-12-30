@@ -1,3 +1,4 @@
+import { 选择后台选项 } from './admin-controls.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -319,9 +320,9 @@ try {
     可见宽度: 元素.clientWidth,
   }));
   assert.ok(横向溢出.可滚动宽度 <= 横向溢出.可见宽度, '1366×768 下设备清单不应横向滚动或截断列');
-  await 设备弹窗.getByLabel('连接状态', { exact: true }).selectOption('online');
+  await 选择后台选项(设备弹窗.getByLabel('连接状态', { exact: true }), 'online');
   assert.equal(await 设备表格.locator('tbody tr').count(), 3);
-  await 设备弹窗.getByLabel('连接状态', { exact: true }).selectOption('all');
+  await 选择后台选项(设备弹窗.getByLabel('连接状态', { exact: true }), 'all');
   await 设备弹窗.getByRole('button', { name: '下一页', exact: true }).click();
   assert.equal(await 设备表格.locator('tbody tr').count(), 2);
   await 设备弹窗.getByRole('button', { name: '关闭设备清单', exact: true }).click();

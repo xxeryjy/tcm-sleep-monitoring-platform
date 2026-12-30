@@ -166,7 +166,8 @@ try {
   const 管理员页面 = await 管理员上下文.newPage();
   await 管理员页面.goto('/login');
   await 页面登录(管理员页面, 'admin', 'admin123');
-  await 管理员页面.waitForURL('**/tenants');
+  await 管理员页面.waitForURL('**/workbench');
+  await 管理员页面.getByRole('link', { name: '机构管理', exact: true }).click();
   await 管理员页面.getByRole('heading', { name: '机构管理' }).waitFor();
 
   const 创建机构响应 = await 管理员上下文.request.post(`${baseURL}/api/tenants`, {
@@ -259,9 +260,9 @@ try {
     assert.equal(当前用户响应.status(), 401, `机构停用后${名称}的现有会话应立即失效`);
     const 页面 = await 上下文.newPage();
     await 页面.goto('/tenants');
-    await 页面.waitForURL('**/login');
-    await 页面.getByRole('heading', { name: '平台管理端登录' }).waitFor();
-    assert.match(页面.url(), /\/login$/, `机构停用后${名称}下一次页面请求应返回登录页`);
+    await 页面.waitForURL((地址) => 地址.pathname === '/login');
+    await 页面.getByRole('heading', { name: '登录睡眠监护平台' }).waitFor();
+    assert.equal(new URL(页面.url()).searchParams.get('redirect'), '/tenants', `机构停用后${名称}应被拦截到登录页`);
   }
 
   for (const [名称, 账号] of [
@@ -296,7 +297,8 @@ try {
   const 运营页面 = await 运营上下文.newPage();
   await 运营页面.goto('/login');
   await 页面登录(运营页面, '13800000031', 'safe123');
-  await 运营页面.waitForURL('**/tenants');
+  await 运营页面.waitForURL('**/workbench');
+  await 运营页面.getByRole('link', { name: '机构管理', exact: true }).click();
   await 运营页面.getByRole('heading', { name: '机构管理' }).waitFor();
 
   await 运营页面.goto(`/tenants/${机构.id}`);

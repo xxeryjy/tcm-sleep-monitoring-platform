@@ -1,3 +1,4 @@
+import { 选择后台选项 } from './admin-controls.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -182,7 +183,7 @@ async function 选择机构并等待规则(页面, 机构编号) {
         new URL(项.url()).pathname === `/api/tenants/${机构编号}/abnormal-rules`
       );
     }),
-    页面.getByLabel('选择机构', { exact: true }).selectOption(String(机构编号)),
+    选择后台选项(页面.getByLabel('选择机构', { exact: true }), String(机构编号)),
   ]);
   assert.equal(响应.status(), 200);
 }
@@ -253,12 +254,12 @@ try {
   await 运营页面.getByRole('heading', { name: '机构管理', exact: true }).waitFor();
   assert.equal(await 运营页面.getByRole('link', { name: '异常规则', exact: true }).count(), 0);
   await 运营页面.goto('/abnormal-rules', { waitUntil: 'domcontentloaded' });
-  await 运营页面.waitForURL('**/tenants');
+  await 运营页面.waitForURL('**/workbench');
 
   for (const context of [管理员上下文, 普通上下文]) {
     const 页面 = await context.newPage();
     await 页面.goto('/tenant', { waitUntil: 'domcontentloaded' });
-    await 页面.getByRole('link', { name: '患者管理', exact: true }).waitFor();
+    await 页面.getByRole('link', { name: '患者档案', exact: true }).waitFor();
     assert.equal(await 页面.getByRole('link', { name: '异常规则', exact: true }).count(), 0);
     await 页面.goto('/abnormal-rules', { waitUntil: 'domcontentloaded' });
     await 页面.waitForURL('**/tenant');
@@ -397,7 +398,8 @@ try {
     }
     await route.continue();
   });
-  await 超级页面.getByLabel('选择机构', { exact: true }).selectOption(String(乙机构.id));
+  await 选择后台选项(超级页面.getByLabel('选择机构', { exact: true }), String(甲机构.id));
+  await 选择后台选项(超级页面.getByLabel('选择机构', { exact: true }), String(乙机构.id));
   await 超级页面.getByRole('alert').filter({ hasText: '规则目录暂时不可用' }).waitFor();
   await 超级页面.getByRole('button', { name: '重新加载规则', exact: true }).click();
   await 超级页面.getByRole('article').nth(13).waitFor();
@@ -474,6 +476,7 @@ try {
 
   await 超级页面.reload({ waitUntil: 'domcontentloaded' });
   await 超级页面.getByRole('article').nth(13).waitFor();
+  await 选择后台选项(超级页面.getByLabel('选择机构', { exact: true }), String(甲机构.id));
   await 选择机构并等待规则(超级页面, 乙机构.id);
   const H07刷新后开关 = 超级页面
     .getByRole('article', { name: 'H07 睡眠时间突然减少', exact: true })
@@ -571,6 +574,7 @@ try {
 
   await 超级页面.reload({ waitUntil: 'domcontentloaded' });
   await 超级页面.getByRole('article').nth(13).waitFor();
+  await 选择后台选项(超级页面.getByLabel('选择机构', { exact: true }), String(甲机构.id));
   await 选择机构并等待规则(超级页面, 乙机构.id);
   assert.equal(await 超级页面.getByRole('article').count(), 14, '全部关闭时仍应展示 14 条规则');
   assert.equal(

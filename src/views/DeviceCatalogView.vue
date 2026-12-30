@@ -1,4 +1,9 @@
 <script setup lang="ts">
+import AdminOverlay from '../components/AdminOverlay.vue';
+import AdminButton from '../components/AdminButton.vue';
+import AdminInput from '../components/AdminInput.vue';
+import AdminOption from '../components/AdminOption.vue';
+import AdminSelect from '../components/AdminSelect.vue';
 import { computed, onMounted, reactive, ref } from 'vue';
 import { ApiError, 新增设备, 更新设备, 导入设备清单, 获取设备目录, 删除全局设备 } from '../api';
 import { 当前用户 } from '../auth';
@@ -10,6 +15,8 @@ const 正在加载 = ref(true);
 const 正在删除编号 = ref<number | null>(null);
 const 正在提交 = ref(false);
 const 正在导入 = ref(false);
+const 正在刷新导入后列表 = ref(false);
+const 导入后列表刷新失败 = ref(false);
 const 加载错误 = ref('');
 const 操作错误 = ref('');
 const 操作提示 = ref('');
@@ -46,11 +53,29 @@ function 错误文本(错误: unknown, 默认文本: string) {
   return 错误 instanceof ApiError ? 错误.message : 默认文本;
 }
 
+async function 读取设备列表() {
+  设备列表.value = (await 获取设备目录()).items;
+  导入后列表刷新失败.value = false;
+}
+
+async function 刷新导入后列表() {
+  if (正在刷新导入后列表.value) return;
+  正在刷新导入后列表.value = true;
+  try {
+    await 读取设备列表();
+    加载错误.value = '';
+  } catch {
+    导入后列表刷新失败.value = true;
+  } finally {
+    正在刷新导入后列表.value = false;
+  }
+}
+
 async function 加载设备() {
   正在加载.value = true;
   加载错误.value = '';
   try {
-    设备列表.value = (await 获取设备目录()).items;
+    await 读取设备列表();
   } catch (错误) {
     加载错误.value = 错误文本(错误, '设备目录加载失败，请稍后重试');
   } finally {
@@ -148,6 +173,7 @@ function 选择导入文件(事件: Event) {
 }
 
 async function 提交导入() {
+  if (正在加载.value || 正在导入.value || 正在刷新导入后列表.value) return;
   导入错误.value = '';
   操作错误.value = '';
   操作提示.value = '';
@@ -162,9 +188,8 @@ async function 提交导入() {
     操作提示.value = `已导入 ${结果.importedCount} 台设备`;
     选中文件.value = null;
     if (文件输入.value) 文件输入.value.value = '';
-    await 加载设备();
+    await 刷新导入后列表();
   } catch (错误) {
-    导入结果.value = null;
     导入错误.value = 错误文本(错误, '设备清单导入失败，请检查文件内容');
   } finally {
     正在导入.value = false;
@@ -184,7 +209,7 @@ onMounted(加载设备);
           平台超级管理员与运营人员可维护全局设备。新设备不预先归属机构，由机构后续导入使用。
         </p>
       </div>
-      <button class="button button-primary" type="button" @click="打开新增对话框">新增设备</button>
+      <AdminButton class="button button-primary" type="button" @click="打开新增对话框">新增设备</AdminButton>
     </header>
 
     <div v-if="操作提示" class="alert alert-success" role="status">{{ 操作提示 }}</div>
@@ -224,19 +249,27 @@ onMounted(加载设备);
             ref="文件输入"
             type="file"
             accept=".csv,text/csv"
+            :disabled="正在导入 || 正在刷新导入后列表"
             @change="选择导入文件"
           />
         </div>
-        <button class="button button-primary" type="button" :disabled="正在导入 || !选中文件" @click="提交导入">
+        <AdminButton class="button button-primary" type="button" :disabled="正在加载 || 正在导入 || 正在刷新导入后列表 || !选中文件" @click="提交导入">
           {{ 正在导入 ? '正在导入…' : '导入设备' }}
-        </button>
+        </AdminButton>
       </div>
       <div v-if="导入错误" class="alert alert-error" role="alert">{{ 导入错误 }}</div>
       <section v-if="导入结果" class="device-import-result" aria-label="设备导入结果">
         <div class="alert alert-success" role="status">
           成功导入 {{ 导入结果.importedCount }} 台，忽略 0 行
         </div>
-        <p class="helper-text">最近导入的 {{ 导入结果.items.length }} 台设备已进入全局目录，可在下方继续筛选或编辑。</p>
+        <div v-if="导入后列表刷新失败" class="alert alert-warning device-import-refresh" role="alert">
+          <span>设备已导入，列表刷新失败。无需再次上传文件。</span>
+          <AdminButton class="button button-secondary" type="button" :disabled="正在导入 || 正在刷新导入后列表" @click="刷新导入后列表">
+            {{ 正在刷新导入后列表 ? '正在刷新列表…' : '重试刷新列表' }}
+          </AdminButton>
+        </div>
+        <p v-else-if="正在刷新导入后列表" class="helper-text" role="status">正在刷新设备列表…</p>
+        <p v-else class="helper-text">最近导入的 {{ 导入结果.items.length }} 台设备已进入全局目录，可在下方继续筛选或编辑。</p>
       </section>
     </section>
 
@@ -253,26 +286,26 @@ onMounted(加载设备);
       <div class="device-directory-filters" aria-label="设备筛选">
         <div class="patient-filter-field">
           <label for="device-keyword">设备关键词</label>
-          <input id="device-keyword" v-model="设备关键词" type="search" placeholder="MAC、型号、名称或机构" />
+          <AdminInput id="device-keyword" v-model="设备关键词" type="search" placeholder="MAC、型号、名称或机构" />
         </div>
         <div class="patient-filter-field">
           <label for="device-occupancy">机构占用</label>
-          <select id="device-occupancy" v-model="机构占用筛选">
-            <option value="all">全部设备</option>
-            <option value="occupied">已被机构占用</option>
-            <option value="unoccupied">未被机构占用</option>
-          </select>
+          <AdminSelect id="device-occupancy" v-model="机构占用筛选">
+            <AdminOption value="all" label="全部设备" />
+            <AdminOption value="occupied" label="已被机构占用" />
+            <AdminOption value="unoccupied" label="未被机构占用" />
+          </AdminSelect>
         </div>
         <div class="device-filter-actions">
-          <button class="button button-primary" type="button" @click="筛选设备">筛选设备</button>
-          <button class="button button-secondary" type="button" @click="重置设备筛选">重置筛选</button>
+          <AdminButton class="button button-primary" type="button" @click="筛选设备">筛选设备</AdminButton>
+          <AdminButton class="button button-secondary" type="button" @click="重置设备筛选">重置筛选</AdminButton>
         </div>
       </div>
 
       <div v-if="正在加载" class="state-box">正在加载全局设备目录…</div>
       <div v-else-if="加载错误" class="state-box">
         <div class="alert alert-error" role="alert">{{ 加载错误 }}</div>
-        <button class="button" type="button" @click="加载设备">重新加载</button>
+        <AdminButton class="button" type="button" @click="加载设备">重新加载</AdminButton>
       </div>
       <div v-else class="table-wrap device-governance-wrap">
         <table class="data-table device-table device-governance-table" aria-label="全局设备目录">
@@ -321,51 +354,48 @@ onMounted(加载设备);
       </div>
     </section>
 
-    <div v-if="表单对话框显示" class="dialog-backdrop" @click.self="表单对话框显示 = false">
+    <AdminOverlay v-if="表单对话框显示" :title="编辑目标 ? '编辑设备' : '新增设备'" :busy="正在提交" @close="表单对话框显示 = false">
       <section
         class="dialog-card"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="device-form-title"
       >
         <p class="eyebrow">全局设备</p>
         <h2 id="device-form-title">{{ 编辑目标 ? '编辑设备' : '新增设备' }}</h2>
         <form class="form-stack account-dialog-form" @submit.prevent="提交表单">
           <div class="field">
             <label for="device-mac">MAC</label>
-            <input id="device-mac" v-model="表单.mac" type="text" maxlength="24" autocomplete="off" placeholder="请输入 12 位英文字母或数字" />
+            <AdminInput id="device-mac" v-model="表单.mac" type="text" maxlength="24" autocomplete="off" placeholder="请输入 12 位英文字母或数字" />
           </div>
           <div class="field">
             <label for="device-model">型号</label>
-            <input id="device-model" v-model="表单.model" type="text" maxlength="32" autocomplete="off" placeholder="请输入 1～32 个字符" />
+            <AdminInput id="device-model" v-model="表单.model" type="text" maxlength="32" autocomplete="off" placeholder="请输入 1～32 个字符" />
           </div>
           <div class="field">
             <label for="device-name">设备名称</label>
-            <input id="device-name" v-model="表单.name" type="text" autocomplete="off" placeholder="留空时自动生成" />
+            <AdminInput id="device-name" v-model="表单.name" type="text" autocomplete="off" placeholder="留空时自动生成" />
           </div>
           <span v-if="表单错误" class="field-error" role="alert">{{ 表单错误 }}</span>
           <div class="dialog-actions">
-            <button class="button" type="button" :disabled="正在提交" @click="表单对话框显示 = false">取消</button>
-            <button class="button button-primary" type="submit" :disabled="正在提交">
+            <AdminButton class="button" type="button" :disabled="正在提交" @click="表单对话框显示 = false">取消</AdminButton>
+            <AdminButton class="button button-primary" type="submit" :disabled="正在提交">
               {{ 正在提交 ? '正在保存…' : 编辑目标 ? '保存修改' : '确认新增' }}
-            </button>
+            </AdminButton>
           </div>
         </form>
       </section>
-    </div>
+    </AdminOverlay>
 
-    <div v-if="待删除设备" class="dialog-backdrop" @click.self="待删除设备 = null">
-      <section class="dialog-card" role="dialog" aria-modal="true" aria-label="确认删除设备">
+    <AdminOverlay v-if="待删除设备" title="确认删除设备" :busy="正在删除编号 !== null" @close="待删除设备 = null">
+      <section class="dialog-card">
         <p class="eyebrow">危险操作确认</p>
         <h2>确认删除设备</h2>
         <p>将删除全局设备 {{ 待删除设备.mac }}（{{ 待删除设备.name }}）。若设备已被机构占用，机构端对应记录也会同步移除；该操作不可撤销。</p>
         <div class="dialog-actions">
-          <button class="button button-secondary" type="button" :disabled="正在删除编号 !== null" @click="待删除设备 = null">取消</button>
-          <button class="button button-danger" type="button" :disabled="正在删除编号 !== null" @click="确认删除设备">
+          <AdminButton class="button button-secondary" type="button" :disabled="正在删除编号 !== null" @click="待删除设备 = null">取消</AdminButton>
+          <AdminButton class="button button-danger" type="button" :disabled="正在删除编号 !== null" @click="确认删除设备">
             {{ 正在删除编号 !== null ? '正在删除…' : '确认删除' }}
-          </button>
+          </AdminButton>
         </div>
       </section>
-    </div>
+    </AdminOverlay>
   </section>
 </template>

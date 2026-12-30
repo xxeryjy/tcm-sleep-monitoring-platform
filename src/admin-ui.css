@@ -1,0 +1,391 @@
+/* 管理后台的字号、间距与颜色。账号管理和账号表单是首个样板。 */
+:root {
+  --admin-size-meta: 12px;
+  --admin-line-meta: 18px;
+  --admin-size-label: 13px;
+  --admin-line-label: 20px;
+  --admin-size-body: 14px;
+  --admin-line-body: 22px;
+  --admin-size-section: 16px;
+  --admin-line-section: 24px;
+  --admin-size-dialog: 20px;
+  --admin-line-dialog: 28px;
+  --admin-size-page: 28px;
+  --admin-line-page: 36px;
+  --admin-size-page-compact: 24px;
+  --admin-line-page-compact: 32px;
+  --admin-weight-body: 400;
+  --admin-weight-label: 600;
+  --admin-weight-heading: 700;
+  --admin-space-1: 4px;
+  --admin-space-2: 8px;
+  --admin-space-3: 12px;
+  --admin-space-4: 16px;
+  --admin-space-5: 20px;
+  --admin-space-6: 24px;
+  --admin-space-8: 32px;
+  --admin-space-10: 40px;
+  --admin-control-height: 40px;
+  --admin-radius-control: 8px;
+  --admin-radius-panel: 12px;
+  --admin-content-max: 1320px;
+  --admin-dialog-max: 468px;
+  --admin-canvas: #f3f6f7;
+  --admin-surface: #ffffff;
+  --admin-ink: #17353b;
+  --admin-muted: #566d73;
+  --admin-line: #e3eaeb;
+  --admin-primary: #176451;
+  --admin-primary-hover: #124e40;
+  --admin-primary-soft: #e8f4ee;
+  --admin-selection-border: #bfd9cf;
+  --admin-focus: #367969;
+  --admin-scrim: rgba(19, 33, 42, .48);
+}
+
+/* 账号管理样板 */
+.modal-surface { position: fixed; inset: 0; margin: auto; max-block-size: calc(100dvh - 2 * var(--admin-space-4)); overflow: auto; }
+.modal-surface::backdrop { background: var(--admin-scrim); }
+html:has(.modal-surface[open]) { overflow: hidden; }
+.unified-shell.admin-theme { background: var(--admin-canvas); }
+.unified-shell.admin-theme .app-sidebar { color: #304851; background: var(--admin-surface); border-inline-end: 1px solid #e2e9ea; }
+.unified-shell.admin-theme .sidebar-brand { border-color: #e8eeee; }
+.unified-shell.admin-theme .sidebar-brand-copy strong { color: #18353b; }
+.unified-shell.admin-theme .sidebar-brand-copy small { color: #617579; }
+.unified-shell.admin-theme .sidebar-nav-title { color: #647980; letter-spacing: .03em; }
+.unified-shell.admin-theme .sidebar-nav-item { color: #324c54; font-weight: var(--admin-weight-body); }
+.unified-shell.admin-theme .sidebar-nav-icon { color: #557179; background: transparent; }
+.unified-shell.admin-theme .sidebar-nav-item:hover { background: #f1f6f5; }
+.unified-shell.admin-theme .sidebar-nav-item.is-active { color: #155b4d; background: var(--admin-primary-soft); font-weight: var(--admin-weight-label); }
+.unified-shell.admin-theme .sidebar-nav-item.is-active .sidebar-nav-icon { color: #166754; background: transparent; }
+.unified-shell.admin-theme .app-topbar { background: var(--admin-surface); border-color: #e2e9ea; }
+.unified-shell.admin-theme .app-workspace { width: min(var(--admin-content-max), calc(100% - 2 * var(--admin-space-8))); padding-top: var(--admin-space-8); }
+.shell--night-ledger-tenant .tenant-account-page { gap: var(--admin-space-6); }
+.unified-shell:is(.shell--night-ledger-platform, .shell--night-ledger-tenant) .page-heading h1 { color: var(--admin-ink); font-size: var(--admin-size-page); line-height: var(--admin-line-page); font-weight: var(--admin-weight-heading); letter-spacing: 0; }
+.unified-shell .page-heading .helper-text { color: var(--admin-muted); }
+.shell--night-ledger-tenant .member-account-directory .account-table-panel { border-color: var(--admin-line); border-radius: var(--admin-radius-panel); overflow: hidden; }
+.member-account-overview { display: flex; align-items: center; flex-wrap: wrap; gap: var(--admin-space-2); padding: var(--admin-space-4) var(--admin-space-6); border-bottom: 1px solid var(--admin-line); }
+.member-account-overview h2 { margin: 0; font-size: var(--admin-size-section); line-height: var(--admin-line-section); font-weight: var(--admin-weight-heading); color: var(--admin-ink); }
+.member-account-count, .member-account-disabled { padding: 4px 8px; border-radius: 5px; background: #edf3f4; color: #45626a; font-size: var(--admin-size-meta); line-height: var(--admin-line-meta); font-variant-numeric: tabular-nums; }
+.member-account-disabled { color: #984839; background: #fcf0ec; }
+.shell--night-ledger-tenant .member-account-directory .account-toolbar { gap: 12px; margin: 0; padding: var(--admin-space-3) var(--admin-space-6) 0; border: 0; background: var(--admin-surface); }
+.shell--night-ledger-tenant .member-account-directory .filter-tabs { gap: 3px; padding: 3px; border: 1px solid var(--admin-line); border-radius: var(--admin-radius-control); background: #f5f8f8; }
+.shell--night-ledger-tenant .member-account-directory .filter-tabs button { min-width: 55px; border: 0; border-radius: 5px; background: none; color: #496269; }
+.shell--night-ledger-tenant .member-account-directory .filter-tabs button.active { color: var(--admin-primary); background: var(--admin-primary-soft); box-shadow: inset 0 0 0 1px var(--admin-selection-border); font-weight: 700; }
+.shell--night-ledger-tenant .member-account-directory .account-toolbar .button-primary { display: inline-flex; gap: 6px; align-items: center; border-color: var(--admin-primary); background: var(--admin-primary); }
+.shell--night-ledger-tenant .member-account-directory .account-toolbar .button-primary:hover { background: var(--admin-primary-hover); }
+.shell--night-ledger-tenant .member-account-directory .account-filters { margin: 0; padding: var(--admin-space-3) var(--admin-space-6) var(--admin-space-4); border: 0; border-radius: 0; background: var(--admin-surface); }
+.shell--night-ledger-tenant .member-account-directory .account-filter-field > :is(input, select) { border-color: #d8e4e4; border-radius: var(--admin-radius-control); color: var(--admin-ink); background: var(--admin-surface); min-height: var(--admin-control-height); }
+.shell--night-ledger-tenant .member-account-directory .account-filter-field label { color: #456169; }
+.shell--night-ledger-tenant .member-account-directory .account-filter-actions .button-primary { border-color: #cfdfda; color: var(--admin-primary); background: #edf5f2; }
+.shell--night-ledger-tenant .member-account-directory .account-table-wrap { padding: 0; }
+.shell--night-ledger-tenant .member-account-directory .account-governance-table { border-spacing: 0; }
+.shell--night-ledger-tenant .member-account-directory .account-governance-table :is(th, td) { padding: var(--admin-space-3); border-bottom: 1px solid var(--admin-line); }
+.shell--night-ledger-tenant .member-account-directory .account-governance-table :is(th, td):first-child { padding-inline-start: var(--admin-space-6); }
+.shell--night-ledger-tenant .member-account-directory .account-governance-table thead th { border-radius: 0; color: #456069; background: #f3f7f7; font-weight: 600; }
+.shell--night-ledger-tenant .member-account-directory .account-governance-table tbody tr:hover { background: #f9fbfa; }
+.member-account-identity { display: flex; align-items: center; gap: 9px; }
+.member-account-avatar { display: grid; place-items: center; flex: 0 0 32px; width: 32px; height: 32px; border-radius: 9px; color: #276b60; background: #edf5f1; }
+.member-account-avatar .app-icon { width: 16px; height: 16px; }
+.member-account-copy { min-width: 0; }
+.member-account-self { display: inline-block; margin-left: 5px; color: #42675f; font-size: var(--admin-size-meta); line-height: var(--admin-line-meta); white-space: nowrap; }
+.shell--night-ledger-tenant .member-account-directory .account-pagination { margin: 0; padding: var(--admin-space-3) var(--admin-space-6); border: 0; background: var(--admin-surface); }
+:is(.shell--night-ledger-platform, .shell--night-ledger-tenant) .member-modal { width: min(100% - 2 * var(--admin-space-4), var(--admin-dialog-max)); padding: 0; border: 1px solid #dbe6e6; border-radius: var(--admin-radius-panel); color: var(--admin-ink); background: var(--admin-surface); box-shadow: 0 20px 70px rgba(15, 34, 42, .24); }
+.member-modal-header { position: relative; display: flex; gap: var(--admin-space-3); align-items: flex-start; padding: var(--admin-space-6) 56px var(--admin-space-5) var(--admin-space-6); border-bottom: 1px solid #e8eeee; }
+:is(.shell--night-ledger-platform, .shell--night-ledger-tenant) .member-modal-header h2 { font-size: var(--admin-size-dialog); line-height: var(--admin-line-dialog); font-weight: var(--admin-weight-heading); color: var(--admin-ink); }
+:is(.shell--night-ledger-platform, .shell--night-ledger-tenant) .member-modal-header p { margin: 4px 0 0; color: var(--admin-muted); font-size: var(--admin-size-label); line-height: var(--admin-line-label); }
+.member-modal-icon { display: grid; place-items: center; flex: 0 0 38px; height: 38px; border-radius: 9px; color: var(--admin-primary); background: var(--admin-primary-soft); }
+.member-modal-icon .app-icon { width: 21px; height: 21px; }
+.member-modal-close { position: absolute; top: 17px; right: 17px; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: var(--admin-radius-control); background: transparent; color: #49656c; cursor: pointer; }
+.member-modal-close:hover { background: #edf4f3; }
+.member-modal-close:focus-visible { outline: 2px solid var(--admin-focus); outline-offset: 1px; }
+.member-modal .member-modal-form { display: grid; gap: var(--admin-space-4); margin: 0; padding: var(--admin-space-5) var(--admin-space-6) 0; }
+.member-modal-form .field { gap: var(--admin-space-1); }
+.member-modal-form .field label { color: #25444c; font-size: var(--admin-size-label); line-height: var(--admin-line-label); font-weight: var(--admin-weight-label); }
+.member-modal-form .field > :is(input, select) { min-height: var(--admin-control-height); border-color: #d4e0e1; border-radius: var(--admin-radius-control); background: var(--admin-surface); }
+.member-modal-form .field > :is(input, select):focus { border-color: #3b8671; box-shadow: 0 0 0 3px #e0f0e9; }
+.member-modal-note { display: flex; align-items: flex-start; gap: 8px; padding: var(--admin-space-2) var(--admin-space-3); border-radius: var(--admin-radius-control); color: #306357; background: #edf6f2; }
+:is(.shell--night-ledger-platform, .shell--night-ledger-tenant) .member-modal-note p { margin: 0; color: #365c53; font-size: var(--admin-size-label); line-height: var(--admin-line-label); }
+.member-modal-note .app-icon { width: 16px; height: 16px; flex-basis: 16px; }
+.member-modal-footer { gap: var(--admin-space-2); margin: var(--admin-space-1) calc(-1 * var(--admin-space-6)) 0; padding: var(--admin-space-3) var(--admin-space-6); border-top: 1px solid #e8eeee; background: #f8fbfa; }
+:is(.shell--night-ledger-platform, .shell--night-ledger-tenant) .member-modal-footer .button-primary { border-color: var(--admin-primary); background: var(--admin-primary); }
+:is(.shell--night-ledger-platform, .shell--night-ledger-tenant) .member-modal-footer .button-primary:hover { background: var(--admin-primary-hover); }
+.unified-shell .page-heading .helper-text,
+.shell--night-ledger-tenant .member-account-directory .account-governance-table td,
+.unified-shell.admin-theme .sidebar-nav-item {
+  font-size: var(--admin-size-body);
+  line-height: var(--admin-line-body);
+}
+.shell--night-ledger-tenant .member-account-directory :is(.account-governance-table th, .account-filter-field label),
+:is(.shell--night-ledger-platform, .shell--night-ledger-tenant) .member-modal .field label {
+  font-size: var(--admin-size-label);
+  line-height: var(--admin-line-label);
+  font-weight: var(--admin-weight-label);
+}
+.shell--night-ledger-tenant .member-account-directory :is(.table-subtext, .status-badge, .account-pagination),
+.unified-shell.admin-theme .sidebar-nav-title {
+  font-size: var(--admin-size-meta);
+  line-height: var(--admin-line-meta);
+}
+.shell--night-ledger-tenant .member-account-directory :is(.account-toolbar, .account-filter-actions, .account-pagination-actions) .button,
+.shell--night-ledger-tenant .member-account-directory .account-filter-field > :is(input, select),
+:is(.shell--night-ledger-platform, .shell--night-ledger-tenant) .member-modal :is(.member-modal-footer .button, .field > input, .field > select) {
+  min-height: var(--admin-control-height);
+  border-radius: var(--admin-radius-control);
+  font-size: var(--admin-size-body);
+  line-height: var(--admin-line-label);
+}
+.shell--night-ledger-tenant .member-account-directory .account-governance-table td,
+:is(.shell--night-ledger-platform, .shell--night-ledger-tenant) .member-modal .field > input { font-weight: var(--admin-weight-body); }
+.shell--night-ledger-tenant .member-account-directory .account-toolbar .button-primary,
+:is(.shell--night-ledger-platform, .shell--night-ledger-tenant) .member-modal-footer .button-primary { font-weight: var(--admin-weight-label); }
+.member-account-copy .table-subtext { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.member-account-directory :focus-visible, .member-modal :focus-visible { outline: 2px solid var(--admin-focus); outline-offset: 2px; }
+.member-modal .field > :is(input, select):focus-visible { outline: none; }
+
+@media (max-width: 680px) {
+  .unified-shell:is(.shell--night-ledger-platform, .shell--night-ledger-tenant) .page-heading h1 { font-size: var(--admin-size-page-compact); line-height: var(--admin-line-page-compact); }
+  .unified-shell.admin-theme .app-workspace { width: calc(100% - 2 * var(--admin-space-3)); padding-top: var(--admin-space-5); }
+  .shell--night-ledger-tenant .tenant-account-page { gap: var(--admin-space-4); }
+  .member-account-overview { padding: 12px; }
+  .shell--night-ledger-tenant .member-account-directory :is(.account-toolbar, .account-filters, .account-pagination) { padding-inline: 12px; }
+  .shell--night-ledger-tenant .member-account-directory .account-governance-table { min-width: 0; }
+  .shell--night-ledger-tenant .member-account-directory .account-governance-table :is(th, td) { padding-inline: var(--admin-space-1); }
+  .shell--night-ledger-tenant .member-account-directory .account-governance-table :is(th, td):first-child { padding-inline-start: var(--admin-space-2); }
+  .shell--night-ledger-tenant .member-account-directory .account-governance-table th:nth-child(1) { width: 35%; }
+  .shell--night-ledger-tenant .member-account-directory .account-governance-table th:nth-child(2) { width: 22%; }
+  .shell--night-ledger-tenant .member-account-directory .account-governance-table th:nth-child(3) { width: 17%; }
+  .shell--night-ledger-tenant .member-account-directory .account-governance-table th:nth-child(6) { width: 26%; }
+  .member-account-directory .member-account-avatar { display: none; }
+  .member-account-directory .member-account-copy :is(.strong-cell, .table-subtext) { font-size: var(--admin-size-label); }
+  .member-account-directory .member-account-self { display: block; margin-left: 0; }
+  .member-modal-header { padding-inline-start: var(--admin-space-4); }
+  .member-modal .member-modal-form { padding-inline: var(--admin-space-4); }
+  .member-modal-footer { margin-inline: calc(-1 * var(--admin-space-4)); padding-inline: var(--admin-space-4); }
+}
+
+/* Element Plus 试点控件和挂到页面根层的浮层使用同一套样式变量。 */
+:is(.admin-el-controls, .admin-el-popover, .admin-el-drawer, .admin-el-confirm) {
+  --el-color-primary: var(--admin-primary);
+  --el-color-primary-dark-2: var(--admin-primary-hover);
+  --el-color-primary-light-3: #408273;
+  --el-color-primary-light-5: #79a89c;
+  --el-color-primary-light-7: #b4d1c8;
+  --el-color-primary-light-8: #d5e7e1;
+  --el-color-primary-light-9: var(--admin-primary-soft);
+  --el-text-color-primary: var(--admin-ink);
+  --el-text-color-regular: var(--admin-ink);
+  --el-text-color-secondary: var(--admin-muted);
+  --el-text-color-placeholder: var(--admin-muted);
+  --el-border-color: #d4e0e1;
+  --el-border-color-light: var(--admin-line);
+  --el-fill-color-light: #f2f7f6;
+  --el-bg-color: var(--admin-surface);
+  --el-bg-color-overlay: var(--admin-surface);
+  --el-border-radius-base: var(--admin-radius-control);
+  --el-font-family: var(--font-family-base);
+  --el-font-size-base: var(--admin-size-body);
+  --el-component-size: var(--admin-control-height);
+  color: var(--admin-ink);
+  font-family: var(--font-family-base);
+}
+.admin-el-controls :is(.el-date-editor.el-input, .el-select) { width: 100%; min-width: 0; }
+:is(.admin-el-controls, .admin-el-drawer) :is(.el-input__wrapper, .el-select__wrapper) { min-height: var(--admin-control-height); padding: 0 var(--admin-space-3); }
+:is(.admin-el-controls, .admin-el-drawer) .el-input .el-input__inner {
+  min-height: var(--admin-control-height);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: var(--admin-size-body);
+  line-height: var(--admin-line-label);
+}
+:is(.admin-el-controls, .admin-el-drawer) .el-input .el-input__inner:focus { box-shadow: none; }
+:is(.admin-el-controls, .admin-el-drawer) :is(.el-button, .el-input__inner) { border-radius: var(--admin-radius-control); }
+:is(.admin-el-controls, .admin-el-drawer, .admin-el-confirm) .el-button { min-height: var(--admin-control-height); font-size: var(--admin-size-body); line-height: var(--admin-line-label); }
+:is(.admin-el-controls, .admin-el-drawer, .admin-el-confirm) .el-button--primary { font-weight: var(--admin-weight-label); }
+:is(.admin-el-controls, .admin-el-drawer) .el-button + .el-button { margin-left: 0; }
+.admin-el-controls .el-input:has(input[aria-invalid="true"]) .el-input__wrapper { box-shadow: 0 0 0 1px var(--color-danger) inset; }
+.admin-el-controls .el-input__prefix .app-icon { width: 16px; height: 16px; }
+.admin-el-popover.el-popper:is(.el-picker__popper, .el-select__popper, .el-dropdown__popper) { border-color: var(--admin-line); border-radius: var(--admin-radius-panel); box-shadow: 0 10px 28px rgb(23 53 59 / .1); }
+.admin-el-date-panel .el-picker-panel { color: var(--admin-ink); }
+.admin-el-date-panel .el-date-picker__header-label { color: var(--admin-ink); font-weight: var(--admin-weight-label); }
+.admin-el-popover .admin-el-delete { color: #a13e32; font-weight: var(--admin-weight-label); }
+.admin-el-popover .admin-el-delete:is(:hover, :focus) { color: #8c3027; background: #fcf0ec; }
+.admin-el-confirm { max-width: min(420px, calc(100vw - 32px)); border-radius: var(--admin-radius-panel); }
+.admin-el-confirm .el-message-box__message { line-height: var(--admin-line-body); }
+.admin-el-confirm-danger .el-button--primary { --el-button-bg-color: #a13e32; --el-button-border-color: #a13e32; --el-button-hover-bg-color: #8c3027; --el-button-hover-border-color: #8c3027; }
+.admin-el-scrim.el-overlay { background: var(--admin-scrim); }
+.el-drawer.admin-el-drawer { --el-drawer-padding-primary: var(--admin-space-6); }
+.admin-el-drawer .el-drawer__header { align-items: flex-start; margin: 0; padding-bottom: var(--admin-space-5); border-bottom: 1px solid var(--admin-line); }
+.admin-patient-drawer-title h2 { margin: 0; font-size: var(--admin-size-dialog); line-height: var(--admin-line-dialog); font-weight: var(--admin-weight-heading); }
+.admin-patient-drawer-title p { margin: var(--admin-space-1) 0 0; color: var(--admin-muted); font-size: var(--admin-size-body); line-height: var(--admin-line-body); overflow-wrap: anywhere; }
+.admin-el-drawer .el-drawer__body { overscroll-behavior: contain; }
+.admin-el-drawer .el-drawer__footer { display: flex; justify-content: end; gap: var(--admin-space-2); border-top: 1px solid var(--admin-line); background: #f8fbfa; }
+.admin-patient-form, .admin-patient-fields { display: grid; gap: var(--admin-space-4); }
+.admin-patient-form .field { gap: var(--admin-space-1); }
+.admin-patient-form .field label, .admin-patient-form .patient-custom-tag-editor > label { color: var(--admin-ink); font-size: var(--admin-size-label); line-height: var(--admin-line-label); font-weight: var(--admin-weight-label); }
+.admin-patient-readonly { margin: 0; padding: var(--admin-space-2) var(--admin-space-3); border-radius: var(--admin-radius-control); color: var(--admin-muted); background: #f3f7f7; font-size: var(--admin-size-label); line-height: var(--admin-line-label); }
+.admin-patient-form .patient-tag-editor { margin: 0; padding: var(--admin-space-4) 0 0; border: 0; border-top: 1px solid var(--admin-line); border-radius: 0; background: transparent; }
+.admin-patient-form .patient-tag-editor h3 { margin: 0; font-size: var(--admin-size-section); line-height: var(--admin-line-section); font-weight: var(--admin-weight-heading); }
+.admin-patient-form .patient-tag-editor .helper-text { color: var(--admin-muted); }
+.admin-patient-form .patient-preset-tag-options { border-color: var(--admin-line); background: #f3f7f7; }
+.admin-el-drawer .el-textarea__inner {
+  padding: var(--admin-space-2) var(--admin-space-3);
+  border: 0;
+  border-radius: var(--admin-radius-control);
+  color: var(--admin-ink);
+  background: var(--admin-surface);
+  box-shadow: 0 0 0 1px var(--el-border-color) inset;
+  font-size: var(--admin-size-body);
+  line-height: var(--admin-line-body);
+}
+.admin-el-drawer .el-textarea__inner:focus { box-shadow: 0 0 0 1px var(--admin-focus) inset; }
+.admin-patient-page .admin-row-more { margin-inline-start: var(--admin-space-1); }
+.admin-row-more .app-icon { width: 16px; height: 16px; vertical-align: middle; }
+@media (max-width: 680px) {
+  .el-drawer.admin-el-drawer { --el-drawer-padding-primary: var(--admin-space-4); }
+  .admin-patient-form .patient-custom-tag-input-row { grid-template-columns: minmax(0, 1fr); }
+  .admin-patient-form .patient-custom-tag-input-row .el-button { justify-self: start; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-el-scrim.el-overlay, .admin-el-drawer, .admin-el-popover { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+/* 共享后台组件：输入外观由组件外框绘制，保留原字段的键盘行为。 */
+:is(.unified-shell, .login-page, .admin-app-overlay, .modal-surface) {
+  --el-color-primary: var(--admin-primary);
+  --el-color-primary-dark-2: var(--admin-primary-hover);
+  --el-text-color-primary: var(--admin-ink);
+  --el-text-color-regular: var(--admin-ink);
+  --el-text-color-placeholder: var(--admin-muted);
+  --el-border-color: #d4e0e1;
+  --el-border-color-light: var(--admin-line);
+  --el-border-radius-base: var(--admin-radius-control);
+  --el-font-size-base: var(--admin-size-body);
+  --el-component-size: var(--admin-control-height);
+}
+:is(.unified-shell, .login-page, .admin-app-overlay) :is(.admin-input, .admin-select, .admin-date.el-input) { width: 100%; min-width: 0; }
+:is(.admin-input, .admin-date) .el-input__wrapper, .admin-select .el-select__wrapper {
+  min-height: var(--admin-control-height);
+  padding: 0 var(--admin-space-3);
+}
+:is(.unified-shell, .login-page, .admin-app-overlay) :is(.admin-input, .admin-date) input.el-input__inner,
+:is(.unified-shell, .admin-app-overlay) .admin-select input.el-select__input {
+  padding: 0;
+  border: 0;
+  border-radius: var(--admin-radius-control);
+  color: var(--admin-ink);
+  background: transparent;
+  box-shadow: none;
+  font-size: var(--admin-size-body);
+  line-height: var(--admin-line-label);
+}
+:is(.unified-shell, .login-page, .admin-app-overlay) :is(.admin-input, .admin-date) input.el-input__inner:focus,
+:is(.unified-shell, .admin-app-overlay) .admin-select input.el-select__input:focus { box-shadow: none; }
+:is(.unified-shell, .admin-app-overlay) .admin-select input.el-select__input { height: 24px; min-height: 0; }
+:is(.unified-shell, .admin-app-overlay) .admin-input textarea.el-textarea__inner {
+  min-height: 72px;
+  padding: var(--admin-space-2) var(--admin-space-3);
+  border: 0;
+  border-radius: var(--admin-radius-control);
+  color: var(--admin-ink);
+  background: var(--admin-surface);
+  box-shadow: 0 0 0 1px var(--el-border-color) inset;
+  font-size: var(--admin-size-body);
+  line-height: var(--admin-line-body);
+}
+:is(.unified-shell, .admin-app-overlay) .admin-input textarea.el-textarea__inner:focus { box-shadow: 0 0 0 1px var(--admin-focus) inset; }
+:is(.admin-input, .admin-date):has(input[aria-invalid='true']) .el-input__wrapper { box-shadow: 0 0 0 1px var(--color-danger) inset; }
+.admin-button.el-button > span { display: inline-flex; align-items: center; gap: 6px; }
+.admin-button.el-button + .admin-button.el-button { margin-left: 0; }
+:is(.unified-shell, .admin-app-overlay, .modal-surface) .admin-button.el-button { border-radius: var(--admin-radius-control); }
+:is(.unified-shell, .admin-app-overlay, .modal-surface) .admin-button.el-button:focus-visible { outline: 2px solid var(--admin-focus); outline-offset: 2px; }
+:is(.unified-shell, .admin-app-overlay) input:is([type='checkbox'], [type='radio']) { accent-color: var(--admin-primary); }
+:is(.unified-shell, .admin-app-overlay) input[type='file']::file-selector-button { padding: var(--admin-space-2) var(--admin-space-3); border: 0; border-radius: 5px; color: var(--admin-primary); background: var(--admin-primary-soft); cursor: pointer; }
+.admin-app-overlay.el-dialog { --el-dialog-padding-primary: 0px; align-self: center; margin-block: var(--admin-space-4); border: 1px solid var(--admin-line); border-radius: var(--admin-radius-panel); }
+.admin-app-overlay .el-dialog__header { display: none; }
+.admin-app-overlay .dialog-card { width: 100%; max-height: calc(100dvh - 2 * var(--admin-space-4)); overflow: auto; padding: var(--admin-space-6); border: 0; border-radius: var(--admin-radius-panel); color: var(--admin-ink); background: var(--admin-surface); box-shadow: none; }
+.admin-app-overlay .dialog-card h2 { font-size: var(--admin-size-dialog); line-height: var(--admin-line-dialog); }
+.admin-app-overlay .dialog-card p:not(.eyebrow) { font-size: var(--admin-size-body); line-height: var(--admin-line-body); }
+.admin-app-overlay.el-drawer { --el-drawer-padding-primary: 0px; }
+.admin-app-overlay .el-drawer__body { padding: 0; }
+.admin-app-overlay .drawer-panel { width: 100%; height: 100%; padding: var(--admin-space-6); border: 0; border-radius: 0; color: var(--admin-ink); background: var(--admin-surface); box-shadow: none; }
+.admin-app-overlay .drawer-header h2 { font-size: var(--admin-size-dialog); line-height: var(--admin-line-dialog); }
+.admin-app-overlay .workbench-device-dialog .table-wrap { max-width: 100%; }
+@media (max-width: 680px) {
+  .admin-app-overlay :is(.dialog-card, .drawer-panel) { padding: var(--admin-space-4); }
+}
+
+.admin-app-overlay {
+  --color-primary: var(--admin-primary);
+  --color-primary-hover: var(--admin-primary-hover);
+  --color-line-strong: #cfdddf;
+  --color-surface: var(--admin-surface);
+  --color-ink: var(--admin-ink);
+  --color-muted: var(--admin-muted);
+}
+@media (min-width: 681px) {
+  :is(.unified-shell.admin-theme, .el-dialog.admin-app-overlay) .data-table td {
+    font-size: var(--admin-size-body);
+    line-height: var(--admin-line-body);
+  }
+  :is(.unified-shell.admin-theme, .el-dialog.admin-app-overlay) .data-table th {
+    font-size: var(--admin-size-label);
+    line-height: var(--admin-line-label);
+    font-weight: var(--admin-weight-label);
+  }
+}
+
+.unified-shell.admin-theme.shell--night-ledger-tenant:not(:has(.sleep-report-page--night-ledger)) .tenant-disclaimer { display: flex; }
+
+
+/* 短表单在当前页弹层内使用单列布局。 */
+.admin-app-overlay form.admin-short-form { display: grid; gap: var(--admin-space-4); margin-top: var(--admin-space-5); }
+.admin-app-overlay .admin-short-form :is(.form-grid, .preset-tag-form-grid) { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--admin-space-4); }
+.admin-app-overlay .admin-short-form :is(.form-actions, .dialog-actions, .preset-tag-form-actions) { display: flex; justify-content: flex-end; gap: var(--admin-space-2); margin-top: var(--admin-space-2); }
+:is(.filter-tabs, .report-view-switch, .workbench-range-switch) button:focus-visible { outline: 2px solid var(--admin-focus); outline-offset: 2px; }
+
+/* 平台侧栏悬停保持深色字，当前页和键盘焦点仍可区分。 */
+.unified-shell.admin-theme.shell--night-ledger-platform .sidebar-nav-item:not(.is-active):hover { color: #324c54; }
+
+/* 机构选择与新建操作可独立换行，不被目录卡片裁切。 */
+.shell--night-ledger-platform .preset-tag-tenant-heading { display: flex; justify-content: space-between; flex-wrap: wrap; }
+.shell--night-ledger-platform .preset-tag-tenant-heading > :first-child { flex: 1 1 20rem; min-width: 0; }
+.shell--night-ledger-platform .preset-tag-tenant-tools { flex: 0 1 24rem; flex-wrap: wrap; min-width: 0; max-width: 100%; justify-content: flex-end; }
+.shell--night-ledger-platform .preset-tag-tenant-tools .patient-filter-field { flex: 1 1 12rem; min-width: 0; max-width: 100%; }
+.shell--night-ledger-platform .preset-tag-tenant-tools > .button { flex-shrink: 0; }
+
+/* 宽弹窗使用同一套分隔线、面板间距和字段密度。 */
+.admin-app-overlay :is(.tenant-create-modal-body, .tenant-detail-modal-body) { gap: var(--admin-space-4); }
+.admin-app-overlay :is(.tenant-create-modal-body, .tenant-detail-modal-body) > .panel { min-width: 0; border-color: var(--admin-line); border-radius: var(--admin-radius-panel); box-shadow: none; }
+.admin-app-overlay .tenant-create-modal-body .tenant-brand-preview { position: static; padding: var(--admin-space-4); background: #f5f9f7; }
+.admin-app-overlay .tenant-create-modal-body .form-panel { padding: var(--admin-space-5); }
+.admin-app-overlay .tenant-create-modal-body .form-grid { gap: var(--admin-space-4); }
+.admin-app-overlay .tenant-create-modal-body .logo-uploader { gap: var(--admin-space-3); padding: var(--admin-space-3); background: #f5f9f7; }
+.admin-app-overlay .tenant-create-modal-body .logo-preview-box { width: 64px; height: 64px; flex-basis: 64px; }
+.admin-app-overlay .tenant-create-modal-body .form-actions { gap: var(--admin-space-2); margin-top: var(--admin-space-4); padding-top: var(--admin-space-4); border-color: var(--admin-line); }
+.admin-app-overlay .tenant-detail-modal-body .page-heading { align-items: flex-start; }
+.admin-app-overlay .tenant-detail-modal-body .detail-hero { padding: var(--admin-space-5); border-color: var(--admin-line); background: #f5f9f7; }
+.admin-app-overlay .tenant-detail-modal-body .detail-logo-wrap { width: 64px; height: 64px; flex-basis: 64px; border-radius: var(--admin-radius-panel); box-shadow: none; }
+.admin-app-overlay .tenant-detail-modal-body .detail-title h2 { overflow-wrap: anywhere; }
+.admin-app-overlay .tenant-detail-modal-body .detail-grid { padding: var(--admin-space-2) var(--admin-space-5); }
+.admin-app-overlay .tenant-detail-modal-body .detail-grid > div { padding-block: var(--admin-space-3); border-color: var(--admin-line); }
+.admin-app-overlay .tenant-detail-modal-body .tenant-admin-panel { padding: var(--admin-space-5); }
+.admin-app-overlay .tenant-detail-modal-body .tenant-admin-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--admin-space-3); }
+.admin-el-scrim-covered, .admin-el-scrim-covered .admin-app-overlay { pointer-events: none; }
+@media (min-width: 761px) {
+  .admin-app-overlay .tenant-create-modal-body { grid-template-columns: minmax(0, 2fr) minmax(230px, 1fr); }
+}
+@media (max-width: 900px) {
+  .shell--night-ledger-platform .preset-tag-tenant-heading > :first-child { flex: auto; }
+  .shell--night-ledger-platform .preset-tag-tenant-tools { flex: auto; flex-wrap: nowrap; }
+  .shell--night-ledger-platform .preset-tag-tenant-tools .patient-filter-field { flex: auto; width: 100%; }
+}
+
+/* 导入结果就近显示，列表刷新失败不会遮住已有记录。 */
+.device-import-refresh { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--admin-space-2); }
+.tenant-device-import-result { margin: 0 var(--admin-space-4) var(--admin-space-4); }
+.admin-app-overlay .tenant-device-import-dialog .device-import-file input { min-width: 0; background: var(--admin-surface); border-radius: var(--admin-radius-control); }
+.admin-app-overlay .tenant-device-import-dialog .device-import-file input:focus-visible { outline: 2px solid var(--admin-focus); outline-offset: 2px; }
+.admin-app-overlay .tenant-device-import-dialog form > .helper-text { margin: 0; }

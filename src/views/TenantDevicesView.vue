@@ -1,6 +1,13 @@
 <script setup lang="ts">
+import AdminButton from '../components/AdminButton.vue';
+import AdminOverlay from '../components/AdminOverlay.vue';
+import AdminInput from '../components/AdminInput.vue';
+import AdminOption from '../components/AdminOption.vue';
+import AdminSelect from '../components/AdminSelect.vue';
 import { computed, onMounted, ref } from 'vue';
 import { ApiError, 获取机构工作区, 获取机构设备, 导入机构设备清单, 删除机构设备 } from '../api';
+import ConfirmDialog from '../components/ConfirmDialog.vue';
+import AppIcon from '../components/AppIcon.vue';
 import { 当前用户 } from '../auth';
 import type {
   ExternalDataState,
@@ -18,11 +25,21 @@ const 正在导入 = ref(false);
 const 加载错误 = ref('');
 const 导入错误 = ref('');
 const 导入结果 = ref<TenantDeviceImportResponse | null>(null);
+const 导入后列表刷新失败 = ref(false);
+const 正在刷新导入后列表 = ref(false);
 const 删除错误 = ref('');
 const 操作提示 = ref('');
 const 正在删除编号 = ref<number | null>(null);
+const 待移除设备 = ref<TenantDevice | null>(null);
+const 搜索词 = ref('');
+const 导入弹窗打开 = ref(false);
+const 搜索条件 = computed(() => 搜索词.value.trim().toLowerCase());
+
+function 打开移除确认(设备: TenantDevice) {
+  删除错误.value = '';
+  待移除设备.value = 设备;
+}
 const 选中文件 = ref<File | null>(null);
-const 文件输入 = ref<HTMLInputElement | null>(null);
 const 外部数据状态 = ref<ExternalDataState | null>(null);
 const 在线排序 = ref<'default' | 'desc' | 'asc'>('default');
 
@@ -35,8 +52,11 @@ const 设备概览 = computed(() => ({
 }));
 
 const 排序后设备列表 = computed(() => {
-  if (在线排序.value === 'default') return 设备列表.value;
-  return [...设备列表.value].sort((左, 右) => {
+  const 结果 = 搜索条件.value ? 设备列表.value.filter((设备) =>
+    设备.mac.toLowerCase().includes(搜索条件.value) || 设备.name.toLowerCase().includes(搜索条件.value),
+  ) : 设备列表.value;
+  if (在线排序.value === 'default') return 结果;
+  return [...结果].sort((左, 右) => {
     const 左时间 = 左.lastOnlineAt ? Date.parse(左.lastOnlineAt) : null;
     const 右时间 = 右.lastOnlineAt ? Date.parse(右.lastOnlineAt) : null;
     if (左时间 === null && 右时间 === null) return 右.id - 左.id;
@@ -67,6 +87,7 @@ async function 加载设备列表() {
   const 结果 = await 获取机构设备();
   设备列表.value = 结果.items;
   外部数据状态.value = 结果.externalData;
+  导入后列表刷新失败.value = false;
 }
 
 async function 加载页面() {
@@ -86,12 +107,36 @@ function 选择导入文件(事件: Event) {
   const 输入 = 事件.target as HTMLInputElement;
   选中文件.value = 输入.files?.[0] ?? null;
   导入错误.value = '';
-  导入结果.value = null;
+}
+
+function 打开导入弹窗() {
+  选中文件.value = null;
+  导入错误.value = '';
+  导入弹窗打开.value = true;
+}
+
+function 关闭导入弹窗() {
+  if (正在导入.value) return;
+  选中文件.value = null;
+  导入错误.value = '';
+  导入弹窗打开.value = false;
+}
+
+async function 刷新导入后列表() {
+  if (正在刷新导入后列表.value) return;
+  正在刷新导入后列表.value = true;
+  try {
+    await 加载设备列表();
+  } catch {
+    导入后列表刷新失败.value = true;
+  } finally {
+    正在刷新导入后列表.value = false;
+  }
 }
 
 async function 提交导入() {
+  if (正在导入.value || 正在刷新导入后列表.value) return;
   导入错误.value = '';
-  导入结果.value = null;
   删除错误.value = '';
   操作提示.value = '';
   if (!选中文件.value) {
@@ -104,8 +149,8 @@ async function 提交导入() {
     导入结果.value = 结果;
     外部数据状态.value = 结果.externalData;
     选中文件.value = null;
-    if (文件输入.value) 文件输入.value.value = '';
-    await 加载设备列表();
+    导入弹窗打开.value = false;
+    await 刷新导入后列表();
   } catch (错误) {
     导入错误.value = 错误文本(错误, '机构设备导入失败，请检查文件内容');
   } finally {
@@ -113,16 +158,19 @@ async function 提交导入() {
   }
 }
 
-async function 删除单个设备(设备: TenantDevice) {
+async function 确认移除设备() {
+  const 设备 = 待移除设备.value;
+  if (!设备 || 正在删除编号.value !== null) return;
   删除错误.value = '';
   操作提示.value = '';
   正在删除编号.value = 设备.id;
   try {
     await 删除机构设备(设备.id);
-    操作提示.value = `已删除设备 ${设备.mac}，设备占用已释放`;
+    待移除设备.value = null;
+    操作提示.value = `已从本机构移除设备 ${设备.mac}，设备占用已释放`;
     await 加载设备列表();
   } catch (错误) {
-    删除错误.value = 错误文本(错误, '删除设备失败，请稍后重试');
+    删除错误.value = 错误文本(错误, '移除设备失败，请稍后重试');
   } finally {
     正在删除编号.value = null;
   }
@@ -142,14 +190,14 @@ onMounted(加载页面);
     <div class="empty-mark" aria-hidden="true">!</div>
     <div class="alert alert-error" role="alert">{{ 加载错误 }}</div>
     <p class="helper-text">页面未显示正常零值，请确认服务恢复后重试。</p>
-    <button class="button button-primary" type="button" @click="加载页面">重新加载</button>
+    <AdminButton class="button button-primary" type="button" @click="加载页面">重新加载</AdminButton>
   </div>
 
   <section v-else class="page-section device-management-page">
     <header class="page-heading device-page-heading">
       <div>
         <p class="eyebrow">机构设备资产</p>
-        <h1>机构设备</h1>
+        <h1>设备管理</h1>
         <p class="helper-text">
           {{
             是机构管理员
@@ -198,56 +246,45 @@ onMounted(加载页面);
       <div v-if="操作提示" class="alert alert-success device-external-alert" role="status">
         {{ 操作提示 }}
       </div>
-      <div v-if="删除错误" class="alert alert-error device-external-alert" role="alert">
-        {{ 删除错误 }}
-      </div>
     </div>
 
-    <section
-      v-if="是机构管理员"
-      class="panel device-import-panel device-import-card"
-      aria-label="机构设备清单批量导入"
-    >
-      <div class="device-import-copy">
-        <p class="eyebrow">批量导入</p>
-        <h2>导入设备清单</h2>
-        <p class="helper-text">
-          上传 UTF-8 编码的 CSV 文件，请包含 MAC 列；无效、重复或已被占用的行会逐行忽略，不阻断其余有效行。
-        </p>
-        <div class="device-import-rules">
-          <span>仅导入总后台已存在设备</span>
-          <span>已占用设备保持机构隔离</span>
-          <span>导入后自动生成空白占位患者</span>
+    <section class="panel account-table-panel device-list-panel">
+      <header class="device-list-heading ui-device-heading">
+        <div>
+          <p class="eyebrow">设备清单</p>
+          <h2>本机构设备</h2>
+          <p class="helper-text">只展示本机构导入记录，其他机构占用设备不会出现在列表中。</p>
         </div>
-      </div>
-      <div class="device-import-controls">
-        <div class="device-import-file">
-          <label for="tenant-device-import-file">导入设备清单</label>
-          <input
-            id="tenant-device-import-file"
-            ref="文件输入"
-            type="file"
-            accept=".csv,text/csv"
-            @change="选择导入文件"
-          />
-          <span class="helper-text">{{ 选中文件 ? `已选择：${选中文件.name}` : '选择包含 MAC 列的 CSV 文件' }}</span>
+        <div class="device-table-toolbar ui-list-toolbar">
+          <label class="ui-search-field">
+            <span class="visually-hidden">搜索设备</span>
+            <AppIcon name="search" />
+            <AdminInput v-model="搜索词" type="search" placeholder="设备名称或 MAC" />
+          </label>
+          <AdminButton v-if="搜索条件" type="button" class="button button-secondary" @click="搜索词 = ''">清除搜索</AdminButton>
+          <label for="tenant-device-online-sort">按最后在线时间排序</label>
+          <AdminSelect id="tenant-device-online-sort" v-model="在线排序">
+            <AdminOption value="default" label="默认排序" />
+            <AdminOption value="desc" label="最后在线时间由近到远" />
+            <AdminOption value="asc" label="最后在线时间由远到近" />
+          </AdminSelect>
+          <AdminButton v-if="是机构管理员" type="button" class="button button-primary" aria-haspopup="dialog" :disabled="正在刷新导入后列表" @click="打开导入弹窗">
+            导入设备
+          </AdminButton>
         </div>
-        <button
-          class="button button-primary"
-          type="button"
-          :disabled="正在导入 || !选中文件"
-          @click="提交导入"
-        >
-          {{ 正在导入 ? '正在导入…' : '导入设备' }}
-        </button>
-      </div>
-      <div v-if="导入错误" class="alert alert-error device-import-result" role="alert">
-        {{ 导入错误 }}
-      </div>
-      <div v-if="导入结果" class="device-import-result">
+      </header>
+
+      <section v-if="导入结果" class="device-import-result tenant-device-import-result" aria-label="机构设备导入结果">
         <div class="alert alert-success" role="status">
           成功导入 {{ 导入结果.importedCount }} 台，忽略 {{ 导入结果.ignoredCount }} 行
         </div>
+        <div v-if="导入后列表刷新失败" class="alert alert-warning device-import-refresh" role="alert">
+          <span>设备已导入，列表刷新失败。无需再次上传文件。</span>
+          <AdminButton class="button button-secondary" type="button" :disabled="正在导入 || 正在刷新导入后列表" @click="刷新导入后列表">
+            {{ 正在刷新导入后列表 ? '正在刷新列表…' : '重试刷新列表' }}
+          </AdminButton>
+        </div>
+        <p v-else-if="正在刷新导入后列表" class="helper-text" role="status">正在刷新设备列表…</p>
         <div v-if="导入结果.ignoredRows.length" class="import-ignored-list">
           <strong>忽略行明细</strong>
           <ul aria-label="忽略行明细">
@@ -256,25 +293,7 @@ onMounted(加载页面);
             </li>
           </ul>
         </div>
-      </div>
-    </section>
-
-    <section class="panel account-table-panel device-list-panel">
-      <header class="device-list-heading">
-        <div>
-          <p class="eyebrow">设备清单</p>
-          <h2>本机构设备</h2>
-          <p class="helper-text">只展示本机构导入记录，其他机构占用设备不会出现在列表中。</p>
-        </div>
-        <div class="device-table-toolbar">
-          <label for="tenant-device-online-sort">按最后在线时间排序</label>
-          <select id="tenant-device-online-sort" v-model="在线排序">
-            <option value="default">默认排序</option>
-            <option value="desc">最后在线时间由近到远</option>
-            <option value="asc">最后在线时间由远到近</option>
-          </select>
-        </div>
-      </header>
+      </section>
 
       <div class="table-wrap device-table-wrap">
         <table class="data-table device-table device-asset-table" aria-label="机构设备列表">
@@ -320,18 +339,18 @@ onMounted(加载页面);
                   class="text-button danger-text"
                   type="button"
                   :disabled="正在删除编号 === 设备.id"
-                  @click="删除单个设备(设备)"
+                  @click="打开移除确认(设备)"
                 >
-                  {{ 正在删除编号 === 设备.id ? '正在删除…' : '删除' }}
+                  从本机构移除
                 </button>
               </td>
             </tr>
             <tr v-if="!排序后设备列表.length">
               <td :colspan="是机构管理员 ? 9 : 8" class="empty-cell">
                 <div class="device-empty-cell">
-                  <strong>暂无已导入设备</strong>
+                  <strong>{{ 搜索条件 ? '未找到匹配的设备' : '暂无已导入设备' }}</strong>
                   <span class="helper-text">
-                    {{ 是机构管理员 ? '可在上方导入本机构可用的设备清单。' : '当前机构尚未导入设备。' }}
+                    {{ 搜索条件 ? '试试其他设备名称或 MAC，或清除搜索。' : 是机构管理员 ? '可在上方导入本机构可用的设备清单。' : '当前机构尚未导入设备。' }}
                   </span>
                 </div>
               </td>
@@ -340,5 +359,28 @@ onMounted(加载页面);
         </table>
       </div>
     </section>
+    <AdminOverlay v-if="是机构管理员 && 导入弹窗打开" title="导入设备清单" :busy="正在导入" @close="关闭导入弹窗">
+      <section class="dialog-card tenant-device-import-dialog">
+        <h2>导入设备清单</h2>
+        <p class="helper-text">上传 UTF-8 编码的 CSV 文件，表头须包含 MAC 列。无效、重复或已被占用的行会被忽略，其余有效行照常导入。</p>
+        <form class="admin-short-form" @submit.prevent="提交导入">
+          <div class="device-import-file">
+            <label for="tenant-device-import-file">导入设备清单</label>
+            <input id="tenant-device-import-file" type="file" accept=".csv,text/csv" :disabled="正在导入" @change="选择导入文件" />
+          </div>
+          <p class="helper-text">设备须已在平台设备目录中。导入后会自动生成空白占位患者。</p>
+          <div v-if="导入错误" class="alert alert-error" role="alert">{{ 导入错误 }}</div>
+          <div class="dialog-actions">
+            <AdminButton class="button button-secondary" type="button" :disabled="正在导入" @click="关闭导入弹窗">取消</AdminButton>
+            <AdminButton class="button button-primary" type="submit" :disabled="正在导入 || !选中文件">
+              {{ 正在导入 ? '正在导入…' : '确认导入' }}
+            </AdminButton>
+          </div>
+        </form>
+      </section>
+    </AdminOverlay>
+    <ConfirmDialog v-if="待移除设备" title="从本机构移除设备" confirm-label="确认移除" :busy="正在删除编号 !== null" :error="删除错误" danger @confirm="确认移除设备" @cancel="待移除设备 = null">
+      将从当前机构移除「{{ 待移除设备.name }}」（MAC：{{ 待移除设备.mac }}），释放设备占用。已有的患者关联会解除，患者档案和全局目录中的设备不会删除。
+    </ConfirmDialog>
   </section>
 </template>

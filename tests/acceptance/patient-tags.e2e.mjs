@@ -1,3 +1,4 @@
+import { 选择后台选项 } from './admin-controls.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -375,7 +376,7 @@ try {
   const 管理表格 = 管理页面.getByRole('table', { name: '患者列表', exact: true });
   const 页面甲行 = 管理表格.getByRole('row', { name: /标签患者甲/ });
   await 页面甲行.getByText(二十四字符自定义标签, { exact: true }).waitFor();
-  await 管理页面.getByLabel('按预设标签筛选', { exact: true }).selectOption(String(健康标签.id));
+  await 选择后台选项(管理页面.getByLabel('按预设标签筛选', { exact: true }), String(健康标签.id));
   await 管理页面.getByRole('button', { name: '查询', exact: true }).click();
   await 管理表格.getByRole('row', { name: /标签患者乙/ }).waitFor({ state: 'detached' });
   assert.equal(await 管理表格.locator('tbody tr').count(), 1, '页面按预设标签筛选应只显示匹配患者');
@@ -494,7 +495,7 @@ try {
   const 平台页面 = await 超级管理员上下文.newPage();
   await 平台页面.goto('/preset-tags', { waitUntil: 'domcontentloaded' });
   await 平台页面.getByRole('heading', { name: '预设标签', exact: true }).waitFor();
-  await 平台页面.getByLabel('选择机构', { exact: true }).selectOption(String(机构.id));
+  await 选择后台选项(平台页面.getByLabel('选择机构', { exact: true }), String(机构.id));
   const 平台机构表格 = 平台页面.getByRole('table', { name: '机构预设标签', exact: true });
   const 已使用行 = 平台机构表格.getByRole('row', { name: /健康/ });
   await 已使用行.waitFor();

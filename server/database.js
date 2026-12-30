@@ -444,6 +444,7 @@ export function 创建数据存储(数据目录) {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       tenant_id INTEGER NOT NULL,
       mobile TEXT NOT NULL UNIQUE,
+      name TEXT NOT NULL DEFAULT '',
       password_hash TEXT NOT NULL,
       role TEXT NOT NULL CHECK (role IN ('tenant_admin', 'tenant_viewer')),
       status TEXT NOT NULL DEFAULT 'enabled' CHECK (status IN ('enabled', 'disabled')),
@@ -519,6 +520,9 @@ export function 创建数据存储(数据目录) {
     数据库.exec(
       'ALTER TABLE tenant_users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0',
     );
+  }
+  if (!机构账号字段.has('name')) {
+    数据库.exec("ALTER TABLE tenant_users ADD COLUMN name TEXT NOT NULL DEFAULT ''");
   }
   if (!机构账号字段.has('platform_disabled')) {
     数据库.exec(
@@ -704,6 +708,7 @@ export function 创建数据存储(数据目录) {
       id,
       tenant_id,
       mobile,
+      name,
       role,
       CASE WHEN status = 'disabled' OR platform_disabled = 1 THEN 'disabled' ELSE 'enabled' END AS status,
       platform_disabled,
@@ -718,6 +723,7 @@ export function 创建数据存储(数据目录) {
       id,
       tenant_id,
       mobile,
+      name,
       role,
       CASE WHEN status = 'disabled' OR platform_disabled = 1 THEN 'disabled' ELSE 'enabled' END AS status,
       platform_disabled,
@@ -735,8 +741,8 @@ export function 创建数据存储(数据目录) {
   `);
   const 新增机构普通账号语句 = 数据库.prepare(`
     INSERT INTO tenant_users (
-      tenant_id, mobile, password_hash, role, status, must_change_password, created_at, updated_at
-    ) VALUES (?, ?, ?, 'tenant_viewer', 'enabled', 1, ?, ?)
+      tenant_id, mobile, name, password_hash, role, status, must_change_password, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, 'tenant_viewer', 'enabled', 1, ?, ?)
   `);
   const 查询机构账号密码语句 = 数据库.prepare(`
     SELECT id, tenant_id, mobile, password_hash, role, status, must_change_password
@@ -753,9 +759,9 @@ export function 创建数据存储(数据目录) {
     SET password_hash = ?, must_change_password = 1, updated_at = ?
     WHERE id = ?
   `);
-  const 更新机构账号手机号语句 = 数据库.prepare(`
+  const 更新机构账号资料语句 = 数据库.prepare(`
     UPDATE tenant_users
-    SET mobile = ?, updated_at = ?
+    SET mobile = ?, name = ?, updated_at = ?
     WHERE id = ?
   `);
   const 更新机构账号状态语句 = 数据库.prepare(`
@@ -1175,11 +1181,12 @@ export function 创建数据存储(数据目录) {
       );
       return 机构用户详情语句.get(Number(结果.lastInsertRowid));
     },
-    创建机构普通账号(机构编号, 手机号) {
+    创建机构普通账号(机构编号, 手机号, 姓名) {
       const 时间 = 当前时间();
       const 结果 = 新增机构普通账号语句.run(
         机构编号,
         手机号,
+        姓名,
         生成密码摘要('888888'),
         时间,
         时间,
@@ -1195,8 +1202,8 @@ export function 创建数据存储(数据目录) {
     机构账号列表(机构编号) {
       return 机构账号列表语句.all(机构编号);
     },
-    更新机构账号手机号(编号, 手机号) {
-      更新机构账号手机号语句.run(手机号, 当前时间(), 编号);
+    更新机构账号资料(编号, 手机号, 姓名) {
+      更新机构账号资料语句.run(手机号, 姓名, 当前时间(), 编号);
       return 机构用户详情语句.get(编号);
     },
     更新机构账号状态(编号, 状态) {

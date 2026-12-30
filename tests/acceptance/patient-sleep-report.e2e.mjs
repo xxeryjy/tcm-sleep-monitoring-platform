@@ -1,3 +1,4 @@
+import { 选择后台选项 } from './admin-controls.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -300,7 +301,7 @@ try {
   await 甲行.getByText('88.5', { exact: true }).waitFor();
   await 甲行.getByText(今天, { exact: true }).first().waitFor();
   await 页面.getByLabel('按姓名筛选', { exact: true }).fill('日报患者甲');
-  await 页面.getByLabel('患者排序', { exact: true }).selectOption('name_asc');
+  await 选择后台选项(页面.getByLabel('患者排序', { exact: true }), 'name_asc');
   await 页面.getByRole('button', { name: '查询', exact: true }).click();
   await 表格.getByRole('row', { name: /无日报患者乙/ }).waitFor({ state: 'detached' });
   const 甲入口 = 甲行.getByRole('button', { name: '查看报告', exact: true });
@@ -312,7 +313,8 @@ try {
   await 页面.waitForURL((地址) => 地址.pathname === '/tenant/patients');
   await 页面.getByRole('heading', { name: '患者档案', exact: true }).waitFor();
   assert.equal(await 页面.getByLabel('按姓名筛选', { exact: true }).inputValue(), '日报患者甲');
-  assert.equal(await 页面.getByLabel('患者排序', { exact: true }).inputValue(), 'name_asc');
+  await 页面.locator('.admin-select').filter({ has: 页面.getByRole('combobox', { name: '患者排序' }) }).getByText('姓名升序', { exact: true }).waitFor();
+  assert.equal(new URL(页面.url()).searchParams.get('sort'), 'name_asc');
   assert.equal(await 表格.locator('tbody tr').count(), 1, '返回患者列表后应保持原筛选和排序结果');
   await 页面.getByRole('button', { name: '重置筛选', exact: true }).click();
   await 表格.getByRole('row', { name: /无日报患者乙/ }).waitFor();

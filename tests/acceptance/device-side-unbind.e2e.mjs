@@ -363,7 +363,7 @@ try {
   // 2. 机构端不提供代绑定或代解绑入口，直接调用相关接口均不存在。
   const 机构页面 = await 机构管理员上下文.newPage();
   await 机构页面.goto('/tenant/devices', { waitUntil: 'domcontentloaded' });
-  await 机构页面.getByRole('heading', { name: '机构设备', exact: true }).waitFor();
+  await 机构页面.getByRole('heading', { name: '设备管理', exact: true }).waitFor();
   await 机构页面
     .getByRole('table', { name: '机构设备列表', exact: true })
     .getByRole('row', { name: new RegExp(设备甲MAC) })

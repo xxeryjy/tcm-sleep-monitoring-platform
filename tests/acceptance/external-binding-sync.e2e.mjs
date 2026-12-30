@@ -1,3 +1,4 @@
+import { 选择后台选项 } from './admin-controls.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -310,7 +311,7 @@ try {
 
   const 页面 = await 管理员上下文.newPage();
   await 页面.goto('/tenant/devices', { waitUntil: 'domcontentloaded' });
-  await 页面.getByRole('heading', { name: '机构设备', exact: true }).waitFor();
+  await 页面.getByRole('heading', { name: '设备管理', exact: true }).waitFor();
   const 表格 = 页面.getByRole('table', { name: '机构设备列表', exact: true });
   const 导入前行 = 表格.getByRole('row', { name: new RegExp(导入前绑定MAC) });
   await 导入前行.getByText(导入前手机号, { exact: true }).waitFor();
@@ -324,13 +325,13 @@ try {
   assert.equal(await 表格.getByRole('button', { name: /修改手机号|清空手机号|补录手机号/ }).count(), 0);
 
   const 排序控件 = 页面.getByLabel('按最后在线时间排序', { exact: true });
-  await 排序控件.selectOption('desc');
+  await 选择后台选项(排序控件, 'desc');
   assert.match(
     await 表格.locator('tbody tr').first().innerText(),
     new RegExp(导入后绑定MAC),
     '按最后在线时间由近到远时最新在线设备应排第一',
   );
-  await 排序控件.selectOption('asc');
+  await 选择后台选项(排序控件, 'asc');
   assert.match(
     await 表格.locator('tbody tr').first().innerText(),
     new RegExp(空手机号MAC),

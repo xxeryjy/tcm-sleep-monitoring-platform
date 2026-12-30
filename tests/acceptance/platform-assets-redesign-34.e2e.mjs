@@ -1,3 +1,4 @@
+import { 选择后台选项 } from './admin-controls.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -270,7 +271,7 @@ try {
 
   await 超级页.reload({ waitUntil: 'domcontentloaded' });
   await 超级页.getByLabel('设备关键词', { exact: true }).fill('E34000000001');
-  await 超级页.getByLabel('机构占用', { exact: true }).selectOption('occupied');
+  await 选择后台选项(超级页.getByLabel('机构占用', { exact: true }), 'occupied');
   await 超级页.getByRole('button', { name: '筛选设备', exact: true }).click();
   assert.equal(await 设备表格.locator('tbody tr').count(), 1);
   await 设备表格.getByText(长机构名, { exact: true }).waitFor();
@@ -283,7 +284,7 @@ try {
   await 断言无横向溢出(超级页, '.device-governance-wrap', '.device-governance-table', '1366 全局设备目录');
 
   await 超级页.getByLabel('设备关键词', { exact: true }).fill('E34000000002');
-  await 超级页.getByLabel('机构占用', { exact: true }).selectOption('unoccupied');
+  await 选择后台选项(超级页.getByLabel('机构占用', { exact: true }), 'unoccupied');
   await 超级页.getByRole('button', { name: '筛选设备', exact: true }).click();
   const 待删设备行 = 设备表格.getByRole('row', { name: /E34000000002/ });
   await 待删设备行.getByRole('button', { name: '删除', exact: true }).click();
@@ -300,12 +301,12 @@ try {
   await 超级页.goto('/patients');
   const 患者概览 = 超级页.getByRole('region', { name: '平台患者概览', exact: true });
   await 患者概览.waitFor();
-  await 超级页.getByLabel('按机构查看', { exact: true }).selectOption(String(甲机构.id));
+  await 选择后台选项(超级页.getByLabel('按机构查看', { exact: true }), String(甲机构.id));
   const 平台患者表 = 超级页.getByRole('table', { name: '平台患者列表', exact: true });
   await 平台患者表.getByRole('row', { name: /平台待删患者甲/ }).waitFor();
   await 超级页.getByLabel('患者关键词', { exact: true }).fill('待删');
-  await 超级页.getByLabel('设备关联', { exact: true }).selectOption('unlinked');
-  await 超级页.getByLabel('连接状态', { exact: true }).selectOption('unknown');
+  await 选择后台选项(超级页.getByLabel('设备关联', { exact: true }), 'unlinked');
+  await 选择后台选项(超级页.getByLabel('连接状态', { exact: true }), 'unknown');
   await 超级页.getByRole('button', { name: '筛选患者', exact: true }).click();
   assert.equal(await 平台患者表.locator('tbody tr').count(), 1);
   await 断言无横向溢出(超级页, '.platform-patient-wrap', '.platform-patient-governance-table', '1366 平台患者表');
@@ -334,7 +335,7 @@ try {
 
   await 运营页.goto('/patients');
   await 运营页.getByRole('region', { name: '平台患者概览', exact: true }).waitFor();
-  await 运营页.getByLabel('按机构查看', { exact: true }).selectOption(String(乙机构.id));
+  await 选择后台选项(运营页.getByLabel('按机构查看', { exact: true }), String(乙机构.id));
   await 运营页.getByRole('table', { name: '平台患者列表', exact: true }).getByRole('row', { name: /平台保留患者乙/ }).waitFor();
   await 运营页.getByRole('button', { name: '筛选患者', exact: true }).waitFor();
 
@@ -345,14 +346,16 @@ try {
   await 模板表.getByRole('row', { name: /健康/ }).waitFor();
   await 超级页.getByRole('button', { name: '新增模板标签', exact: true }).click();
   await 超级页.getByLabel('标签名称', { exact: true }).fill('验收模板');
-  await 超级页.getByLabel('色系', { exact: true }).selectOption('green');
+  await 选择后台选项(超级页.getByLabel('色系', { exact: true }), 'green');
   await 超级页.getByLabel('排序', { exact: true }).fill('99');
   await 超级页.getByRole('button', { name: '保存标签', exact: true }).click();
   await 模板表.getByRole('row', { name: /验收模板/ }).waitFor();
   const 模板标签行 = 模板表.getByRole('row', { name: /验收模板/ });
   await 模板标签行.getByRole('button', { name: '编辑', exact: true }).click();
+  await 超级页.getByRole('dialog', { name: '编辑平台模板标签', exact: true }).waitFor({ timeout: 3500 });
+  assert.equal(new URL(超级页.url()).pathname, '/preset-tags');
   await 超级页.getByLabel('标签名称', { exact: true }).fill('验收模板已改');
-  await 超级页.getByLabel('色系', { exact: true }).selectOption('red');
+  await 选择后台选项(超级页.getByLabel('色系', { exact: true }), 'red');
   await 超级页.getByRole('button', { name: '保存标签', exact: true }).click();
   await 模板表.getByRole('row', { name: /验收模板已改/ }).waitFor();
 
@@ -361,7 +364,7 @@ try {
   const 丙标签 = (await 丙标签响应.json()).items;
   assert.ok(丙标签.some((标签) => 标签.name === '验收模板已改'), '新机构应复制最新默认标签模板');
 
-  await 超级页.getByLabel('选择机构', { exact: true }).selectOption(String(甲机构.id));
+  await 选择后台选项(超级页.getByLabel('选择机构', { exact: true }), String(甲机构.id));
   const 机构标签表 = 超级页.getByRole('table', { name: '机构预设标签', exact: true });
   await 机构标签表.locator('tbody tr').first().waitFor();
   const 已使用行 = 机构标签表.locator('tbody tr').filter({ hasText: '已使用，仅可停用' });
@@ -373,11 +376,13 @@ try {
 
   await 超级页.getByRole('button', { name: '新增机构标签', exact: true }).click();
   await 超级页.getByLabel('标签名称', { exact: true }).fill('验收机构标签');
-  await 超级页.getByLabel('色系', { exact: true }).selectOption('green');
+  await 选择后台选项(超级页.getByLabel('色系', { exact: true }), 'green');
   await 超级页.getByRole('button', { name: '保存标签', exact: true }).click();
   let 机构新标签行 = 机构标签表.getByRole('row', { name: /验收机构标签/ });
   await 机构新标签行.waitFor();
   await 机构新标签行.getByRole('button', { name: '编辑', exact: true }).click();
+  await 超级页.getByRole('dialog', { name: '编辑机构预设标签', exact: true }).waitFor({ timeout: 3500 });
+  assert.equal(new URL(超级页.url()).pathname, '/preset-tags');
   await 超级页.getByLabel('标签名称', { exact: true }).fill('验收机构标签已改');
   await 超级页.getByRole('button', { name: '保存标签', exact: true }).click();
   机构新标签行 = 机构标签表.getByRole('row', { name: /验收机构标签已改/ });
@@ -391,10 +396,10 @@ try {
   await 超级页.getByText('标签已删除', { exact: true }).waitFor();
   assert.equal(await 机构标签表.getByRole('row', { name: /验收机构标签已改/ }).count(), 0);
 
-  await 超级页.getByLabel('选择机构', { exact: true }).selectOption(String(乙机构.id));
+  await 选择后台选项(超级页.getByLabel('选择机构', { exact: true }), String(乙机构.id));
   await 机构标签表.locator('tbody tr').first().waitFor();
   assert.equal(await 机构标签表.getByRole('row', { name: /验收机构标签已改/ }).count(), 0, '机构标签不得跨机构串用');
-  await 超级页.getByLabel('选择机构', { exact: true }).selectOption(String(甲机构.id));
+  await 选择后台选项(超级页.getByLabel('选择机构', { exact: true }), String(甲机构.id));
   await 机构标签表.locator('tbody tr').first().waitFor();
   const 回滚目标行 = 机构标签表.locator('tbody tr').filter({ hasText: '启用' }).first();
   const 回滚标签名 = await 回滚目标行.locator('td').nth(1).innerText();

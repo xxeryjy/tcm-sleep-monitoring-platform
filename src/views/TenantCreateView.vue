@@ -1,9 +1,17 @@
 <script setup lang="ts">
+import AdminButton from '../components/AdminButton.vue';
+import AdminInput from '../components/AdminInput.vue';
+import AdminOption from '../components/AdminOption.vue';
+import AdminSelect from '../components/AdminSelect.vue';
 import { onBeforeUnmount, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
+import { 保护未保存表单 } from '../unsaved';
 import { ApiError, 创建机构 } from '../api';
-import type { TenantStatus } from '../types';
+import type { Tenant, TenantStatus } from '../types';
 
+const 属性 = defineProps<{ modal?: boolean }>();
+const 发出 = defineEmits<{ saved: [tenant: Tenant]; cancel: [] }>();
+const 正在提交 = defineModel<boolean>('busy', { default: false });
 const 路由 = useRouter();
 const 表单 = reactive({
   fullName: '',
@@ -17,7 +25,9 @@ const Logo文件 = ref<File | null>(null);
 const Logo预览地址 = ref('');
 const 字段错误 = ref<Record<string, string>>({});
 const 提交错误 = ref('');
-const 正在提交 = ref(false);
+let 已保存 = false;
+const 初始表单 = JSON.stringify(表单);
+保护未保存表单(() => !已保存 && (JSON.stringify(表单) !== 初始表单 || Logo文件.value !== null));
 const 允许的Logo类型 = ['image/png', 'image/jpeg', 'image/webp'];
 const 最大Logo大小 = 5 * 1024 * 1024;
 
@@ -80,6 +90,7 @@ function 校验表单() {
 }
 
 async function 提交创建() {
+  if (正在提交.value) return;
   提交错误.value = '';
   if (!校验表单()) {
     提交错误.value = '请检查表单中的必填项和格式';
@@ -97,9 +108,13 @@ async function 提交创建() {
 
   正在提交.value = true;
   try {
-    await 创建机构(请求表单);
-    sessionStorage.setItem('tenant_created', '1');
-    await 路由.push('/tenants');
+    const { item } = await 创建机构(请求表单);
+    已保存 = true;
+    if (属性.modal) 发出('saved', item);
+    else {
+      sessionStorage.setItem('tenant_created', '1');
+      await 路由.push('/tenants');
+    }
   } catch (错误) {
     if (错误 instanceof ApiError) {
       提交错误.value = 错误.message;
@@ -116,14 +131,15 @@ onBeforeUnmount(清除Logo预览);
 </script>
 
 <template>
-  <section class="page-section tenant-create-page">
+  <section class="page-section tenant-create-page" :class="{ 'dialog-card tenant-create-modal-body': modal }">
     <header class="page-heading">
       <div>
         <p class="eyebrow">机构开户</p>
-        <h1>新建机构</h1>
+        <h2 v-if="modal">新建机构</h2>
+        <h1 v-else>新建机构</h1>
         <p class="helper-text">填写机构基础资料、联系方式和品牌标识。</p>
       </div>
-      <RouterLink class="button" to="/tenants">返回机构列表</RouterLink>
+      <RouterLink v-if="!modal" class="button" to="/tenants">返回机构列表</RouterLink>
     </header>
 
     <form class="panel form-panel" @submit.prevent="提交创建" novalidate>
@@ -132,7 +148,7 @@ onBeforeUnmount(清除Logo预览);
       <div class="form-grid">
         <div class="field">
           <label for="fullName">机构全称<span class="required-mark" aria-hidden="true">*</span></label>
-          <input
+          <AdminInput
             id="fullName"
             v-model="表单.fullName"
             name="fullName"
@@ -147,7 +163,7 @@ onBeforeUnmount(清除Logo预览);
 
         <div class="field">
           <label for="shortName">机构简称<span class="required-mark" aria-hidden="true">*</span></label>
-          <input
+          <AdminInput
             id="shortName"
             v-model="表单.shortName"
             name="shortName"
@@ -184,7 +200,7 @@ onBeforeUnmount(清除Logo预览);
 
         <div class="field">
           <label for="contactName">联系人姓名<span class="required-mark" aria-hidden="true">*</span></label>
-          <input
+          <AdminInput
             id="contactName"
             v-model="表单.contactName"
             name="contactName"
@@ -199,7 +215,7 @@ onBeforeUnmount(清除Logo预览);
 
         <div class="field">
           <label for="contactMobile">联系人手机号<span class="required-mark" aria-hidden="true">*</span></label>
-          <input
+          <AdminInput
             id="contactMobile"
             v-model="表单.contactMobile"
             name="contactMobile"
@@ -215,22 +231,22 @@ onBeforeUnmount(清除Logo预览);
 
         <div class="field">
           <label for="status">机构状态<span class="required-mark" aria-hidden="true">*</span></label>
-          <select
+          <AdminSelect
             id="status"
             v-model="表单.status"
             name="status"
             :aria-invalid="Boolean(字段错误.status)"
             @change="删除字段错误('status')"
           >
-            <option value="enabled">启用</option>
-            <option value="disabled">停用</option>
-          </select>
+            <AdminOption value="enabled" label="启用" />
+            <AdminOption value="disabled" label="停用" />
+          </AdminSelect>
           <span v-if="字段错误.status" class="field-error">{{ 字段错误.status }}</span>
         </div>
 
         <div class="field field-wide">
           <label for="remark">备注</label>
-          <textarea
+          <AdminInput type="textarea"
             id="remark"
             v-model="表单.remark"
             name="remark"
@@ -239,7 +255,7 @@ onBeforeUnmount(清除Logo预览);
             placeholder="可填写机构补充说明（选填，最多 500 字）"
             :aria-invalid="Boolean(字段错误.remark)"
             @input="删除字段错误('remark')"
-          ></textarea>
+           />
           <div class="field-meta">
             <span v-if="字段错误.remark" class="field-error">{{ 字段错误.remark }}</span>
             <span class="counter">{{ 表单.remark.length }} / 500</span>
@@ -248,10 +264,11 @@ onBeforeUnmount(清除Logo预览);
       </div>
 
       <footer class="form-actions">
-        <RouterLink class="button" to="/tenants">取消</RouterLink>
-        <button class="button button-primary" type="submit" :disabled="正在提交">
+        <AdminButton v-if="modal" class="button button-secondary" type="button" :disabled="正在提交" @click="发出('cancel')">取消</AdminButton>
+        <RouterLink v-else class="button" to="/tenants">取消</RouterLink>
+        <AdminButton class="button button-primary" type="submit" :disabled="正在提交">
           {{ 正在提交 ? '正在创建…' : '创建机构' }}
-        </button>
+        </AdminButton>
       </footer>
     </form>
 

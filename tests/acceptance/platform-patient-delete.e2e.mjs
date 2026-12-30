@@ -1,3 +1,4 @@
+import { 选择后台选项 } from './admin-controls.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -438,7 +439,7 @@ try {
         new URL(项.url()).searchParams.get('tenantId') === String(甲机构.id)
       );
     }),
-    超级机构选择.selectOption(String(甲机构.id)),
+    选择后台选项(超级机构选择, String(甲机构.id)),
   ]);
   assert.equal(超级列表响应.status(), 200);
   const 超级表格 = 超级页面.getByRole('table', { name: '平台患者列表', exact: true });
@@ -476,7 +477,7 @@ try {
         new URL(项.url()).searchParams.get('tenantId') === String(乙机构.id)
       );
     }),
-    运营页面.getByLabel('按机构查看', { exact: true }).selectOption(String(乙机构.id)),
+    选择后台选项(运营页面.getByLabel('按机构查看', { exact: true }), String(乙机构.id)),
   ]);
   assert.equal(运营页面响应.status(), 200);
   const 运营表格 = 运营页面.getByRole('table', { name: '平台患者列表', exact: true });

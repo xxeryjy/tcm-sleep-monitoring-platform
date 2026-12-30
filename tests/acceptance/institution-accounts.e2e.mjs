@@ -266,11 +266,41 @@ try {
   await 甲管理员页面.getByRole('button', { name: '创建普通账号', exact: true }).click();
   const 创建对话框 = 甲管理员页面.getByRole('dialog', { name: '创建普通账号' });
   await 创建对话框.waitFor();
+  const 弹窗位置 = await 创建对话框.evaluate((弹窗) => {
+    const 文档 = 弹窗.ownerDocument;
+    const { innerWidth, innerHeight } = 文档.defaultView;
+    const { left, top, width, height } = 弹窗.getBoundingClientRect();
+    return {
+      已进入模态层: 弹窗.matches(':modal'),
+      覆盖侧栏: 文档.elementFromPoint(12, 110) === 弹窗,
+      中心横向偏差: Math.abs(left + width / 2 - innerWidth / 2),
+      中心纵向偏差: Math.abs(top + height / 2 - innerHeight / 2),
+    };
+  });
+  assert.equal(弹窗位置.已进入模态层, true, '弹窗不能被页面容器截断，必须覆盖整窗');
+  assert.equal(弹窗位置.覆盖侧栏, true, '遮罩必须覆盖左侧导航');
+  assert.ok(弹窗位置.中心横向偏差 < 2 && 弹窗位置.中心纵向偏差 < 2, '弹窗必须相对整个视口居中');
+  assert.equal(await 创建对话框.getByLabel('成员姓名', { exact: true }).evaluate((输入框) => 输入框.ownerDocument.activeElement === 输入框), true);
+  const 文字规格 = (定位) => 定位.evaluate((元素) => {
+    const { fontSize, lineHeight } = 元素.ownerDocument.defaultView.getComputedStyle(元素);
+    return [fontSize, lineHeight];
+  });
+  assert.deepEqual(await 文字规格(甲管理员页面.getByRole('heading', { name: '账号管理', exact: true })), ['28px', '36px']);
+  assert.deepEqual(await 文字规格(创建对话框.getByRole('heading')), ['20px', '28px']);
+  assert.deepEqual(await 文字规格(创建对话框.locator('label').first()), ['13px', '20px']);
+  const 输入框高度 = await 创建对话框.getByLabel('成员姓名', { exact: true }).evaluate((元素) => 元素.getBoundingClientRect().height);
+  assert.ok(输入框高度 >= 40, '表单控件不得小于样式规范的最低高度');
+
+
   assert.equal(
     await 创建对话框.getByLabel(/角色/).count(),
     0,
     '界面不应提供创建机构管理员的角色选项',
   );
+  await 创建对话框.getByRole('button', { name: '确认创建', exact: true }).click();
+  assert.equal(await 创建对话框.getByText('请输入成员姓名', { exact: true }).count(), 1, '空表单应分别提示姓名和手机号');
+  assert.equal(await 创建对话框.getByText('请填写账号手机号', { exact: true }).count(), 1);
+  await 创建对话框.getByLabel('成员姓名', { exact: true }).fill('验收医师');
   await 创建对话框.getByLabel('账号手机号', { exact: true }).fill('13700005002');
   const [创建普通账号响应] = await Promise.all([
     甲管理员页面.waitForResponse((response) => {
@@ -283,6 +313,8 @@ try {
   ]);
   assert.equal(创建普通账号响应.status(), 201, '机构管理员应能通过界面创建本机构普通只读账号');
   const 普通账号一 = (await 创建普通账号响应.json()).item;
+  assert.equal(普通账号一.name, '验收医师');
+  await 甲管理员页面.getByRole('row', { name: /验收医师.*13700005002/ }).waitFor();
   assert.deepEqual(
     {
       所属机构: 普通账号一.tenantId,
@@ -384,7 +416,10 @@ try {
   const 普通账号一页面 = await 普通账号一上下文.newPage();
   await 普通账号一页面.goto('/tenant');
   await 普通账号一页面.getByText('明德睡眠监护', { exact: true }).waitFor();
-  await 普通账号一页面.getByText('只读账号', { exact: true }).waitFor();
+  const 普通账号菜单 = 普通账号一页面.getByRole('button', { name: '账号菜单', exact: true });
+  await 普通账号菜单.click();
+  await 普通账号一页面.getByText('机构普通只读账号', { exact: true }).waitFor();
+  await 普通账号一页面.keyboard.press('Escape');
   assert.equal(
     await 普通账号一页面.getByRole('link', { name: '账号管理', exact: true }).count(),
     0,
@@ -479,12 +514,17 @@ try {
   await 甲管理员页面.getByRole('row', { name: /13700005109/ }).waitFor();
 
   await 甲管理员页面.getByRole('button', { name: '重置', exact: true }).click();
-  await 甲管理员页面.getByLabel('角色', { exact: true }).selectOption('tenant_admin');
+  await 甲管理员页面.getByRole('combobox', { name: '角色', exact: true }).press('ArrowDown');
+  await 甲管理员页面.getByRole('option', { name: '机构管理员', exact: true }).click();
   await 查询账号(甲管理员页面);
   await 甲管理员页面.getByText('共 2 个账号', { exact: true }).waitFor();
 
   await 甲管理员页面.getByRole('button', { name: '重置', exact: true }).click();
-  await 甲管理员页面.getByLabel('创建日期', { exact: true }).fill('2025-01-15');
+  const 日期筛选 = 甲管理员页面.getByLabel('创建日期', { exact: true });
+  await 日期筛选.click();
+  await 甲管理员页面.getByRole('grid').waitFor({ timeout: 3500 });
+  await 日期筛选.fill('2025-01-15');
+  await 日期筛选.press('Enter');
   await 查询账号(甲管理员页面);
   await 甲管理员页面.getByText('共 1 个账号', { exact: true }).waitFor();
   await 甲管理员页面.getByRole('row', { name: new RegExp(旧账号.mobile) }).waitFor();
@@ -496,6 +536,7 @@ try {
   const 待编辑行 = 甲管理员页面.getByRole('row', { name: /13700005100/ });
   await 待编辑行.getByRole('button', { name: '编辑', exact: true }).click();
   const 编辑对话框 = 甲管理员页面.getByRole('dialog', { name: '编辑账号' });
+  await 编辑对话框.getByLabel('成员姓名', { exact: true }).fill('更新后的医师');
   await 编辑对话框.getByLabel('账号手机号', { exact: true }).fill('13700005199');
   assert.equal(
     await 编辑对话框.getByLabel('账号角色', { exact: true }).isDisabled(),
@@ -517,7 +558,19 @@ try {
     编辑对话框.getByRole('button', { name: '保存修改', exact: true }).click(),
   ]);
   assert.equal(编辑账号响应.status(), 200);
-  assert.equal((await 编辑账号响应.json()).item.mobile, '13700005199');
+  const 编辑后账号 = (await 编辑账号响应.json()).item;
+  assert.equal(编辑后账号.mobile, '13700005199');
+  assert.equal(编辑后账号.name, '更新后的医师');
+  assert.equal(编辑后账号.role, 'tenant_viewer');
+  assert.equal(编辑后账号.tenantId, 甲机构.id);
+  await 甲管理员页面.getByRole('button', { name: '重置', exact: true }).click();
+  await 甲管理员页面.getByLabel('关键词', { exact: true }).fill('13700005199');
+  await 查询账号(甲管理员页面);
+  await 甲管理员页面.getByRole('row', { name: /更新后的医师.*13700005199/ }).waitFor();
+  await 甲管理员页面.reload();
+  await 甲管理员页面.getByLabel('关键词', { exact: true }).fill('13700005199');
+  await 查询账号(甲管理员页面);
+  await 甲管理员页面.getByRole('row', { name: /更新后的医师.*13700005199/ }).waitFor();
   assert.equal(
     (await 接口登录(普通账号一上下文.request, baseURL, '13700005100', '888888')).status(),
     401,
@@ -550,6 +603,12 @@ try {
   await 甲管理员页面.getByLabel('关键词', { exact: true }).fill(待启停账号.mobile);
   await 查询账号(甲管理员页面);
   const 待启停行 = 甲管理员页面.getByRole('row', { name: new RegExp(待启停账号.mobile) });
+  await 待启停行.getByRole('button', { name: '停用', exact: true }).click();
+  const 停用确认 = 甲管理员页面.getByRole('dialog', { name: '确认停用账号' });
+  assert.equal(await 停用确认.count(), 1, '停用前必须显示二次确认');
+  await 停用确认.getByRole('button', { name: '取消', exact: true }).click();
+  assert.equal((await 待启停上下文.request.get(`${baseURL}/api/auth/me`)).status(), 200, '取消停用不得使旧会话失效');
+  await 待启停行.getByRole('button', { name: '停用', exact: true }).click();
   const [停用响应] = await Promise.all([
     甲管理员页面.waitForResponse((response) => {
       return (
@@ -557,7 +616,7 @@ try {
         new URL(response.url()).pathname === `/api/tenant/accounts/${待启停账号.id}`
       );
     }),
-    待启停行.getByRole('button', { name: '停用', exact: true }).click(),
+    停用确认.getByRole('button', { name: '确认停用', exact: true }).click(),
   ]);
   assert.equal(停用响应.status(), 200);
   assert.equal((await 停用响应.json()).item.status, 'disabled');

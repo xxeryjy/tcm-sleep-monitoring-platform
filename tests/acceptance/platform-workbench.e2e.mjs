@@ -454,8 +454,6 @@ try {
   const 管理页面 = await 管理页.newPage();
   await 管理页面.goto('/login', { waitUntil: 'domcontentloaded' });
   await 页面登录(管理页面, 'admin', 'admin123');
-  await 管理页面.waitForURL('**/tenants');
-  await 管理页面.getByRole('link', { name: '平台工作台', exact: true }).click();
   await 管理页面.waitForURL('**/workbench');
   await 管理页面.getByRole('heading', { name: '平台工作台', exact: true }).waitFor();
   await 管理页面.getByText('在线率：—', { exact: true }).waitFor();

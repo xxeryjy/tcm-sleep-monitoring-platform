@@ -1,3 +1,4 @@
+import { 选择后台选项 } from './admin-controls.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -348,7 +349,7 @@ try {
   const 运营页面 = await 运营上下文.newPage();
   await 运营页面.goto('/preset-tags', { waitUntil: 'domcontentloaded' });
   await 运营页面.getByRole('heading', { name: '预设标签', exact: true }).waitFor();
-  await 运营页面.getByRole('link', { name: '标签模板', exact: true }).waitFor();
+  await 运营页面.getByRole('link', { name: '预设标签', exact: true }).waitFor();
   assert.equal(await 运营页面.getByRole('link', { name: '平台账号', exact: true }).count(), 1);
   assert.equal(await 运营页面.getByRole('link', { name: '操作审计', exact: true }).count(), 0);
   assert.equal(await 运营页面.getByRole('link', { name: /异常规则/ }).count(), 0);
@@ -356,7 +357,22 @@ try {
   for (const 标签 of 默认标签) {
     await 模板表格.getByRole('row', { name: new RegExp(标签.name) }).waitFor();
   }
-  await 运营页面.getByLabel('选择机构', { exact: true }).selectOption(String(甲机构.id));
+  const 标签页地址 = 运营页面.url();
+  const 新增机构标签按钮 = 运营页面.getByRole('button', { name: '新增机构标签', exact: true });
+  await 新增机构标签按钮.waitFor();
+  assert.equal(await 新增机构标签按钮.isDisabled(), true, '未选机构时仍显示新增机构标签入口');
+  const 标签写入请求 = [];
+  运营页面.on('request', (请求) => {
+    if (请求.method() === 'POST' && new URL(请求.url()).pathname.includes('preset-tag')) 标签写入请求.push(请求);
+  });
+  await 运营页面.getByRole('button', { name: '新增模板标签', exact: true }).click();
+  const 模板弹窗 = 运营页面.getByRole('dialog', { name: '新增模板标签', exact: true });
+  await 模板弹窗.getByLabel('标签名称', { exact: true }).fill('取消后不保存');
+  await 模板弹窗.getByRole('button', { name: '取消', exact: true }).click();
+  await 模板弹窗.waitFor({ state: 'hidden' });
+  assert.equal(标签写入请求.length, 0, '取消新建模板不提交请求');
+  assert.equal(运营页面.url(), 标签页地址, '新建标签不跳页');
+  await 选择后台选项(运营页面.getByLabel('选择机构', { exact: true }), String(甲机构.id));
   const 机构标签表格 = 运营页面.getByRole('table', { name: '机构预设标签', exact: true });
   await 机构标签表格.getByRole('row', { name: /睡眠呼吸风险/ }).waitFor();
   assert.match(
@@ -365,12 +381,24 @@ try {
     '页面机构标签应按排序字段展示',
   );
 
-  await 运营页面.getByRole('button', { name: '新增机构标签', exact: true }).click();
+  const 原视口 = 运营页面.viewportSize();
+  for (const 宽度 of [1440, 1024, 390]) {
+    await 运营页面.setViewportSize({ width: 宽度, height: 原视口.height });
+    await 新增机构标签按钮.click({ trial: true });
+    assert.equal(await 新增机构标签按钮.evaluate((按钮) => {
+      const 位置 = 按钮.getBoundingClientRect();
+      const 卡片 = 按钮.closest('.preset-tag-panel').getBoundingClientRect();
+      return 位置.left >= Math.max(0, 卡片.left) && 位置.right <= Math.min(按钮.ownerDocument.defaultView.innerWidth, 卡片.right);
+    }), true, `${宽度}px 下新增机构标签按钮不得被裁切`);
+  }
+  await 运营页面.setViewportSize(原视口);
+  await 新增机构标签按钮.click();
+  await 运营页面.getByRole('dialog', { name: '新增机构标签', exact: true }).waitFor();
   const 标签表单 = 运营页面.getByLabel('标签编辑表单', { exact: true });
   await 标签表单.getByLabel('标签名称', { exact: true }).fill('页面新增标签');
-  await 标签表单.getByLabel('色系', { exact: true }).selectOption('red');
+  await 选择后台选项(标签表单.getByLabel('色系', { exact: true }), 'red');
   await 标签表单.getByLabel('排序', { exact: true }).fill('7');
-  await 标签表单.getByLabel('状态', { exact: true }).selectOption('enabled');
+  await 选择后台选项(标签表单.getByLabel('状态', { exact: true }), 'enabled');
   const [新增页面响应] = await Promise.all([
     运营页面.waitForResponse((项) => {
       return (
@@ -387,9 +415,9 @@ try {
   await 页面新增行.getByText('红色', { exact: true }).waitFor();
   await 页面新增行.getByRole('button', { name: '编辑', exact: true }).click();
   await 标签表单.getByLabel('标签名称', { exact: true }).fill('页面编辑标签');
-  await 标签表单.getByLabel('色系', { exact: true }).selectOption('green');
+  await 选择后台选项(标签表单.getByLabel('色系', { exact: true }), 'green');
   await 标签表单.getByLabel('排序', { exact: true }).fill('8');
-  await 标签表单.getByLabel('状态', { exact: true }).selectOption('disabled');
+  await 选择后台选项(标签表单.getByLabel('状态', { exact: true }), 'disabled');
   const [编辑页面响应] = await Promise.all([
     运营页面.waitForResponse((项) => {
       return (

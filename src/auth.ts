@@ -1,9 +1,13 @@
 import { ref } from 'vue';
 import { ApiError, 登录, 获取当前用户 } from './api';
-import type { CurrentUser } from './types';
+import type { CurrentUser, UserRole } from './types';
 
 export const 当前用户 = ref<CurrentUser | null>(null);
 let 已检查会话 = false;
+
+export function 登录后首页(角色: UserRole) {
+  return 角色 === 'tenant_admin' || 角色 === 'tenant_viewer' ? '/tenant' : '/workbench';
+}
 
 export async function 确认登录状态(强制刷新 = false) {
   if (已检查会话 && !强制刷新) return;

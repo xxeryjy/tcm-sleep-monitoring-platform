@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AdminButton from '../components/AdminButton.vue';
 import { computed, onMounted, ref } from 'vue';
 import { ApiError, 获取审计记录 } from '../api';
 import type { AuditLog, PlatformRole } from '../types';
@@ -126,7 +127,7 @@ onMounted(加载记录);
 
       <div v-else-if="加载错误" class="state-box">
         <div class="alert alert-error" role="alert">{{ 加载错误 }}</div>
-        <button class="button" type="button" @click="加载记录">重新加载</button>
+        <AdminButton class="button" type="button" @click="加载记录">重新加载</AdminButton>
       </div>
 
       <div v-else-if="记录列表.length === 0" class="empty-state">

@@ -1,4 +1,11 @@
 <script setup lang="ts">
+import AdminOverlay from '../components/AdminOverlay.vue';
+import PlatformAccountForm from '../components/PlatformAccountForm.vue';
+import AdminButton from '../components/AdminButton.vue';
+import AdminDate from '../components/AdminDate.vue';
+import AdminInput from '../components/AdminInput.vue';
+import AdminOption from '../components/AdminOption.vue';
+import AdminSelect from '../components/AdminSelect.vue';
 import { computed, onMounted, ref } from 'vue';
 import { ApiError, 获取平台账号列表, 更新平台账号 } from '../api';
 import { 当前用户 } from '../auth';
@@ -17,6 +24,8 @@ const 账号列表 = ref<PlatformAccount[]>([]);
 const 正在加载 = ref(true);
 const 加载错误 = ref('');
 const 操作错误 = ref('');
+const 账号表单 = ref<{ mode: 'create' } | { mode: 'edit'; item: PlatformAccount } | null>(null);
+const 正在保存编辑 = ref(false);
 const 待确认账号 = ref<PlatformAccount | null>(null);
 const 正在更新 = ref(false);
 const 创建成功 = ref(sessionStorage.getItem('platform_account_created') === '1');
@@ -88,6 +97,20 @@ function 翻页(方向: -1 | 1) {
   当前页码.value = 目标;
 }
 
+function 保存账号表单(账号?: PlatformAccount) {
+  if (!账号) return;
+  const 是新建 = 账号表单.value?.mode === 'create';
+  账号列表.value = 是新建 ? [...账号列表.value, 账号] : 账号列表.value.map((记录) => (记录.id === 账号.id ? 账号 : 记录));
+  if (当前页码.value > 总页数.value) 当前页码.value = 总页数.value;
+  创建成功.value = 是新建;
+  修改成功.value = !是新建;
+  账号表单.value = null;
+}
+
+function 关闭账号表单() {
+  if (!正在保存编辑.value) 账号表单.value = null;
+}
+
 function 请求切换状态(账号: PlatformAccount) {
   if (是平台运营.value || 账号.id === 当前用户.value?.id) return;
   操作错误.value = '';
@@ -129,7 +152,7 @@ onMounted(加载账号);
           平台超级管理员可创建、编辑和启停平台账号；平台运营人员仅只读查看。编辑本人时角色与状态锁定，不能停用自己。
         </p>
       </div>
-      <RouterLink v-if="!是平台运营" class="button button-primary" to="/platform-users/new">新建账号</RouterLink>
+      <AdminButton v-if="!是平台运营" class="button button-primary" type="button" @click="账号表单 = { mode: 'create' }">新建账号</AdminButton>
       <span v-else class="read-only-chip">平台账号只读查看</span>
     </header>
 
@@ -173,38 +196,38 @@ onMounted(加载账号);
       <form class="platform-account-filters" @submit.prevent="查询账号">
         <div class="account-filter-field account-filter-keyword">
           <label for="platform-account-keyword">关键词</label>
-          <input id="platform-account-keyword" v-model="关键词" type="search" placeholder="登录账号、角色或状态" />
+          <AdminInput id="platform-account-keyword" v-model="关键词" type="search" placeholder="登录账号、角色或状态" />
         </div>
         <div class="account-filter-field">
           <label for="platform-account-role">角色</label>
-          <select id="platform-account-role" v-model="角色筛选">
-            <option value="all">全部角色</option>
-            <option value="super_admin">平台超级管理员</option>
-            <option value="platform_operator">平台运营人员</option>
-          </select>
+          <AdminSelect id="platform-account-role" v-model="角色筛选">
+            <AdminOption value="all" label="全部角色" />
+            <AdminOption value="super_admin" label="平台超级管理员" />
+            <AdminOption value="platform_operator" label="平台运营人员" />
+          </AdminSelect>
         </div>
         <div class="account-filter-field">
           <label for="platform-account-status">状态</label>
-          <select id="platform-account-status" v-model="状态筛选">
-            <option value="all">全部状态</option>
-            <option value="enabled">启用</option>
-            <option value="disabled">停用</option>
-          </select>
+          <AdminSelect id="platform-account-status" v-model="状态筛选">
+            <AdminOption value="all" label="全部状态" />
+            <AdminOption value="enabled" label="启用" />
+            <AdminOption value="disabled" label="停用" />
+          </AdminSelect>
         </div>
         <div class="account-filter-field">
           <label for="platform-account-created">创建日期</label>
-          <input id="platform-account-created" v-model="创建日期" type="date" />
+          <AdminDate id="platform-account-created" v-model="创建日期" type="date" />
         </div>
         <div class="platform-account-filter-actions">
-          <button class="button button-primary" type="submit">查询</button>
-          <button class="button button-secondary" type="button" @click="重置筛选">重置</button>
+          <AdminButton class="button button-primary" type="submit">查询</AdminButton>
+          <AdminButton class="button button-secondary" type="button" @click="重置筛选">重置</AdminButton>
         </div>
       </form>
 
       <div v-if="正在加载" class="state-box">正在加载平台账号…</div>
       <div v-else-if="加载错误" class="state-box">
         <div class="alert alert-error" role="alert">{{ 加载错误 }}</div>
-        <button class="button button-primary" type="button" @click="加载账号">重新加载</button>
+        <AdminButton class="button button-primary" type="button" @click="加载账号">重新加载</AdminButton>
       </div>
       <template v-else>
         <div class="table-wrap platform-account-wrap">
@@ -233,7 +256,7 @@ onMounted(加载账号);
                 <td>{{ 账号.createdAt.slice(0, 10) }}</td>
                 <td>
                   <div v-if="!是平台运营" class="action-group platform-account-actions">
-                    <RouterLink class="text-link" :to="`/platform-users/${账号.id}/edit`">编辑</RouterLink>
+                    <button class="text-button" type="button" @click="账号表单 = { mode: 'edit', item: 账号 }">编辑</button>
                     <button
                       v-if="账号.id !== 当前用户?.id"
                       class="text-button"
@@ -257,15 +280,23 @@ onMounted(加载账号);
           <span>共 {{ 筛选后账号.length }} 个账号</span>
           <span>第 {{ 当前页码 }} / {{ 总页数 }} 页</span>
           <div class="account-pagination-actions">
-            <button class="button button-secondary" type="button" :disabled="当前页码 <= 1" @click="翻页(-1)">上一页</button>
-            <button class="button button-secondary" type="button" :disabled="当前页码 >= 总页数" @click="翻页(1)">下一页</button>
+            <AdminButton class="button button-secondary" type="button" :disabled="当前页码 <= 1" @click="翻页(-1)">上一页</AdminButton>
+            <AdminButton class="button button-secondary" type="button" :disabled="当前页码 >= 总页数" @click="翻页(1)">下一页</AdminButton>
           </div>
         </footer>
       </template>
     </section>
 
-    <div v-if="待确认账号" class="dialog-backdrop" @click.self="取消切换状态">
-      <section class="dialog-card" role="dialog" aria-modal="true" aria-labelledby="account-status-dialog-title">
+    <AdminOverlay v-if="账号表单" :title="账号表单.mode === 'edit' ? '编辑平台账号' : '新建平台账号'" :busy="正在保存编辑" @close="关闭账号表单">
+      <section class="dialog-card">
+        <h2>{{ 账号表单.mode === 'edit' ? '编辑平台账号' : '新建平台账号' }}</h2>
+        <p v-if="账号表单.mode === 'edit'">当前账号：{{ 登录账号(账号表单.item) }}</p>
+        <PlatformAccountForm v-model:busy="正在保存编辑" :account="账号表单.mode === 'edit' ? 账号表单.item : null" modal @saved="保存账号表单" @cancel="关闭账号表单" />
+      </section>
+    </AdminOverlay>
+
+    <AdminOverlay v-if="待确认账号" :title="待确认账号?.status === 'enabled' ? '确认停用账号' : '确认启用账号'" :busy="正在更新" @close="取消切换状态">
+      <section class="dialog-card">
         <p class="eyebrow">账号状态确认</p>
         <h2 id="account-status-dialog-title">
           {{ 待确认账号.status === 'enabled' ? '确认停用账号' : '确认启用账号' }}
@@ -276,12 +307,12 @@ onMounted(加载账号);
             : `启用 ${登录账号(待确认账号)} 后，该账号可重新登录。` }}
         </p>
         <div class="dialog-actions">
-          <button class="button" type="button" :disabled="正在更新" @click="取消切换状态">取消</button>
-          <button class="button button-primary" type="button" :disabled="正在更新" @click="确认切换状态">
+          <AdminButton class="button" type="button" :disabled="正在更新" @click="取消切换状态">取消</AdminButton>
+          <AdminButton class="button button-primary" type="button" :disabled="正在更新" @click="确认切换状态">
             {{ 正在更新 ? '正在处理…' : 待确认账号.status === 'enabled' ? '确认停用' : '确认启用' }}
-          </button>
+          </AdminButton>
         </div>
       </section>
-    </div>
+    </AdminOverlay>
   </section>
 </template>

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import AdminButton from '../components/AdminButton.vue';
+import AdminDate from '../components/AdminDate.vue';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import {
@@ -294,18 +296,10 @@ async function 翻页(方向: -1 | 1) {
   await 刷新报告(当前视图.value, 目标日期);
 }
 
-async function 选择日期(事件: Event) {
-  const 输入 = 事件.target as HTMLInputElement;
-  const 原值 = 输入.value;
-  if (!原值) {
-    输入.value = 日期选择值.value;
-    return;
-  }
+async function 选择日期(原值: string | null) {
+  if (!原值) return;
   const 目标日期 = 当前视图.value === 'month' ? `${原值}-01` : 原值;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(目标日期)) {
-    输入.value = 日期选择值.value;
-    return;
-  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(目标日期)) return;
   await 刷新报告(当前视图.value, 目标日期);
 }
 
@@ -354,8 +348,8 @@ watch(患者编号, 初始化);
     <div class="empty-mark" aria-hidden="true">!</div>
     <div class="alert alert-error" role="alert">{{ 加载错误 }}</div>
     <div class="report-error-actions">
-      <button class="button button-primary" type="button" @click="初始化">重新加载</button>
-      <button class="button button-secondary" type="button" @click="返回患者列表">返回患者列表</button>
+      <AdminButton class="button button-primary" type="button" @click="初始化">重新加载</AdminButton>
+      <AdminButton class="button button-secondary" type="button" @click="返回患者列表">返回患者列表</AdminButton>
     </div>
   </div>
 
@@ -366,9 +360,9 @@ watch(患者编号, 初始化);
         <h1>睡眠报告详情</h1>
         <p class="helper-text">按日、周、月查看外部只读睡眠报告；页面只提供查看与周期切换，不提供编辑、解绑或备注写入。</p>
       </div>
-      <button class="button button-secondary" type="button" @click="返回患者列表">
+      <AdminButton class="button button-secondary" type="button" @click="返回患者列表">
         返回患者列表
-      </button>
+      </AdminButton>
     </header>
 
     <section class="panel report-identity" aria-label="报告身份信息">
@@ -380,29 +374,29 @@ watch(患者编号, 初始化);
 
     <div class="report-toolbar">
       <div class="report-view-switch" role="group" aria-label="报告周期">
-        <button type="button" :aria-pressed="当前视图 === 'day'" :class="{ active: 当前视图 === 'day' }" @click="切换视图('day')">日</button>
-        <button type="button" :aria-pressed="当前视图 === 'week'" :class="{ active: 当前视图 === 'week' }" @click="切换视图('week')">周</button>
-        <button type="button" :aria-pressed="当前视图 === 'month'" :class="{ active: 当前视图 === 'month' }" @click="切换视图('month')">月</button>
+        <button type="button" :disabled="正在刷新" :aria-pressed="当前视图 === 'day'" :class="{ active: 当前视图 === 'day' }" @click="切换视图('day')">日</button>
+        <button type="button" :disabled="正在刷新" :aria-pressed="当前视图 === 'week'" :class="{ active: 当前视图 === 'week' }" @click="切换视图('week')">周</button>
+        <button type="button" :disabled="正在刷新" :aria-pressed="当前视图 === 'month'" :class="{ active: 当前视图 === 'month' }" @click="切换视图('month')">月</button>
       </div>
       <div class="report-period-nav">
-        <button class="button button-secondary" type="button" aria-label="上一周期" :disabled="正在刷新 || !当前日期" @click="翻页(-1)">‹</button>
-        <input
+        <AdminButton class="button button-secondary" type="button" aria-label="上一周期" :disabled="正在刷新 || !当前日期" @click="翻页(-1)">‹</AdminButton>
+        <AdminDate :clearable="false"
           v-if="当前视图 === 'month'"
           type="month"
           :aria-label="日期选择标签"
-          :value="日期选择值"
+          :model-value="日期选择值"
           :disabled="正在刷新"
-          @change="选择日期"
+          @update:model-value="选择日期"
         />
-        <input
+        <AdminDate :clearable="false"
           v-else
           type="date"
           :aria-label="日期选择标签"
-          :value="日期选择值"
+          :model-value="日期选择值"
           :disabled="正在刷新"
-          @change="选择日期"
+          @update:model-value="选择日期"
         />
-        <button class="button button-secondary" type="button" aria-label="下一周期" :disabled="正在刷新 || !当前日期" @click="翻页(1)">›</button>
+        <AdminButton class="button button-secondary" type="button" aria-label="下一周期" :disabled="正在刷新 || !当前日期" @click="翻页(1)">›</AdminButton>
       </div>
     </div>
 

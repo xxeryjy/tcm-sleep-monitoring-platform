@@ -1,13 +1,16 @@
 <script setup lang="ts">
+import AdminButton from '../components/AdminButton.vue';
+import AdminInput from '../components/AdminInput.vue';
 import { onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ApiError } from '../api';
-import { 平台账号登录 } from '../auth';
+import { 平台账号登录, 登录后首页 } from '../auth';
 
 const 路由 = useRouter();
 const 当前路由 = useRoute();
 const 账号 = ref('');
 const 密码 = ref('');
+const 账号错误 = ref('');
 const 错误信息 = ref('');
 const 正在登录 = ref(false);
 const 已修改密码 = 当前路由.query.passwordChanged === '1';
@@ -18,15 +21,27 @@ onMounted(() => {
 
 async function 提交登录() {
   错误信息.value = '';
-  if (!账号.value.trim() || !密码.value) {
+  账号错误.value = '';
+  const 输入账号 = 账号.value.trim();
+  if (!输入账号 || !密码.value) {
     错误信息.value = '请输入账号和密码';
+    return;
+  }
+  if (/^\d+$/.test(输入账号) && 输入账号.length !== 11) {
+    账号错误.value = '请输入 11 位手机号';
     return;
   }
   正在登录.value = true;
   try {
-    const 用户 = await 平台账号登录(账号.value.trim(), 密码.value);
-    const 首页 = ['tenant_admin', 'tenant_viewer'].includes(用户.role) ? '/tenant' : '/tenants';
-    await 路由.replace(用户.mustChangePassword ? '/change-password' : 首页);
+    const 用户 = await 平台账号登录(输入账号, 密码.value);
+    const 首页 = 登录后首页(用户.role);
+    const 回跳 = 当前路由.query.redirect;
+    const 目标 =
+      typeof 回跳 === 'string' && 回跳.startsWith('/') && !回跳.startsWith('//') && !回跳.includes('\\')
+        ? 路由.resolve(回跳)
+        : null;
+    const 可回跳 = 目标?.meta.requiresAuth && 目标.name !== 'change-password';
+    await 路由.replace(用户.mustChangePassword ? '/change-password' : 可回跳 ? 目标.fullPath : 首页);
   } catch (错误) {
     错误信息.value = 错误 instanceof ApiError ? 错误.message : '登录失败，请稍后重试';
   } finally {
@@ -49,8 +64,8 @@ async function 提交登录() {
       </div>
       <div class="story-content">
         <p class="eyebrow">一体化运营总后台</p>
-        <h2>一个后台，统筹多机构睡眠监护。</h2>
-        <p>集中维护机构资料与品牌信息，为后续机构账号、设备与运营管理建立统一入口。</p>
+        <h2>看见每一晚的睡眠。</h2>
+        <p>供平台人员和机构人员查看睡眠监护、设备和异常事件。</p>
       </div>
       <div class="story-night-ribbon" aria-hidden="true">
         <div class="story-night-head">
@@ -88,29 +103,33 @@ async function 提交登录() {
     <section class="login-entry">
       <div class="login-card">
         <p class="eyebrow">统一账号入口</p>
-        <h1>平台管理端登录</h1>
-        <p class="helper-text">平台内部账号或机构管理员请使用对应账号与密码登录。</p>
+        <h1>登录睡眠监护平台</h1>
+        <p class="helper-text">平台人员和机构人员均可使用自己的账号登录。</p>
 
         <div v-if="已修改密码" class="alert alert-success login-alert" role="status">
-          密码修改成功，请重新登录
+          密码修改成功，请使用新密码登录
         </div>
 
         <form class="form-stack" @submit.prevent="提交登录">
           <div class="field">
             <label for="username">账号</label>
-            <input
+            <AdminInput
               id="username"
               v-model="账号"
               name="username"
               type="text"
               autocomplete="username"
               placeholder="请输入账号或手机号"
+              :aria-invalid="Boolean(账号错误)"
+              :aria-describedby="账号错误 ? 'login-account-error' : undefined"
+              @input="账号错误 = ''"
             />
+            <span v-if="账号错误" id="login-account-error" class="field-error" role="alert">{{ 账号错误 }}</span>
           </div>
 
           <div class="field">
             <label for="password">密码</label>
-            <input
+            <AdminInput
               id="password"
               v-model="密码"
               name="password"
@@ -122,9 +141,9 @@ async function 提交登录() {
 
           <div v-if="错误信息" class="alert alert-error" role="alert">{{ 错误信息 }}</div>
 
-          <button class="button button-primary button-block" type="submit" :disabled="正在登录">
+          <AdminButton class="button button-primary button-block" type="submit" :disabled="正在登录">
             {{ 正在登录 ? '正在登录…' : '登录' }}
-          </button>
+          </AdminButton>
         </form>
       </div>
       <p class="login-footnote">中医馆睡眠监护平台 · 统一账号入口</p>

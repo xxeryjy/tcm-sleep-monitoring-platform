@@ -1,3 +1,4 @@
+import { 选择后台选项 } from './admin-controls.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -161,17 +162,19 @@ try {
   await 管理员页面.getByRole('heading', { name: '平台账号' }).waitFor();
   await 管理员页面.getByRole('row', { name: /13800000001/ }).waitFor();
 
-  await 管理员页面.getByRole('link', { name: '新建账号' }).click();
-  await 管理员页面.waitForURL('**/platform-users/new');
+  await 管理员页面.getByRole('button', { name: '新建账号' }).click();
+  const 新建账号弹窗 = 管理员页面.getByRole('dialog', { name: '新建平台账号' });
+  await 新建账号弹窗.waitFor();
+  await 管理员页面.waitForURL('**/platform-users');
   await 管理员页面.getByRole('heading', { name: '新建平台账号' }).waitFor();
   await 管理员页面.getByText(/初始密码固定为 888888/).waitFor();
-  await 管理员页面.getByLabel('手机号').fill('13900000002');
-  await 管理员页面.getByLabel('角色').selectOption('platform_operator');
+  await 新建账号弹窗.getByLabel('手机号').fill('13900000002');
+  await 选择后台选项(新建账号弹窗.getByLabel('角色'), 'platform_operator');
   const [页面创建账号响应] = await Promise.all([
     管理员页面.waitForResponse((response) => {
       return response.request().method() === 'POST' && new URL(response.url()).pathname === '/api/platform-users';
     }),
-    管理员页面.getByRole('button', { name: '创建账号' }).click(),
+    新建账号弹窗.getByRole('button', { name: '创建账号' }).click(),
   ]);
   assert.equal(页面创建账号响应.status(), 201, '页面创建平台账号应调用生产接口成功');
   await 管理员页面.waitForURL('**/platform-users');
@@ -181,29 +184,33 @@ try {
   await 第二账号行.getByText('启用', { exact: true }).waitFor();
 
   // 重复手机号在页面上应保留表单并显示可理解反馈。
-  await 管理员页面.getByRole('link', { name: '新建账号' }).click();
-  await 管理员页面.waitForURL('**/platform-users/new');
-  await 管理员页面.getByLabel('手机号').fill('13900000002');
+  await 管理员页面.getByRole('button', { name: '新建账号' }).click();
+  await 新建账号弹窗.waitFor();
+  await 管理员页面.waitForURL('**/platform-users');
+  await 新建账号弹窗.getByLabel('手机号').fill('13900000002');
   const [页面重复响应] = await Promise.all([
     管理员页面.waitForResponse((response) => {
       return response.request().method() === 'POST' && new URL(response.url()).pathname === '/api/platform-users';
     }),
-    管理员页面.getByRole('button', { name: '创建账号' }).click(),
+    新建账号弹窗.getByRole('button', { name: '创建账号' }).click(),
   ]);
   assert.equal(页面重复响应.status(), 409);
   await 管理员页面.getByRole('alert').filter({ hasText: '手机号' }).waitFor();
-  assert.match(管理员页面.url(), /\/platform-users\/new$/);
+  await 新建账号弹窗.waitFor();
+  assert.match(管理员页面.url(), /\/platform-users$/);
 
   await 管理员页面.goto('/platform-users');
   await 管理员页面.getByRole('heading', { name: '平台账号' }).waitFor();
-  await 管理员页面.getByRole('row', { name: /13900000002/ }).getByRole('link', { name: '编辑' }).click();
-  await 管理员页面.getByRole('heading', { name: '编辑平台账号' }).waitFor();
-  await 管理员页面.getByLabel('角色').selectOption('super_admin');
+  await 管理员页面.getByRole('row', { name: /13900000002/ }).getByRole('button', { name: '编辑' }).click();
+  const 平台账号弹窗 = 管理员页面.getByRole('dialog', { name: '编辑平台账号', exact: true });
+  await 平台账号弹窗.waitFor({ timeout: 3500 });
+  assert.equal(new URL(管理员页面.url()).pathname, '/platform-users');
+  await 选择后台选项(平台账号弹窗.getByLabel('角色'), 'super_admin');
   const [角色变更响应] = await Promise.all([
     管理员页面.waitForResponse((response) => {
       return response.request().method() === 'PATCH' && new URL(response.url()).pathname.startsWith('/api/platform-users/');
     }),
-    管理员页面.getByRole('button', { name: '保存修改' }).click(),
+    平台账号弹窗.getByRole('button', { name: '保存修改' }).click(),
   ]);
   assert.equal(角色变更响应.status(), 200, '超级管理员应能编辑平台账号并分配角色');
   await 管理员页面.waitForURL('**/platform-users');
@@ -257,7 +264,7 @@ try {
   const 运营上下文 = await 浏览器.newContext({ baseURL, viewport: { width: 1440, height: 1000 } });
   const 运营页面 = await 运营上下文.newPage();
   await 运营页面.goto('/login');
-  await 运营页面.getByRole('heading', { name: '平台管理端登录' }).waitFor();
+  await 运营页面.getByRole('heading', { name: '登录睡眠监护平台' }).waitFor();
   await 页面登录(运营页面, '13800000001', '888888');
   await 运营页面.waitForURL('**/change-password');
   await 运营页面.getByRole('heading', { name: '修改初始密码' }).waitFor();
@@ -293,13 +300,14 @@ try {
   ]);
   assert.equal(改密响应.status(), 200, '首次改密应通过生产接口成功');
   await 运营页面.waitForURL((url) => url.pathname === '/login');
-  await 运营页面.getByText('密码修改成功，请重新登录').waitFor();
+  await 运营页面.getByText('密码修改成功，请使用新密码登录').waitFor();
 
   const 默认密码重登响应 = await 接口登录(运营上下文.request, baseURL, '13800000001', '888888');
   assert.equal(默认密码重登响应.status(), 401, '改密后初始密码应失效，必须使用新密码重新登录');
 
   await 页面登录(运营页面, '13800000001', 'safe123');
-  await 运营页面.waitForURL('**/tenants');
+  await 运营页面.waitForURL('**/workbench');
+  await 运营页面.getByRole('link', { name: '机构管理', exact: true }).click();
   await 运营页面.getByRole('heading', { name: '机构管理' }).waitFor();
 
   // 运营人员菜单隐藏、路由拦截、业务允许与高权限接口拒绝一致。
@@ -310,14 +318,16 @@ try {
 
   await 运营页面.goto('/platform-users');
   await 运营页面.getByRole('heading', { name: '平台账号', exact: true }).waitFor();
-  assert.equal(await 运营页面.getByRole('link', { name: '新建账号', exact: true }).count(), 0, '平台运营不得出现新建账号入口');
-  assert.equal(await 运营页面.getByRole('link', { name: '编辑', exact: true }).count(), 0, '平台运营不得出现编辑账号入口');
+  assert.equal(await 运营页面.getByRole('button', { name: '新建账号', exact: true }).count(), 0, '平台运营不得出现新建账号入口');
+  assert.equal(await 运营页面.getByRole('button', { name: '编辑', exact: true }).count(), 0, '平台运营不得出现编辑账号入口');
   assert.equal(await 运营页面.getByRole('button', { name: /停用|启用/ }).count(), 0, '平台运营不得出现账号启停入口');
   await 运营页面.goto('/audit-logs');
-  await 运营页面.waitForURL('**/tenants');
+  await 运营页面.waitForURL('**/workbench');
+  await 运营页面.getByRole('link', { name: '机构管理', exact: true }).click();
 
-  await 运营页面.getByRole('link', { name: '新建机构' }).first().click();
-  await 运营页面.waitForURL('**/tenants/new');
+  await 运营页面.getByRole('button', { name: '新建机构' }).first().click();
+  await 运营页面.getByRole('dialog', { name: '新建机构' }).waitFor();
+  await 运营页面.waitForURL('**/tenants');
   await 运营页面.getByRole('heading', { name: '新建机构' }).waitFor();
   await 运营页面.getByLabel('机构全称').fill('运营试点中医馆');
   await 运营页面.getByLabel('机构简称').fill('运营试点');

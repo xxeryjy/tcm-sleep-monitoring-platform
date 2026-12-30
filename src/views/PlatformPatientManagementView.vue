@@ -1,4 +1,9 @@
 <script setup lang="ts">
+import AdminOverlay from '../components/AdminOverlay.vue';
+import AdminButton from '../components/AdminButton.vue';
+import AdminInput from '../components/AdminInput.vue';
+import AdminOption from '../components/AdminOption.vue';
+import AdminSelect from '../components/AdminSelect.vue';
 import { computed, onMounted, ref } from 'vue';
 import { ApiError, 删除平台患者, 获取平台患者列表, 获取机构列表 } from '../api';
 import type { ExternalOnlineStatus, PatientDeviceLinkFilter, Tenant, TenantPatient } from '../types';
@@ -172,43 +177,41 @@ onMounted(加载机构);
       <div v-if="正在加载机构" class="state-box">正在加载机构列表…</div>
       <div v-else-if="加载错误" class="state-box">
         <div class="alert alert-error" role="alert">{{ 加载错误 }}</div>
-        <button class="button" type="button" @click="加载机构">重新加载</button>
+        <AdminButton class="button" type="button" @click="加载机构">重新加载</AdminButton>
       </div>
       <template v-else>
         <div class="platform-patient-toolbar">
           <div class="patient-filter-field">
             <label for="platform-patient-tenant">按机构查看</label>
-            <select id="platform-patient-tenant" v-model="选中机构编号" @change="切换机构并加载">
-              <option value="">请选择机构</option>
-              <option v-for="机构 in 机构列表" :key="机构.id" :value="String(机构.id)">
-                {{ 机构.fullName }}
-              </option>
-            </select>
+            <AdminSelect id="platform-patient-tenant" v-model="选中机构编号" @change="切换机构并加载">
+              <AdminOption value="" label="请选择机构" />
+              <AdminOption v-for="机构 in 机构列表" :key="机构.id" :value="String(机构.id)" :label="机构.fullName" />
+            </AdminSelect>
           </div>
           <div class="patient-filter-field">
             <label for="platform-patient-keyword">患者关键词</label>
-            <input id="platform-patient-keyword" v-model="患者关键词" type="search" placeholder="姓名、手机号、备注或 MAC" />
+            <AdminInput id="platform-patient-keyword" v-model="患者关键词" type="search" placeholder="姓名、手机号、备注或 MAC" />
           </div>
           <div class="patient-filter-field">
             <label for="platform-patient-link">设备关联</label>
-            <select id="platform-patient-link" v-model="设备关联筛选">
-              <option value="all">全部</option>
-              <option value="linked">已关联设备</option>
-              <option value="unlinked">未关联设备</option>
-            </select>
+            <AdminSelect id="platform-patient-link" v-model="设备关联筛选">
+              <AdminOption value="all" label="全部" />
+              <AdminOption value="linked" label="已关联设备" />
+              <AdminOption value="unlinked" label="未关联设备" />
+            </AdminSelect>
           </div>
           <div class="patient-filter-field">
             <label for="platform-patient-online">连接状态</label>
-            <select id="platform-patient-online" v-model="连接状态筛选">
-              <option value="all">全部</option>
-              <option value="online">在线</option>
-              <option value="offline">离线</option>
-              <option value="unknown">未知</option>
-            </select>
+            <AdminSelect id="platform-patient-online" v-model="连接状态筛选">
+              <AdminOption value="all" label="全部" />
+              <AdminOption value="online" label="在线" />
+              <AdminOption value="offline" label="离线" />
+              <AdminOption value="unknown" label="未知" />
+            </AdminSelect>
           </div>
           <div class="patient-filter-actions platform-patient-filter-actions">
-            <button class="button button-primary" type="button" @click="筛选患者">筛选患者</button>
-            <button class="button button-secondary" type="button" @click="重置患者筛选">重置筛选</button>
+            <AdminButton class="button button-primary" type="button" @click="筛选患者">筛选患者</AdminButton>
+            <AdminButton class="button button-secondary" type="button" @click="重置患者筛选">重置筛选</AdminButton>
           </div>
         </div>
 
@@ -266,18 +269,18 @@ onMounted(加载机构);
       </template>
     </section>
 
-    <div v-if="删除目标" class="dialog-backdrop" @click.self="删除目标 = null">
-      <section class="dialog-card" role="dialog" aria-modal="true" aria-label="确认删除平台患者">
+    <AdminOverlay v-if="删除目标" title="确认删除平台患者" :busy="正在删除编号 !== null" @close="删除目标 = null">
+      <section class="dialog-card">
         <p class="eyebrow">危险操作确认</p>
         <h2>确认删除平台患者</h2>
         <p>将删除患者 {{ 删除目标.name || 删除目标.id }}（{{ 删除目标.mobile || '无手机号' }}）。仅移除患者主档，异常事件、阅读记录、备注和审计日志继续永久保留。</p>
         <div class="dialog-actions">
-          <button class="button button-secondary" type="button" :disabled="正在删除编号 !== null" @click="删除目标 = null">取消</button>
-          <button class="button button-danger" type="button" :disabled="正在删除编号 !== null" @click="确认删除患者">
+          <AdminButton class="button button-secondary" type="button" :disabled="正在删除编号 !== null" @click="删除目标 = null">取消</AdminButton>
+          <AdminButton class="button button-danger" type="button" :disabled="正在删除编号 !== null" @click="确认删除患者">
             {{ 正在删除编号 !== null ? '正在删除…' : '确认删除' }}
-          </button>
+          </AdminButton>
         </div>
       </section>
-    </div>
+    </AdminOverlay>
   </section>
 </template>

@@ -1,33 +1,8 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import AppShell from './components/AppShell.vue';
-import { 当前用户, 确认登录状态 } from './auth';
+import { 当前用户, 确认登录状态, 登录后首页 } from './auth';
 import type { UserRole } from './types';
-import AbnormalRulesView from './views/AbnormalRulesView.vue';
-import AccountPasswordView from './views/AccountPasswordView.vue';
-import AuditLogView from './views/AuditLogView.vue';
-import ChangePasswordView from './views/ChangePasswordView.vue';
-import DeviceCatalogView from './views/DeviceCatalogView.vue';
-import PlatformWorkbenchView from './views/PlatformWorkbenchView.vue';
 import LoginView from './views/LoginView.vue';
-import PlatformAccountFormView from './views/PlatformAccountFormView.vue';
-import PlatformAccountListView from './views/PlatformAccountListView.vue';
-import PlatformPatientManagementView from './views/PlatformPatientManagementView.vue';
-import PlatformPresetTagsView from './views/PlatformPresetTagsView.vue';
-import TenantCreateView from './views/TenantCreateView.vue';
-import TenantAccountListView from './views/TenantAccountListView.vue';
-import TenantDetailView from './views/TenantDetailView.vue';
-import TenantDevicesView from './views/TenantDevicesView.vue';
-import TenantAbnormalEventsView from './views/TenantAbnormalEventsView.vue';
-import TenantPatientsView from './views/TenantPatientsView.vue';
-import TenantPatientReportView from './views/TenantPatientReportView.vue';
-import TenantListView from './views/TenantListView.vue';
-import TenantWorkspaceView from './views/TenantWorkspaceView.vue';
-
-function 登录后首页(角色: UserRole) {
-  return ['tenant_admin', 'tenant_viewer'].includes(角色)
-    ? { name: 'tenant-workspace' }
-    : { name: 'tenants' };
-}
 
 const 路由 = createRouter({
   history: createWebHistory(),
@@ -37,130 +12,130 @@ const 路由 = createRouter({
       component: AppShell,
       meta: { requiresAuth: true },
       children: [
-        { path: '', redirect: '/tenants' },
+        { path: '', redirect: '/workbench' },
         {
           path: 'workbench',
           name: 'platform-workbench',
-          component: PlatformWorkbenchView,
+          component: () => import('./views/PlatformWorkbenchView.vue'),
           meta: { roles: ['super_admin', 'platform_operator'] },
         },
         {
           path: 'devices',
           name: 'devices',
-          component: DeviceCatalogView,
+          component: () => import('./views/DeviceCatalogView.vue'),
           meta: { roles: ['super_admin', 'platform_operator'] },
         },
         {
           path: 'tenants',
           name: 'tenants',
-          component: TenantListView,
+          component: () => import('./views/TenantListView.vue'),
           meta: { roles: ['super_admin', 'platform_operator'] },
         },
         {
           path: 'tenants/new',
           name: 'tenant-create',
-          component: TenantCreateView,
+          component: () => import('./views/TenantCreateView.vue'),
           meta: { roles: ['super_admin', 'platform_operator'] },
         },
         {
           path: 'tenants/:id',
           name: 'tenant-detail',
-          component: TenantDetailView,
+          component: () => import('./views/TenantDetailView.vue'),
           meta: { roles: ['super_admin', 'platform_operator'] },
         },
         {
           path: 'patients',
           name: 'patients',
-          component: PlatformPatientManagementView,
+          component: () => import('./views/PlatformPatientManagementView.vue'),
           meta: { roles: ['super_admin', 'platform_operator'] },
         },
         {
           path: 'preset-tags',
           name: 'preset-tags',
-          component: PlatformPresetTagsView,
+          component: () => import('./views/PlatformPresetTagsView.vue'),
           meta: { roles: ['super_admin', 'platform_operator'] },
         },
         {
           path: 'abnormal-rules',
           name: 'abnormal-rules',
-          component: AbnormalRulesView,
+          component: () => import('./views/AbnormalRulesView.vue'),
           meta: { roles: ['super_admin'] },
         },
         {
           path: 'platform-users',
           name: 'platform-users',
-          component: PlatformAccountListView,
+          component: () => import('./views/PlatformAccountListView.vue'),
           meta: { roles: ['super_admin', 'platform_operator'] },
         },
         {
           path: 'platform-users/new',
           name: 'platform-user-create',
-          component: PlatformAccountFormView,
+          component: () => import('./views/PlatformAccountFormView.vue'),
           meta: { roles: ['super_admin'] },
         },
         {
           path: 'platform-users/:id/edit',
           name: 'platform-user-edit',
-          component: PlatformAccountFormView,
+          component: () => import('./views/PlatformAccountFormView.vue'),
           meta: { roles: ['super_admin'] },
         },
         {
           path: 'audit-logs',
           name: 'audit-logs',
-          component: AuditLogView,
+          component: () => import('./views/AuditLogView.vue'),
           meta: { roles: ['super_admin'] },
         },
         {
           path: 'tenant',
           name: 'tenant-workspace',
-          component: TenantWorkspaceView,
+          component: () => import('./views/TenantWorkspaceView.vue'),
           meta: { roles: ['tenant_admin', 'tenant_viewer'] },
         },
         {
           path: 'tenant/devices',
           name: 'tenant-devices',
-          component: TenantDevicesView,
+          component: () => import('./views/TenantDevicesView.vue'),
           meta: { roles: ['tenant_admin', 'tenant_viewer'] },
         },
         {
           path: 'tenant/patients',
           name: 'tenant-patients',
-          component: TenantPatientsView,
+          component: () => import('./views/TenantPatientsView.vue'),
           meta: { roles: ['tenant_admin', 'tenant_viewer'] },
         },
         {
           path: 'tenant/patients/:id/report',
           name: 'tenant-patient-report',
-          component: TenantPatientReportView,
+          component: () => import('./views/TenantPatientReportView.vue'),
           meta: { roles: ['tenant_admin', 'tenant_viewer'] },
         },
         {
           path: 'tenant/abnormal-events',
           name: 'tenant-abnormal-events',
-          component: TenantAbnormalEventsView,
+          component: () => import('./views/TenantAbnormalEventsView.vue'),
           meta: { roles: ['tenant_admin', 'tenant_viewer'] },
         },
         {
           path: 'tenant/accounts',
           name: 'tenant-accounts',
-          component: TenantAccountListView,
+          component: () => import('./views/TenantAccountListView.vue'),
           meta: { roles: ['tenant_admin'] },
         },
         {
           path: 'account/password',
           name: 'account-password',
-          component: AccountPasswordView,
+          component: () => import('./views/AccountPasswordView.vue'),
         },
       ],
     },
     {
       path: '/change-password',
       name: 'change-password',
-      component: ChangePasswordView,
+      component: () => import('./views/ChangePasswordView.vue'),
       meta: { requiresAuth: true },
     },
     { path: '/login', name: 'login', component: LoginView },
-    { path: '/:pathMatch(.*)*', redirect: '/tenants' },
+    { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
 });
 
@@ -168,7 +143,7 @@ const 路由 = createRouter({
   await 确认登录状态();
   const 需要登录 = 目标.matched.some((记录) => 记录.meta.requiresAuth);
   if (需要登录 && !当前用户.value) {
-    return { name: 'login' };
+    return { name: 'login', query: { redirect: 目标.fullPath } };
   }
 
   if (当前用户.value?.mustChangePassword && 目标.name !== 'change-password' && 目标.name !== 'login') {

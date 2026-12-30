@@ -1,5 +1,11 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import AdminOverlay from '../components/AdminOverlay.vue';
+import AdminButton from '../components/AdminButton.vue';
+import AdminDate from '../components/AdminDate.vue';
+import AdminInput from '../components/AdminInput.vue';
+import AdminOption from '../components/AdminOption.vue';
+import AdminSelect from '../components/AdminSelect.vue';
+import { computed, onMounted, ref, shallowRef } from 'vue';
 import { useRoute } from 'vue-router';
 import {
   ApiError,
@@ -32,13 +38,15 @@ const 路由 = useRoute();
 const 当前Tab = ref<AbnormalEventStatusFilter>(
   路由.query.tab === 'read' ? 'read' : 'unread',
 );
+const Tab名称 = { unread: '未读', read: '已读' };
+const Tab切换 = shallowRef<{ 目标: AbnormalEventStatusFilter; 阶段: '加载中' | '失败' } | null>(null);
+let 列表请求序号 = 0;
 const 关键词 = ref('');
 const 规则编号 = ref('');
 const 开始日期 = ref('');
 const 结束日期 = ref('');
 const 排序 = ref<AbnormalEventSort>('latest');
 const 每页数量 = ref(10);
-const 当前页码 = ref(1);
 const 选中编号 = ref<number[]>([]);
 const 正在加载 = ref(true);
 const 加载错误 = ref('');
@@ -88,27 +96,30 @@ function 应用列表结果(结果: Awaited<ReturnType<typeof 获取机构异常
     total: 结果.total,
     totalPages: 结果.totalPages,
   };
-  当前页码.value = 结果.page;
   选中编号.value = [];
 }
 
-function 当前筛选() {
+function 当前筛选(状态 = 当前Tab.value, 页码 = 分页.value.page) {
   return {
-    status: 当前Tab.value,
+    status: 状态,
     keyword: 关键词.value.trim(),
     ruleCode: 规则编号.value,
     startDate: 开始日期.value,
     endDate: 结束日期.value,
     sort: 排序.value,
-    page: 当前页码.value,
+    page: 页码,
     pageSize: 每页数量.value,
   };
 }
 
-async function 读取列表(重置页码 = false) {
-  if (重置页码) 当前页码.value = 1;
-  const 结果 = await 获取机构异常事件列表(当前筛选());
-  应用列表结果(结果);
+async function 读取列表(页码?: number) {
+  const 请求序号 = ++列表请求序号;
+  try {
+    const 结果 = await 获取机构异常事件列表(当前筛选(当前Tab.value, 页码));
+    if (请求序号 === 列表请求序号) 应用列表结果(结果);
+  } catch (错误) {
+    if (请求序号 === 列表请求序号) throw 错误;
+  }
 }
 
 async function 加载页面() {
@@ -134,6 +145,7 @@ async function 加载页面() {
 }
 
 async function 执行列表查询(动作: () => Promise<void>, 默认错误: string) {
+  if (Tab切换.value?.阶段 === '加载中') Tab切换.value = null;
   操作错误.value = '';
   try {
     await 动作();
@@ -147,15 +159,42 @@ async function 执行列表查询(动作: () => Promise<void>, 默认错误: str
 }
 
 async function 切换Tab(Tab: AbnormalEventStatusFilter) {
-  if (当前Tab.value === Tab) return;
-  当前Tab.value = Tab;
+  if (当前Tab.value === Tab) {
+    if (Tab切换.value?.阶段 === '加载中') Tab切换.value = null;
+    return;
+  }
+  if (Tab切换.value?.阶段 === '加载中') return;
+
+  const 请求 = { 目标: Tab, 阶段: '加载中' } as const;
+  Tab切换.value = 请求;
+  ++列表请求序号;
   操作提示.value = '';
-  await 执行列表查询(() => 读取列表(true), '异常事件列表加载失败，请稍后重试');
+  操作错误.value = '';
+  try {
+    const 结果 = await 获取机构异常事件列表(当前筛选(Tab, 1));
+    if (Tab切换.value !== 请求) return;
+    ++列表请求序号;
+    当前Tab.value = Tab;
+    应用列表结果(结果);
+    Tab切换.value = null;
+  } catch (错误) {
+    if (Tab切换.value !== 请求) return;
+    if (错误 instanceof ApiError && 错误.status === 403) {
+      Tab切换.value = null;
+      无权限.value = true;
+    } else {
+      Tab切换.value = { 目标: Tab, 阶段: '失败' };
+    }
+  }
+}
+
+function 重试切换() {
+  if (Tab切换.value?.阶段 === '失败') return 切换Tab(Tab切换.value.目标);
 }
 
 async function 查询事件() {
   操作提示.value = '';
-  await 执行列表查询(() => 读取列表(true), '异常事件查询失败，请稍后重试');
+  await 执行列表查询(() => 读取列表(1), '异常事件查询失败，请稍后重试');
 }
 
 async function 重置筛选() {
@@ -166,14 +205,13 @@ async function 重置筛选() {
   排序.value = 'latest';
   每页数量.value = 10;
   操作提示.value = '';
-  await 执行列表查询(() => 读取列表(true), '重置筛选失败，请稍后重试');
+  await 执行列表查询(() => 读取列表(1), '重置筛选失败，请稍后重试');
 }
 
 async function 翻页(方向: -1 | 1) {
   const 目标页码 = 分页.value.page + 方向;
   if (目标页码 < 1 || 目标页码 > 分页.value.totalPages) return;
-  当前页码.value = 目标页码;
-  await 执行列表查询(() => 读取列表(), '异常事件翻页失败，请稍后重试');
+  await 执行列表查询(() => 读取列表(目标页码), '异常事件翻页失败，请稍后重试');
 }
 
 function 全选当前页() {
@@ -327,7 +365,7 @@ onMounted(加载页面);
 
       <div v-else-if="加载错误" class="panel state-box">
         <div class="alert alert-error" role="alert">{{ 加载错误 }}</div>
-        <button class="button" type="button" @click="加载页面">重新加载</button>
+        <AdminButton class="button" type="button" @click="加载页面">重新加载</AdminButton>
       </div>
 
       <section v-else class="page-section tenant-governance-page event-governance-page">
@@ -352,6 +390,14 @@ onMounted(加载页面);
           </div>
           <div v-if="操作错误" class="alert alert-error patient-notice" role="alert">
             {{ 操作错误 }}
+          </div>
+          <div v-if="Tab切换?.阶段 === '失败'" class="patient-operation-error">
+            <div class="alert alert-error patient-notice" role="alert">
+              「{{ Tab名称[Tab切换.目标] }}」加载失败，目前仍显示「{{ Tab名称[当前Tab] }}」。
+            </div>
+            <AdminButton class="button button-secondary" type="button" @click="重试切换">
+              重试切换
+            </AdminButton>
           </div>
         </div>
 
@@ -405,43 +451,41 @@ onMounted(加载页面);
           <div class="patient-filters abnormal-event-filters" aria-label="异常事件筛选">
             <div class="patient-filter-field">
               <label for="abnormal-event-keyword">关键词</label>
-              <input id="abnormal-event-keyword" v-model="关键词" type="search" placeholder="患者、设备、规则或描述" />
+              <AdminInput id="abnormal-event-keyword" v-model="关键词" type="search" placeholder="患者、设备、规则或描述" />
             </div>
             <div class="patient-filter-field">
               <label for="abnormal-event-rule">异常类型</label>
-              <select id="abnormal-event-rule" v-model="规则编号">
-                <option value="">全部 14 类异常</option>
-                <option v-for="规则 in 规则选项" :key="规则.code" :value="规则.code">
-                  {{ 规则.code }} · {{ 规则.eventCode }} · {{ 规则.name }}
-                </option>
-              </select>
+              <AdminSelect id="abnormal-event-rule" v-model="规则编号">
+                <AdminOption value="" label="全部 14 类异常" />
+                <AdminOption v-for="规则 in 规则选项" :key="规则.code" :value="规则.code" :label="`${规则.code} · ${规则.eventCode} · ${规则.name}`" />
+              </AdminSelect>
             </div>
             <div class="patient-filter-field">
               <label for="abnormal-event-start">开始日期</label>
-              <input id="abnormal-event-start" v-model="开始日期" type="date" />
+              <AdminDate id="abnormal-event-start" v-model="开始日期" type="date" />
             </div>
             <div class="patient-filter-field">
               <label for="abnormal-event-end">结束日期</label>
-              <input id="abnormal-event-end" v-model="结束日期" type="date" />
+              <AdminDate id="abnormal-event-end" v-model="结束日期" type="date" />
             </div>
             <div class="patient-filter-field">
               <label for="abnormal-event-sort">排序</label>
-              <select id="abnormal-event-sort" v-model="排序">
-                <option value="latest">最新优先</option>
-                <option value="earliest">最早优先</option>
-              </select>
+              <AdminSelect id="abnormal-event-sort" v-model="排序">
+                <AdminOption value="latest" label="最新优先" />
+                <AdminOption value="earliest" label="最早优先" />
+              </AdminSelect>
             </div>
             <div class="patient-filter-field">
               <label for="abnormal-event-page-size">每页数量</label>
-              <select id="abnormal-event-page-size" v-model.number="每页数量">
-                <option :value="5">5</option>
-                <option :value="10">10</option>
-                <option :value="20">20</option>
-              </select>
+              <AdminSelect id="abnormal-event-page-size" v-model.number="每页数量">
+                <AdminOption :value="5" label="5" />
+                <AdminOption :value="10" label="10" />
+                <AdminOption :value="20" label="20" />
+              </AdminSelect>
             </div>
             <div class="patient-filter-actions">
-              <button class="button button-primary" type="button" @click="查询事件">查询</button>
-              <button class="button button-secondary" type="button" @click="重置筛选">重置筛选</button>
+              <AdminButton class="button button-primary" type="button" @click="查询事件">查询</AdminButton>
+              <AdminButton class="button button-secondary" type="button" @click="重置筛选">重置筛选</AdminButton>
             </div>
           </div>
 
@@ -451,22 +495,22 @@ onMounted(加载页面);
               <span class="helper-text">已选择 {{ 选中编号.length }} 条</span>
             </div>
             <div class="governance-action-buttons">
-              <button
+              <AdminButton
                 class="button button-secondary"
                 type="button"
                 :disabled="!选中编号.length || 正在标读"
                 @click="批量标为已读"
               >
                 批量标为已读
-              </button>
-              <button
+              </AdminButton>
+              <AdminButton
                 class="button button-primary"
                 type="button"
                 :disabled="正在全部标读 || 汇总.unread === 0"
                 @click="全部确认 = true"
               >
                 全部标为已读
-              </button>
+              </AdminButton>
             </div>
           </div>
 
@@ -565,27 +609,27 @@ onMounted(加载页面);
 
           <div class="patient-pagination governance-pagination" aria-label="异常事件分页">
             <span>{{ 页码文本 }}</span>
-            <button
+            <AdminButton
               class="button button-secondary"
               type="button"
               :disabled="分页.page <= 1"
               @click="翻页(-1)"
             >
               上一页
-            </button>
-            <button
+            </AdminButton>
+            <AdminButton
               class="button button-secondary"
               type="button"
               :disabled="分页.page >= 分页.totalPages"
               @click="翻页(1)"
             >
               下一页
-            </button>
+            </AdminButton>
           </div>
         </section>
       </section>
-    <div v-if="事件详情" class="drawer-backdrop drawer-event-layer" @click.self="关闭事件详情">
-      <aside class="drawer-panel" role="dialog" aria-modal="true" aria-label="事件详情">
+    <AdminOverlay v-if="事件详情" title="事件详情" drawer close-on-backdrop class="drawer-event-layer" @close="关闭事件详情">
+      <aside class="drawer-panel">
         <header class="drawer-header">
           <div>
             <p class="eyebrow">
@@ -665,15 +709,15 @@ onMounted(加载页面);
             <h3>事件备注</h3>
             <template v-if="是机构管理员">
               <label class="sr-only" for="abnormal-event-remark">事件备注</label>
-              <textarea
+              <AdminInput type="textarea"
                 id="abnormal-event-remark"
                 v-model="备注输入"
                 rows="4"
                 maxlength="500"
                 placeholder="填写复核意见或随访安排"
-              ></textarea>
+               />
               <div class="drawer-actions">
-                <button
+                <AdminButton
                   v-if="!事件详情.isRead"
                   class="button button-secondary"
                   type="button"
@@ -681,29 +725,25 @@ onMounted(加载页面);
                   @click="标为已读(事件详情)"
                 >
                   标为已读
-                </button>
-                <button
+                </AdminButton>
+                <AdminButton
                   class="button"
                   type="button"
                   :disabled="正在保存备注"
                   @click="保存备注"
                 >
                   {{ 正在保存备注 ? '正在保存…' : '保存备注' }}
-                </button>
+                </AdminButton>
               </div>
             </template>
             <p v-else>{{ 事件详情.remark || '暂无备注' }}</p>
           </section>
         </div>
       </aside>
-    </div>
+    </AdminOverlay>
 
-    <div
-      v-if="患者抽屉 || 患者快照 || 患者抽屉加载 || 患者抽屉错误 || 患者抽屉提示"
-      class="drawer-backdrop patient-drawer-layer"
-      @click.self="关闭患者抽屉"
-    >
-      <aside class="drawer-panel" role="dialog" aria-modal="true" aria-label="患者资料">
+    <AdminOverlay v-if="患者抽屉 || 患者快照 || 患者抽屉加载 || 患者抽屉错误 || 患者抽屉提示" title="患者资料" drawer close-on-backdrop class="patient-drawer-layer" @close="关闭患者抽屉">
+      <aside class="drawer-panel">
         <header class="drawer-header">
           <div>
             <p class="eyebrow">历史档案查阅</p>
@@ -718,7 +758,7 @@ onMounted(加载页面);
           <div v-if="患者抽屉加载" class="state-box">正在加载患者资料…</div>
           <template v-else-if="患者抽屉错误">
             <div class="alert alert-error" role="alert">{{ 患者抽屉错误 }}</div>
-            <button class="button" type="button" @click="重新加载患者资料">重新加载患者资料</button>
+            <AdminButton class="button" type="button" @click="重新加载患者资料">重新加载患者资料</AdminButton>
           </template>
           <template v-else-if="患者抽屉">
             <dl class="drawer-detail-list">
@@ -805,36 +845,33 @@ onMounted(加载页面);
           </template>
         </div>
       </aside>
-    </div>
+    </AdminOverlay>
 
-    <div v-if="全部确认" class="dialog-backdrop abnormal-event-confirm-layer">
+    <AdminOverlay v-if="全部确认" title="确认全部标为已读" class="abnormal-event-confirm-layer" :busy="正在全部标读" @close="全部确认 = false">
       <section
         class="dialog-card"
-        role="dialog"
-        aria-modal="true"
-        aria-label="确认全部标为已读"
       >
         <p class="eyebrow">二次确认</p>
         <h2>确认全部标为已读</h2>
         <p>该操作会将本机构当前全部未读异常事件标为已读，并记录当前账号为阅读人。是否继续？</p>
         <div class="dialog-actions">
-          <button
+          <AdminButton
             class="button button-secondary"
             type="button"
             :disabled="正在全部标读"
             @click="全部确认 = false"
           >
             取消
-          </button>
-          <button
+          </AdminButton>
+          <AdminButton
             class="button"
             type="button"
             :disabled="正在全部标读"
             @click="确认全部标为已读"
           >
             {{ 正在全部标读 ? '正在处理…' : '确认全部标为已读' }}
-          </button>
+          </AdminButton>
         </div>
       </section>
-    </div>
+    </AdminOverlay>
 </template>

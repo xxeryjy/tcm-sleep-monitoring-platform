@@ -123,7 +123,9 @@ async function 在机构资料页创建管理员(页面, baseURL, 机构编号, 
   await 页面.goto(`/tenants/${机构编号}`);
   await 页面.getByRole('heading', { name: '机构资料', exact: true }).waitFor();
   await 页面.getByRole('heading', { name: '机构管理员', exact: true }).waitFor();
-  await 页面.getByLabel('管理员手机号', { exact: true }).fill(手机号);
+  await 页面.getByRole('button', { name: '创建机构管理员', exact: true }).click();
+  const 管理员弹窗 = 页面.getByRole('dialog', { name: '创建机构管理员', exact: true });
+  await 管理员弹窗.getByLabel('管理员手机号', { exact: true }).fill(手机号);
   const [响应] = await Promise.all([
     页面.waitForResponse((response) => {
       return (
@@ -131,9 +133,29 @@ async function 在机构资料页创建管理员(页面, baseURL, 机构编号, 
         new URL(response.url()).pathname === `/api/tenants/${机构编号}/admins`
       );
     }),
-    页面.getByRole('button', { name: '创建机构管理员', exact: true }).click(),
+    管理员弹窗.getByRole('button', { name: '创建机构管理员', exact: true }).click(),
   ]);
   return 响应;
+}
+
+async function 验证认证页主色(页面, 主按钮名称, 最后一个字段) {
+  const 品牌区 = 页面.locator('.login-story');
+  const 主按钮 = 页面.getByRole('button', { name: 主按钮名称, exact: true });
+  const 背景色 = (定位) => 定位.evaluate(async (元素) => {
+    await Promise.all(元素.getAnimations().map((动画) => 动画.finished));
+    return 元素.ownerDocument.defaultView.getComputedStyle(元素).backgroundColor;
+  });
+  assert.equal(await 背景色(品牌区), 'rgb(23, 100, 81)', `${主按钮名称}页品牌区应使用后台深玉绿`);
+  assert.equal(await 背景色(主按钮), 'rgb(23, 100, 81)', `${主按钮名称}按钮应使用后台主色`);
+  await 主按钮.hover();
+  assert.equal(await 背景色(主按钮), 'rgb(18, 78, 64)', '悬停应使用后台深绿色');
+  await 页面.mouse.move(0, 0);
+  await 页面.getByLabel(最后一个字段, { exact: true }).press('Tab');
+  const 焦点样式 = await 主按钮.evaluate((元素) => {
+    const 样式 = 元素.ownerDocument.defaultView.getComputedStyle(元素);
+    return { focused: 元素.matches(':focus-visible'), color: 样式.outlineColor, width: 样式.outlineWidth };
+  });
+  assert.deepEqual(焦点样式, { focused: true, color: 'rgb(54, 121, 105)', width: '2px' }, 'Tab 应显示后台同款绿色焦点线');
 }
 
 const 数据目录 = await mkdtemp(path.join(tmpdir(), 'tcm-ticket-04-'));
@@ -159,8 +181,10 @@ try {
   const 超级管理员上下文 = await 浏览器.newContext({ baseURL, viewport: { width: 1440, height: 1000 } });
   const 超级管理员页面 = await 超级管理员上下文.newPage();
   await 超级管理员页面.goto('/login');
+  await 验证认证页主色(超级管理员页面, '登录', '密码');
   await 页面登录(超级管理员页面, 'admin', 'admin123');
-  await 超级管理员页面.waitForURL('**/tenants');
+  await 超级管理员页面.waitForURL('**/workbench');
+  await 超级管理员页面.getByRole('link', { name: '机构管理', exact: true }).click();
   await 超级管理员页面.getByRole('heading', { name: '机构管理', exact: true }).waitFor();
 
   const 甲机构 = await 创建机构(超级管理员上下文, baseURL, {
@@ -220,7 +244,9 @@ try {
 
   await 超级管理员页面.goto(`/tenants/${乙机构.id}`);
   await 超级管理员页面.getByRole('heading', { name: '机构资料', exact: true }).waitFor();
-  await 超级管理员页面.getByLabel('管理员手机号', { exact: true }).fill('13700004001');
+  await 超级管理员页面.getByRole('button', { name: '创建机构管理员', exact: true }).click();
+  const 管理员弹窗 = 超级管理员页面.getByRole('dialog', { name: '创建机构管理员', exact: true });
+  await 管理员弹窗.getByLabel('管理员手机号', { exact: true }).fill('13700004001');
   const [重复手机号响应] = await Promise.all([
     超级管理员页面.waitForResponse((response) => {
       return (
@@ -228,7 +254,7 @@ try {
         new URL(response.url()).pathname === `/api/tenants/${乙机构.id}/admins`
       );
     }),
-    超级管理员页面.getByRole('button', { name: '创建机构管理员', exact: true }).click(),
+    管理员弹窗.getByRole('button', { name: '创建机构管理员', exact: true }).click(),
   ]);
   assert.equal(重复手机号响应.status(), 409, '同一手机号不能跨机构重复创建机构管理员');
   assert.equal((await 重复手机号响应.json()).code, 'TENANT_ACCOUNT_MOBILE_DUPLICATE');
@@ -301,6 +327,7 @@ try {
   await 页面登录(甲管理员页面, 甲管理员.mobile, '888888');
   await 甲管理员页面.waitForURL('**/change-password');
   await 甲管理员页面.getByRole('heading', { name: '修改初始密码', exact: true }).waitFor();
+  await 验证认证页主色(甲管理员页面, '确认修改', '确认新密码');
 
   const 改密前机构接口响应 = await 甲管理员上下文.request.get(`${baseURL}/api/tenant/workspace`);
   assert.equal(改密前机构接口响应.status(), 403, '未完成首次改密时机构端业务接口应被拦截');
@@ -337,7 +364,7 @@ try {
   ]);
   assert.equal(改密响应.status(), 200, '机构管理员完成首次改密应成功');
   await 甲管理员页面.waitForURL('**/login?passwordChanged=1');
-  await 甲管理员页面.getByRole('status').filter({ hasText: '密码修改成功，请重新登录' }).waitFor();
+  await 甲管理员页面.getByRole('status').filter({ hasText: '密码修改成功，请使用新密码登录' }).waitFor();
   assert.equal(
     (await 甲管理员上下文.request.get(`${baseURL}/api/auth/me`)).status(),
     401,

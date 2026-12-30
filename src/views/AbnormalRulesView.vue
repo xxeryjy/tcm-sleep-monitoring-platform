@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import AdminButton from '../components/AdminButton.vue';
+import AdminOption from '../components/AdminOption.vue';
+import AdminSelect from '../components/AdminSelect.vue';
 import { computed, onMounted, ref } from 'vue';
 import {
   ApiError,
@@ -137,7 +140,7 @@ onMounted(加载页面);
     </div>
     <div v-else-if="加载错误" class="panel state-box">
       <div class="alert alert-error" role="alert">{{ 加载错误 }}</div>
-      <button class="button" type="button" @click="加载页面">重新加载</button>
+      <AdminButton class="button" type="button" @click="加载页面">重新加载</AdminButton>
     </div>
 
     <template v-else>
@@ -171,17 +174,15 @@ onMounted(加载页面);
           </div>
           <div class="patient-filter-field abnormal-rule-tenant-field">
             <label for="abnormal-rule-tenant">选择机构</label>
-            <select
+            <AdminSelect
               id="abnormal-rule-tenant"
               v-model="选中机构编号"
               :disabled="正在加载规则"
               @change="切换机构"
             >
-              <option v-if="!机构列表.length" value="">暂无机构</option>
-              <option v-for="机构 in 机构列表" :key="机构.id" :value="String(机构.id)">
-                {{ 机构.fullName }}
-              </option>
-            </select>
+              <AdminOption v-if="!机构列表.length" value="" label="暂无机构" />
+              <AdminOption v-for="机构 in 机构列表" :key="机构.id" :value="String(机构.id)" :label="机构.fullName" />
+            </AdminSelect>
           </div>
         </header>
 
@@ -189,7 +190,7 @@ onMounted(加载页面);
         <div v-else-if="正在加载规则" class="state-box">正在加载该机构异常规则…</div>
         <div v-else-if="规则加载错误" class="state-box">
           <div class="alert alert-error" role="alert">{{ 规则加载错误 }}</div>
-          <button class="button" type="button" @click="重新加载规则">重新加载规则</button>
+          <AdminButton class="button" type="button" @click="重新加载规则">重新加载规则</AdminButton>
         </div>
 
         <template v-else>

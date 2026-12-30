@@ -289,7 +289,7 @@ try {
   await 甲页面.getByRole('heading', { name: '机构管理端', exact: true }).waitFor();
   await 甲页面.getByRole('link', { name: '设备管理', exact: true }).click();
   await 甲页面.waitForURL('**/tenant/devices');
-  await 甲页面.getByRole('heading', { name: '机构设备', exact: true }).waitFor();
+  await 甲页面.getByRole('heading', { name: '设备管理', exact: true }).waitFor();
 
   const 主文件 = [
     'MAC,型号,名称',
@@ -302,9 +302,48 @@ try {
     `${甲空白设备MAC},,空白设备`,
     '',
   ].join('\n');
-  await 甲页面.getByLabel('导入设备清单', { exact: true }).setInputFiles(
-    构造导入文件('tenant-a-main.csv', 主文件),
-  );
+  const 原列表地址 = 甲页面.url();
+  const 搜索框 = 甲页面.getByPlaceholder('设备名称或 MAC');
+  await 搜索框.fill(甲主导入MAC);
+  const 导入入口 = 甲页面.getByRole('button', { name: '导入设备', exact: true });
+  const 导入弹窗 = 甲页面.getByRole('dialog', { name: '导入设备清单', exact: true });
+  const 导入文件 = 导入弹窗.getByLabel('导入设备清单', { exact: true });
+  const 提交导入 = 导入弹窗.getByRole('button', { name: '确认导入', exact: true });
+  const 是导入请求 = (request) => request.method() === 'POST' && new URL(request.url()).pathname === '/api/tenant/devices/import';
+  let 导入请求次数 = 0;
+  let 列表请求次数 = 0;
+  甲页面.on('request', (request) => {
+    if (是导入请求(request)) 导入请求次数 += 1;
+  });
+
+  await 导入入口.click();
+  await 导入弹窗.waitFor({ timeout: 3500 });
+  await 导入文件.setInputFiles(构造导入文件('cancel.csv', 主文件));
+  await 导入弹窗.getByRole('button', { name: '取消', exact: true }).click();
+  await 导入弹窗.waitFor({ state: 'hidden' });
+  assert.equal(导入请求次数, 0, '取消选择文件不发送导入请求');
+  assert.equal(甲页面.url(), 原列表地址, '关闭导入留在原设备列表');
+  assert.equal(await 搜索框.inputValue(), 甲主导入MAC, '取消导入不能清空搜索');
+
+  await 导入入口.click();
+  assert.equal(await 提交导入.isDisabled(), true, '重新打开导入不保留上次取消的文件');
+  await 导入文件.setInputFiles(构造导入文件('missing-mac.csv', '名称\n缺少MAC的设备\n'));
+  const [无效文件响应] = await Promise.all([
+    甲页面.waitForResponse((response) => 是导入请求(response.request())),
+    提交导入.click(),
+  ]);
+  assert.equal(无效文件响应.status(), 400);
+  await 导入弹窗.getByRole('alert').filter({ hasText: '缺少 MAC 列' }).waitFor();
+  assert.ok((await 导入文件.inputValue()).endsWith('missing-mac.csv'), '导入被拒绝后保留文件');
+  await 导入文件.setInputFiles(构造导入文件('tenant-a-main.csv', 主文件));
+  导入请求次数 = 0;
+  await 甲页面.route('**/api/tenant/devices', async (route) => {
+    if (route.request().method() === 'GET' && ++列表请求次数 === 1) {
+      await route.abort('failed');
+      return;
+    }
+    await route.continue();
+  });
   const [页面导入响应] = await Promise.all([
     甲页面.waitForResponse((response) => {
       return (
@@ -312,7 +351,7 @@ try {
         new URL(response.url()).pathname === '/api/tenant/devices/import'
       );
     }),
-    甲页面.getByRole('button', { name: '导入设备', exact: true }).click(),
+    提交导入.click(),
   ]);
   assert.equal(页面导入响应.status(), 200, '页面应能完成机构设备批量导入');
   const 页面导入内容 = await 页面导入响应.json();
@@ -325,7 +364,24 @@ try {
   assert.equal(忽略原因[6], 'OCCUPIED_BY_OTHER_TENANT');
   assert.equal(忽略原因[7], 'ALREADY_IMPORTED');
 
+  await 导入弹窗.waitFor({ state: 'hidden' });
   await 甲页面.getByText('成功导入 2 台，忽略 5 行', { exact: true }).waitFor();
+  const 列表刷新警告 = 甲页面.getByRole('alert').filter({ hasText: '设备已导入，列表刷新失败' });
+  await 列表刷新警告.waitFor({ timeout: 4000 });
+  const 刷新前表格 = 甲页面.getByRole('table', { name: '机构设备列表', exact: true });
+  assert.equal(await 刷新前表格.getByRole('row', { name: new RegExp(甲主导入MAC) }).count(), 0);
+  const [刷新列表响应] = await Promise.all([
+    甲页面.waitForResponse((response) => response.request().method() === 'GET' && new URL(response.url()).pathname === '/api/tenant/devices'),
+    甲页面.getByRole('button', { name: '重试刷新列表', exact: true }).click(),
+  ]);
+  assert.equal(刷新列表响应.status(), 200);
+  await 列表刷新警告.waitFor({ state: 'hidden' });
+  assert.equal(导入请求次数, 1, '重试列表不能再次发起导入');
+  assert.equal(列表请求次数, 2, '列表首次刷新和手动重试各只请求一次');
+  await 甲页面.unroute('**/api/tenant/devices');
+  assert.equal(await 搜索框.inputValue(), 甲主导入MAC, '重试刷新不清空设备搜索');
+  assert.equal(甲页面.url(), 原列表地址);
+  await 甲页面.getByRole('button', { name: '清除搜索', exact: true }).click();
   const 忽略明细 = 甲页面.getByRole('list', { name: '忽略行明细', exact: true });
   await 忽略明细.getByText(/第 3 行/).waitFor();
   await 忽略明细.getByText(/第 6 行/).waitFor();
@@ -335,6 +391,7 @@ try {
   const 甲设备列表响应 = await 甲管理员上下文.request.get(`${baseURL}/api/tenant/devices`);
   assert.equal(甲设备列表响应.status(), 200, '机构管理员应能读取本机构设备列表');
   const 甲设备列表 = (await 甲设备列表响应.json()).items;
+  assert.equal(甲设备列表.filter((设备) => 设备.mac === 甲主导入MAC).length, 1, '新设备持久记录必须只有一条');
   assert.deepEqual(
     new Set(甲设备列表.map((设备) => 设备.mac)),
     new Set([甲主导入MAC, 甲空白设备MAC, 甲已导入MAC]),
@@ -348,7 +405,7 @@ try {
 
   const 甲普通页面 = await 甲普通账号上下文.newPage();
   await 甲普通页面.goto('/tenant/devices', { waitUntil: 'domcontentloaded' });
-  await 甲普通页面.getByRole('heading', { name: '机构设备', exact: true }).waitFor();
+  await 甲普通页面.getByRole('heading', { name: '设备管理', exact: true }).waitFor();
   await 甲普通页面.getByRole('table', { name: '机构设备列表', exact: true }).getByRole('row', { name: new RegExp(甲主导入MAC) }).waitFor();
   assert.equal(
     await 甲普通页面.getByRole('button', { name: '导入设备', exact: true }).count(),
@@ -370,7 +427,7 @@ try {
 
   const 乙页面 = await 乙管理员上下文.newPage();
   await 乙页面.goto('/tenant/devices', { waitUntil: 'domcontentloaded' });
-  await 乙页面.getByRole('heading', { name: '机构设备', exact: true }).waitFor();
+  await 乙页面.getByRole('heading', { name: '设备管理', exact: true }).waitFor();
   const 乙页面设备表 = 乙页面.getByRole('table', { name: '机构设备列表', exact: true });
   await 乙页面设备表.getByRole('row', { name: new RegExp(其他机构已占用MAC) }).waitFor();
   assert.equal(await 乙页面设备表.getByRole('row', { name: new RegExp(甲主导入MAC) }).count(), 0);

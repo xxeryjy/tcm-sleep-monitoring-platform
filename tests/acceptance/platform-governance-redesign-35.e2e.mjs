@@ -1,3 +1,4 @@
+import { 选择后台选项 } from './admin-controls.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -243,7 +244,7 @@ try {
   }
 
   await 超级页.reload({ waitUntil: 'domcontentloaded' });
-  await 超级页.getByLabel('选择机构', { exact: true }).selectOption(String(甲机构.id));
+  await 选择后台选项(超级页.getByLabel('选择机构', { exact: true }), String(甲机构.id));
   const 规则概览 = 超级页.getByRole('region', { name: '异常规则治理概览', exact: true });
   await 规则概览.getByText('规则总数 14', { exact: true }).waitFor();
   await 规则概览.getByText('固定目录 H01～H14', { exact: true }).waitFor();
@@ -285,7 +286,7 @@ try {
     留存库.close();
   }
 
-  await 超级页.getByLabel('选择机构', { exact: true }).selectOption(String(乙机构.id));
+  await 选择后台选项(超级页.getByLabel('选择机构', { exact: true }), String(乙机构.id));
   const 乙H01开关 = 超级页.getByRole('switch', { name: 'H01 规则开关', exact: true });
   await 超级页.getByRole('heading', { name: '机构规则开关', exact: true }).waitFor();
   assert.equal(await 乙H01开关.getAttribute('aria-checked'), 'true', '不同机构规则开关必须相互独立');
@@ -316,17 +317,21 @@ try {
   let 目标账号行 = 账号表格.getByRole('row', { name: new RegExp(冻结夹具账号.mobile) });
   await 目标账号行.waitFor();
   await 超级页.getByRole('button', { name: '重置', exact: true }).click();
-  await 超级页.getByLabel('角色').selectOption('super_admin');
+  await 选择后台选项(超级页.getByLabel('角色'), 'super_admin');
   await 超级页.getByRole('button', { name: '查询', exact: true }).click();
   await 账号表格.getByRole('row', { name: new RegExp(当前管理员.username) }).waitFor();
   assert.equal(await 账号表格.getByRole('row', { name: new RegExp(运营手机号) }).count(), 0, '角色筛选应排除平台运营人员');
   await 超级页.getByRole('button', { name: '重置', exact: true }).click();
-  await 超级页.getByLabel('状态').selectOption('disabled');
+  await 选择后台选项(超级页.getByLabel('状态'), 'disabled');
   await 超级页.getByRole('button', { name: '查询', exact: true }).click();
   const 停用筛选文本 = await 账号表格.innerText();
   assert.match(停用筛选文本, new RegExp(冻结夹具账号.mobile), `停用筛选应包含夹具账号，实际为：${停用筛选文本}`);
   await 超级页.getByRole('button', { name: '重置', exact: true }).click();
-  await 超级页.getByLabel('创建日期', { exact: true }).fill(冻结夹具账号.createdAt.slice(0, 10));
+  const 创建日期输入 = 超级页.getByLabel('创建日期', { exact: true });
+  await 创建日期输入.click();
+  await 超级页.getByRole('grid').waitFor({ timeout: 3500 });
+  await 创建日期输入.fill(冻结夹具账号.createdAt.slice(0, 10));
+  await 创建日期输入.press('Enter');
   await 超级页.getByRole('button', { name: '查询', exact: true }).click();
   await 超级页.getByText('共 13 个账号', { exact: true }).waitFor();
   await 超级页.getByRole('button', { name: '下一页', exact: true }).click();
@@ -338,31 +343,46 @@ try {
   const 本人行 = 账号表格.getByRole('row', { name: new RegExp(当前管理员.username) });
   await 本人行.getByText('当前账号', { exact: true }).waitFor();
   assert.equal(await 本人行.getByRole('button', { name: /停用|启用/ }).count(), 0, '本人账号行不得出现停用或启用入口');
-  await 本人行.getByRole('link', { name: '编辑', exact: true }).click();
-  await 超级页.getByRole('heading', { level: 1, name: '编辑平台账号', exact: true }).waitFor();
-  assert.equal(await 超级页.getByLabel('角色').isDisabled(), true, '编辑本人时角色必须锁定');
-  assert.equal(await 超级页.getByLabel('状态').isDisabled(), true, '编辑本人时状态必须锁定');
-  await 超级页.getByText(/角色和状态已锁定/).waitFor();
-  await 超级页.goto('/platform-users');
+  await 本人行.getByRole('button', { name: '编辑', exact: true }).click();
+  const 平台账号弹窗 = 超级页.getByRole('dialog', { name: '编辑平台账号', exact: true });
+  await 平台账号弹窗.waitFor({ timeout: 3500 });
+  assert.equal(await 平台账号弹窗.getByLabel('角色').isDisabled(), true, '编辑本人时角色必须锁定');
+  assert.equal(await 平台账号弹窗.getByLabel('状态').isDisabled(), true, '编辑本人时状态必须锁定');
+  await 平台账号弹窗.getByText(/角色和状态已锁定/).waitFor();
+  await 平台账号弹窗.getByRole('button', { name: '取消', exact: true }).click();
+  await 平台账号弹窗.waitFor({ state: 'hidden' });
+  assert.equal(await 超级页.getByLabel('关键词', { exact: true }).inputValue(), 当前管理员.username);
 
-  await 超级页.getByRole('link', { name: '新建账号', exact: true }).click();
-  await 超级页.getByRole('heading', { level: 1, name: '新建平台账号', exact: true }).waitFor();
-  await 超级页.getByLabel('手机号').fill('13900035999');
-  await 超级页.getByLabel('角色').selectOption('platform_operator');
-  await 超级页.getByLabel('状态').selectOption('enabled');
-  await 超级页.getByRole('button', { name: '创建账号', exact: true }).click();
+  await 超级页.getByRole('button', { name: '重置', exact: true }).click();
+  const 保留日期 = 冻结夹具账号.createdAt.slice(0, 10);
+  await 创建日期输入.fill(保留日期);
+  await 创建日期输入.press('Enter');
+  await 超级页.getByRole('button', { name: '查询', exact: true }).click();
+  await 超级页.getByRole('button', { name: '下一页', exact: true }).click();
+  await 账号表格.getByRole('row', { name: new RegExp(冻结夹具账号.mobile) }).waitFor();
+  await 超级页.getByRole('button', { name: '新建账号', exact: true }).click();
+  const 新建账号弹窗 = 超级页.getByRole('dialog', { name: '新建平台账号', exact: true });
+  await 新建账号弹窗.getByLabel('手机号').fill('13900035999');
+  await 选择后台选项(新建账号弹窗.getByLabel('角色'), 'platform_operator');
+  await 选择后台选项(新建账号弹窗.getByLabel('状态'), 'enabled');
+  await 新建账号弹窗.getByRole('button', { name: '创建账号', exact: true }).click();
   await 超级页.getByText('平台账号创建成功', { exact: true }).waitFor();
+  assert.equal(await 创建日期输入.inputValue(), 保留日期, '新建成功不应清空创建日期筛选');
+  await 账号表格.getByRole('row', { name: new RegExp(冻结夹具账号.mobile) }).waitFor();
+  assert.equal(await 超级页.getByRole('button', { name: '上一页', exact: true }).isEnabled(), true, '新建成功后保留第 2 页');
+  assert.equal(new URL(超级页.url()).pathname, '/platform-users');
   await 超级页.getByLabel('关键词', { exact: true }).fill('13900035999');
   await 超级页.getByRole('button', { name: '查询', exact: true }).click();
   目标账号行 = 账号表格.getByRole('row', { name: /13900035999/ });
   await 目标账号行.waitFor();
-  await 目标账号行.getByRole('link', { name: '编辑', exact: true }).click();
-  await 超级页.getByLabel('角色').selectOption('super_admin');
-  await 超级页.getByLabel('状态').selectOption('disabled');
-  await 超级页.getByRole('button', { name: '保存修改', exact: true }).click();
+  await 目标账号行.getByRole('button', { name: '编辑', exact: true }).click();
+  await 平台账号弹窗.waitFor();
+  await 选择后台选项(平台账号弹窗.getByLabel('角色'), 'super_admin');
+  await 选择后台选项(平台账号弹窗.getByLabel('状态'), 'disabled');
+  await 平台账号弹窗.getByRole('button', { name: '保存修改', exact: true }).click();
   await 超级页.getByText('平台账号修改成功', { exact: true }).waitFor();
-  await 超级页.getByLabel('关键词', { exact: true }).fill('13900035999');
-  await 超级页.getByRole('button', { name: '查询', exact: true }).click();
+  assert.equal(new URL(超级页.url()).pathname, '/platform-users');
+  assert.equal(await 超级页.getByLabel('关键词', { exact: true }).inputValue(), '13900035999');
   目标账号行 = 账号表格.getByRole('row', { name: /13900035999/ });
   await 目标账号行.getByText('平台超级管理员', { exact: true }).waitFor();
   await 目标账号行.getByText('停用', { exact: true }).waitFor();
@@ -384,8 +404,8 @@ try {
   await 运营页.getByRole('heading', { level: 1, name: '平台账号', exact: true }).waitFor();
   await 运营页.getByRole('region', { name: '平台账号概览', exact: true }).waitFor();
   await 运营页.getByRole('table', { name: '平台账号列表', exact: true }).waitFor();
-  assert.equal(await 运营页.getByRole('link', { name: '新建账号', exact: true }).count(), 0, '平台运营不得出现新建账号入口');
-  assert.equal(await 运营页.getByRole('link', { name: '编辑', exact: true }).count(), 0, '平台运营不得出现编辑账号入口');
+  assert.equal(await 运营页.getByRole('button', { name: '新建账号', exact: true }).count(), 0, '平台运营不得出现新建账号入口');
+  assert.equal(await 运营页.getByRole('button', { name: '编辑', exact: true }).count(), 0, '平台运营不得出现编辑账号入口');
   assert.equal(await 运营页.getByRole('button', { name: /停用|启用/ }).count(), 0, '平台运营不得出现账号启停入口');
   assert.equal((await 运营上下文.request.get(`${baseURL}/api/platform-users`)).status(), 200, '平台运营应可只读读取平台账号列表');
   assert.equal((await 运营上下文.request.post(`${baseURL}/api/platform-users`, {
@@ -422,7 +442,7 @@ try {
   await 审计失败页.getByRole('table', { name: '操作审计记录', exact: true }).waitFor();
 
   await 运营页.goto('/abnormal-rules');
-  await 运营页.waitForURL('**/tenants');
+  await 运营页.waitForURL('**/workbench');
   assert.equal((await 运营上下文.request.get(`${baseURL}/api/tenants/${甲机构.id}/abnormal-rules`)).status(), 403, '平台运营不得读取机构异常规则');
 
   console.log(`通过：${测试名称}`);

@@ -1,3 +1,4 @@
+import { 选择后台选项 } from './admin-controls.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -458,12 +459,40 @@ try {
 
   const 离线行 = 管理表格.getByRole('row', { name: /C-离线-已编辑/ });
   await 离线行.getByRole('button', { name: '编辑', exact: true }).click();
-  const 编辑面板 = 管理页面.getByLabel('编辑患者档案', { exact: true });
+  const 编辑面板 = 管理页面.getByRole('dialog', { name: '编辑患者档案', exact: true });
+  await 编辑面板.waitFor({ timeout: 3500 });
+  await 编辑面板.getByText('C-离线-已编辑', { exact: true }).waitFor();
+  const 原列表地址 = 管理页面.url();
+  await 编辑面板.getByLabel('备注', { exact: true }).fill('未保存的备注');
+  await 编辑面板.getByRole('button', { name: '取消', exact: true }).click();
+  const 放弃确认 = 管理页面.getByRole('dialog', { name: '放弃未保存的修改？', exact: true });
+  await 放弃确认.getByRole('button', { name: '继续编辑', exact: true }).click();
+  assert.equal(await 编辑面板.getByLabel('备注', { exact: true }).inputValue(), '未保存的备注');
+  await 编辑面板.getByRole('button', { name: '取消', exact: true }).click();
+  await 放弃确认.getByRole('button', { name: '放弃修改', exact: true }).click();
+  await 编辑面板.waitFor({ state: 'hidden' });
+  assert.equal(管理页面.url(), 原列表地址, '关闭编辑保留列表地址与分页筛选');
+  await 离线行.getByRole('button', { name: 'C-离线-已编辑', exact: true }).click();
+  const 资料抽屉 = 管理页面.getByRole('dialog', { name: '患者资料', exact: true });
+  await 资料抽屉.getByRole('button', { name: '编辑档案', exact: true }).click();
+  await 资料抽屉.waitFor({ state: 'hidden' });
+  await 编辑面板.waitFor();
+  assert.notEqual(await 编辑面板.getByLabel('备注', { exact: true }).inputValue(), '未保存的备注');
   await 编辑面板.getByLabel('患者姓名', { exact: true }).fill('C-离线-页面编辑');
   await 编辑面板.getByLabel('备注', { exact: true }).fill('页面保存后的随访备注');
   await 编辑面板.getByText(`手机号（只读）：${离线手机号}`, { exact: true }).waitFor();
   assert.equal(await 编辑面板.getByRole('textbox', { name: /手机号/ }).count(), 0, '编辑区不得提供可写手机号输入框');
-  await 编辑面板.getByRole('button', { name: '保存', exact: true }).click();
+  const 资料接口 = `**/api/tenant/patients/${离线患者编号}`;
+  await 管理页面.route(资料接口, (route) => route.request().method() === 'PATCH' ? route.fulfill({
+    status: 503,
+    json: { message: '暂时无法保存，请重试' },
+  }) : route.continue());
+  await 编辑面板.getByRole('button', { name: '保存资料', exact: true }).click();
+  await 编辑面板.getByRole('alert').filter({ hasText: '暂时无法保存，请重试' }).waitFor();
+  assert.equal(await 编辑面板.getByLabel('患者姓名', { exact: true }).inputValue(), 'C-离线-页面编辑');
+  assert.equal(await 编辑面板.getByLabel('备注', { exact: true }).inputValue(), '页面保存后的随访备注');
+  await 管理页面.unroute(资料接口);
+  await 编辑面板.getByRole('button', { name: '保存资料', exact: true }).click();
   await 管理页面.getByText('患者档案已保存', { exact: true }).waitFor();
   await 管理表格.getByRole('row', { name: /C-离线-页面编辑/ }).getByText('页面保存后的随访备注', { exact: true }).waitFor();
 
@@ -474,21 +503,21 @@ try {
   assert.equal(await 管理表格.locator('tbody tr').count(), 1, '页面姓名筛选应只显示匹配患者');
   await 管理页面.getByRole('button', { name: '重置筛选', exact: true }).click();
   await 管理表格.getByRole('row', { name: /D-归档/ }).waitFor();
-  await 管理页面.getByLabel('设备关联', { exact: true }).selectOption('unlinked');
+  await 选择后台选项(管理页面.getByLabel('设备关联', { exact: true }), 'unlinked');
   await 管理页面.getByRole('button', { name: '查询', exact: true }).click();
   await 管理表格.getByRole('row', { name: /B-在线/ }).waitFor({ state: 'detached' });
   assert.equal(await 管理表格.locator('tbody tr').count(), 1, '页面设备关联筛选应显示未关联历史档案');
   await 管理页面.getByRole('button', { name: '重置筛选', exact: true }).click();
   await 管理表格.getByRole('row', { name: /B-在线/ }).waitFor();
-  await 管理页面.getByLabel('连接状态', { exact: true }).selectOption('offline');
+  await 选择后台选项(管理页面.getByLabel('连接状态', { exact: true }), 'offline');
   await 管理页面.getByRole('button', { name: '查询', exact: true }).click();
   await 管理表格.getByRole('row', { name: /D-归档/ }).waitFor({ state: 'detached' });
   await 管理表格.getByRole('row', { name: /C-离线-页面编辑/ }).waitFor();
   await 管理页面.getByRole('button', { name: '重置筛选', exact: true }).click();
   await 管理表格.getByRole('row', { name: /D-归档/ }).waitFor();
 
-  await 管理页面.getByLabel('患者排序', { exact: true }).selectOption('name_asc');
-  await 管理页面.getByLabel('每页数量', { exact: true }).selectOption('2');
+  await 选择后台选项(管理页面.getByLabel('患者排序', { exact: true }), 'name_asc');
+  await 选择后台选项(管理页面.getByLabel('每页数量', { exact: true }), '2');
   await 管理页面.getByText('第 1 / 2 页', { exact: true }).waitFor();
   assert.match(await 管理表格.locator('tbody tr').first().innerText(), /A-未知/, '页面按姓名升序时首行应为 A-未知');
   assert.equal(await 管理表格.locator('tbody tr').count(), 2, '页面分页应限制每页条数');
@@ -543,13 +572,29 @@ try {
   const 删除前设备目录项 = 删除前平台设备.items.find((项) => 项.mac === 离线MAC);
   assert.ok(删除前设备目录项?.id, '删除前应能读取真实设备目录项');
 
-  await 管理页面.getByLabel('患者排序', { exact: true }).selectOption('boundAt_desc');
-  await 管理页面.getByLabel('每页数量', { exact: true }).selectOption('10');
+  await 选择后台选项(管理页面.getByLabel('患者排序', { exact: true }), 'boundAt_desc');
+  await 选择后台选项(管理页面.getByLabel('每页数量', { exact: true }), '10');
   await 管理页面.getByLabel('按姓名筛选', { exact: true }).fill('C-离线-页面编辑');
   await 管理页面.getByRole('button', { name: '查询', exact: true }).click();
   const 待删除行 = 管理表格.getByRole('row', { name: /C-离线-页面编辑/ });
-  await 待删除行.getByRole('button', { name: '删除', exact: true }).click();
+  const 删除请求 = [];
+  管理页面.on('request', (request) => {
+    if (request.method() === 'DELETE' && new URL(request.url()).pathname === `/api/tenant/patients/${离线患者编号}`) 删除请求.push(request);
+  });
+  const 删除确认 = 管理页面.getByRole('dialog', { name: '删除患者档案', exact: true });
+  await 待删除行.getByRole('button', { name: '更多操作', exact: true }).click();
+  await 管理页面.getByRole('menuitem', { name: '删除', exact: true }).click();
+  await 删除确认.getByText(/C-离线-页面编辑.*历史异常/).waitFor();
+  assert.equal(删除请求.length, 0, '打开确认不得删除患者');
+  await 删除确认.getByRole('button', { name: '取消', exact: true }).click();
+  await 删除确认.waitFor({ state: 'hidden' });
+  await 待删除行.waitFor();
+  assert.equal(删除请求.length, 0, '取消不得删除患者');
+  await 待删除行.getByRole('button', { name: '更多操作', exact: true }).click();
+  await 管理页面.getByRole('menuitem', { name: '删除', exact: true }).click();
+  await 删除确认.getByRole('button', { name: '确认删除', exact: true }).click();
   await 管理页面.getByText(`已删除患者 ${离线患者编号}，历史记录已保留`, { exact: true }).waitFor();
+  assert.equal(删除请求.length, 1, '确认后仅删除一次');
   await 管理页面.getByRole('button', { name: '重置筛选', exact: true }).click();
   await 管理表格.getByRole('row', { name: /D-归档/ }).waitFor();
   await 统计区.getByText('总数 3', { exact: true }).waitFor();

@@ -113,7 +113,7 @@ async function 首次改密(上下文, 原密码, 新密码) {
 
 async function 页面登录(页面, 账号, 密码) {
   await 页面.goto('/login');
-  await 页面.getByRole('heading', { name: '平台管理端登录', exact: true }).waitFor();
+  await 页面.getByRole('heading', { name: '登录睡眠监护平台', exact: true }).waitFor();
   await 页面.getByLabel('账号').fill(账号);
   await 页面.getByLabel('密码').fill(密码);
   await 页面.getByRole('button', { name: '登录', exact: true }).click();
@@ -215,18 +215,43 @@ try {
   浏览器上下文列表.push(平台上下文);
   const 平台页 = await 平台上下文.newPage();
   await 平台页.goto('/login');
-  await 平台页.getByRole('heading', { name: '平台管理端登录', exact: true }).waitFor();
-  const 登录标题样式 = await 读取控件样式(平台页.getByRole('heading', { name: '平台管理端登录' }));
+  await 平台页.getByRole('heading', { name: '登录睡眠监护平台', exact: true }).waitFor();
+  const 登录标题样式 = await 读取控件样式(平台页.getByRole('heading', { name: '登录睡眠监护平台' }));
   const 登录输入样式 = await 读取控件样式(平台页.getByLabel('账号'));
   assert.equal(登录标题样式.fontFamily, '"Microsoft YaHei", sans-serif', '登录页标题应使用微软雅黑');
   assert.equal(登录输入样式.fontFamily, 登录标题样式.fontFamily, '登录页输入框与标题应使用相同字体');
   assert.ok(!(await 平台页.locator('body').innerText()).includes('和济堂'), '未登录时不得显示机构专属品牌');
 
+  await 平台页.getByLabel('账号').fill('1370002');
+  await 平台页.getByLabel('密码').fill('有效格式密码');
+  const 登录请求 = [];
+  平台页.on('request', (响应) => {
+    if (new URL(响应.url()).pathname === '/api/auth/login') 登录请求.push(响应);
+  });
+  await 平台页.getByRole('button', { name: '登录', exact: true }).click();
+  const 格式提示 = await 平台页.getByRole('alert').innerText();
+  assert.match(格式提示, /11 位手机号/, '不足 11 位应在登录页提示手机号格式');
+  assert.equal(登录请求.length, 0, '格式错误不向服务提交登录');
+  assert.equal(await 平台页.getByLabel('账号').inputValue(), '1370002');
+
+  const 回跳上下文 = await 浏览器.newContext({ baseURL });
+  浏览器上下文列表.push(回跳上下文);
+  const 回跳页 = await 回跳上下文.newPage();
+  const 目标路径 = '/tenant/patients?name=Alice';
+  await 回跳页.goto(目标路径);
+  await 回跳页.getByRole('heading', { name: '登录睡眠监护平台' }).waitFor();
+  assert.equal(new URL(回跳页.url()).searchParams.get('redirect'), 目标路径);
+  await 回跳页.getByLabel('账号').fill('13700028001');
+  await 回跳页.getByLabel('密码').fill('Tenant28Pass1');
+  await 回跳页.getByRole('button', { name: '登录', exact: true }).click();
+  await 回跳页.waitForURL(`${baseURL}${目标路径}`);
+  assert.equal(await 回跳页.getByLabel('按姓名筛选').inputValue(), 'Alice');
+
   await 页面登录(平台页, 'admin', 'admin123');
-  await 平台页.waitForURL('**/tenants');
+  await 平台页.waitForURL('**/workbench', { timeout: 3500 });
   const 平台导航 = 平台页.getByRole('navigation', { name: '平台端主导航' });
   await 平台导航.waitFor();
-  for (const 菜单 of ['平台工作台', '机构管理', '设备目录', '患者管理', '标签模板', '异常规则', '平台账号', '操作审计']) {
+  for (const 菜单 of ['平台工作台', '机构管理', '设备目录', '患者管理', '预设标签', '异常规则', '平台账号', '操作审计']) {
     await 平台导航.getByRole('link', { name: 菜单, exact: true }).waitFor();
   }
   assert.equal(
@@ -234,6 +259,8 @@ try {
     1,
     '平台侧栏必须保持唯一当前菜单高亮',
   );
+  await 平台导航.getByRole('link', { name: '机构管理', exact: true }).click();
+  await 平台页.waitForURL('**/tenants');
   assert.equal(
     await 平台导航.getByRole('link', { name: '机构管理', exact: true }).getAttribute('aria-current'),
     'page',
@@ -243,30 +270,44 @@ try {
   await 平台面包屑.waitFor();
   assert.match(await 平台面包屑.innerText(), /机构管理/);
   const 平台标题样式 = await 读取控件样式(平台页.getByRole('heading', { name: '机构管理', exact: true }));
-  const 平台主按钮样式 = await 读取控件样式(平台页.getByRole('link', { name: '新建机构', exact: true }).first());
+  const 平台主按钮样式 = await 读取控件样式(平台页.getByRole('button', { name: '新建机构', exact: true }).first());
   const 平台状态标签样式 = await 读取控件样式(平台页.locator('.status-badge').first());
   assert.equal(平台标题样式.fontFamily, 登录标题样式.fontFamily, '平台端标题应使用微软雅黑');
   assert.equal(平台主按钮样式.fontFamily, 平台标题样式.fontFamily, '平台端按钮与标题应使用相同字体');
   assert.equal(平台状态标签样式.fontFamily, 平台标题样式.fontFamily, '平台端状态标签与标题应使用相同字体');
 
-  // 退出登录：取消保持会话，确认立即失效并返回登录页。
+  // 离开已修改的表单或退出，必须先给用户保留输入的机会。
+  await 平台页.getByRole('button', { name: '新建机构', exact: true }).first().click();
+  const 机构名称 = 平台页.getByRole('textbox', { name: /机构全称/ });
+  await 机构名称.fill('未提交的机构');
+  const 新建机构弹窗 = 平台页.getByRole('dialog', { name: '新建机构' });
+  await 新建机构弹窗.getByRole('button', { name: '取消', exact: true }).click();
+  const 放弃弹窗 = 平台页.getByRole('dialog', { name: '放弃未保存的修改？' });
+  await 放弃弹窗.waitFor({ timeout: 3500 });
+  await 放弃弹窗.getByRole('button', { name: '继续编辑' }).click();
+  assert.equal(await 机构名称.inputValue(), '未提交的机构');
+  await 新建机构弹窗.getByRole('button', { name: '取消', exact: true }).click();
+  await 放弃弹窗.getByRole('button', { name: '放弃修改' }).click();
+  await 新建机构弹窗.waitFor({ state: 'hidden' });
+  await 平台页.waitForURL('**/tenants');
+  await 平台页.goto('/tenants/new');
+  await 机构名称.fill('未提交的机构');
+  const 账号菜单 = 平台页.getByRole('button', { name: '账号菜单', exact: true });
+  await 账号菜单.focus();
+  await 平台页.keyboard.press('Enter');
   await 平台页.getByRole('button', { name: '退出登录', exact: true }).click();
-  const 退出对话框 = 平台页.getByRole('dialog', { name: '确认退出登录' });
-  await 退出对话框.waitFor();
-  const 对话框圆角 = (await 读取控件样式(退出对话框)).borderRadius;
-  const 面板圆角 = (await 读取控件样式(平台页.locator('.panel').first())).borderRadius;
-  assert.equal(对话框圆角, 面板圆角, '弹窗与内容面板必须使用统一圆角规范');
-  await 退出对话框.getByRole('button', { name: '取消', exact: true }).click();
-  await 退出对话框.waitFor({ state: 'detached' });
-  assert.equal((await 平台上下文.request.get('/api/auth/me')).status(), 200, '取消退出后会话应保持有效');
+  await 放弃弹窗.getByRole('button', { name: '继续编辑' }).click();
+  assert.equal(await 机构名称.inputValue(), '未提交的机构');
+  assert.equal((await 平台上下文.request.get('/api/auth/me')).status(), 200, '取消退出后仍为登录状态');
+  await 机构名称.fill('');
+  await 账号菜单.click();
   await 平台页.getByRole('button', { name: '退出登录', exact: true }).click();
-  await 退出对话框.getByRole('button', { name: '确认退出', exact: true }).click();
   await 平台页.waitForURL('**/login');
-  assert.equal((await 平台上下文.request.get('/api/auth/me')).status(), 401, '确认退出后会话必须立即失效');
+  assert.equal((await 平台上下文.request.get('/api/auth/me')).status(), 401, '普通退出直接清除会话');
 
   // 2. 登录后主动修改本人密码，并验证其他标签页旧会话失效。
   await 页面登录(平台页, 'admin', 'admin123');
-  await 平台页.waitForURL('**/tenants');
+  await 平台页.waitForURL('**/workbench');
   const 旧会话上下文 = await 浏览器.newContext({
     baseURL,
     viewport: { width: 1366, height: 768 },
@@ -278,24 +319,43 @@ try {
   await 旧标签页.goto('/tenants');
   await 旧标签页.getByRole('heading', { name: '机构管理', exact: true }).waitFor();
 
-  await 平台页.getByRole('link', { name: '修改密码', exact: true }).click();
-  await 平台页.waitForURL('**/account/password');
-  await 平台页.getByRole('heading', { name: '修改密码', exact: true }).waitFor();
-  await 平台页.getByLabel('原密码', { exact: true }).fill('错误原密码');
-  await 平台页.getByLabel('新密码', { exact: true }).fill('Admin28Pass1');
-  await 平台页.getByLabel('确认新密码', { exact: true }).fill('Admin28Pass1');
-  await 平台页.getByRole('button', { name: '确认修改', exact: true }).click();
-  await 平台页.getByText('原密码不正确', { exact: true }).waitFor();
-  await 平台页.getByLabel('原密码', { exact: true }).fill('admin123');
-  await 平台页.getByLabel('新密码', { exact: true }).fill('12345');
-  await 平台页.getByLabel('确认新密码', { exact: true }).fill('12345');
-  await 平台页.getByRole('button', { name: '确认修改', exact: true }).click();
-  await 平台页.getByText('新密码长度必须为 6～64 位', { exact: true }).waitFor();
-  await 平台页.getByLabel('新密码', { exact: true }).fill('Admin28Pass1');
-  await 平台页.getByLabel('确认新密码', { exact: true }).fill('Admin28Pass1');
-  await 平台页.getByRole('button', { name: '确认修改', exact: true }).click();
+  await 账号菜单.click();
+  const 工作台地址 = 平台页.url();
+  const 改密入口 = 平台页.getByRole('button', { name: '修改密码', exact: true });
+  await 改密入口.click();
+  const 改密弹窗 = 平台页.getByRole('dialog', { name: '修改密码', exact: true });
+  await 改密弹窗.waitFor({ timeout: 3500 });
+  const 弹窗尺寸 = await 改密弹窗.getByRole('heading', { name: '修改密码', exact: true }).evaluate(async (标题) => {
+    const 容器 = 标题.closest('.el-overlay');
+    await Promise.all(容器.getAnimations().map((动画) => 动画.finished));
+    const 面板 = 标题.closest('.el-dialog').getBoundingClientRect();
+    const 内容 = 标题.closest('.dialog-card').getBoundingClientRect();
+    return { 高度差: Math.abs(面板.height - 内容.height), 居中偏差: Math.abs(面板.top + 面板.height / 2 - 标题.ownerDocument.defaultView.innerHeight / 2) };
+  });
+  assert.ok(弹窗尺寸.高度差 <= 4 && 弹窗尺寸.居中偏差 <= 3, `短表单弹窗应按内容高度居中，不能拉伸至整屏：${JSON.stringify(弹窗尺寸)}`);
+  await 改密弹窗.getByLabel('原密码', { exact: true }).fill('仅保留在本次弹窗');
+  await 改密弹窗.getByRole('button', { name: '取消', exact: true }).click();
+  await 改密弹窗.waitFor({ state: 'hidden' });
+  assert.equal(平台页.url(), 工作台地址, '取消主动改密不能离开原页面');
+  await 账号菜单.click();
+  await 改密入口.click();
+  assert.equal(await 改密弹窗.getByLabel('原密码', { exact: true }).inputValue(), '');
+  await 改密弹窗.getByLabel('原密码', { exact: true }).fill('错误原密码');
+  await 改密弹窗.getByLabel('新密码', { exact: true }).fill('Admin28Pass1');
+  await 改密弹窗.getByLabel('确认新密码', { exact: true }).fill('Admin28Pass1');
+  await 改密弹窗.getByRole('button', { name: '确认修改', exact: true }).click();
+  await 改密弹窗.getByText('原密码不正确', { exact: true }).waitFor();
+  assert.equal(平台页.url(), 工作台地址, '验证失败留在当前页面和弹窗');
+  await 改密弹窗.getByLabel('原密码', { exact: true }).fill('admin123');
+  await 改密弹窗.getByLabel('新密码', { exact: true }).fill('12345');
+  await 改密弹窗.getByLabel('确认新密码', { exact: true }).fill('12345');
+  await 改密弹窗.getByRole('button', { name: '确认修改', exact: true }).click();
+  await 改密弹窗.getByText('新密码长度必须为 6～64 位', { exact: true }).waitFor();
+  await 改密弹窗.getByLabel('新密码', { exact: true }).fill('Admin28Pass1');
+  await 改密弹窗.getByLabel('确认新密码', { exact: true }).fill('Admin28Pass1');
+  await 改密弹窗.getByRole('button', { name: '确认修改', exact: true }).click();
   await 平台页.waitForURL('**/login?passwordChanged=1');
-  await 平台页.getByText('密码修改成功，请重新登录', { exact: true }).waitFor();
+  await 平台页.getByText('密码修改成功，请使用新密码登录', { exact: true }).waitFor();
   assert.equal(
     (await 旧会话上下文.request.get('/api/auth/me')).status(),
     401,
@@ -316,7 +376,7 @@ try {
   浏览器上下文列表.push(运营上下文);
   const 运营页 = await 运营上下文.newPage();
   await 页面登录(运营页, '13800028001', 'Operator28Pass1');
-  await 运营页.waitForURL('**/tenants');
+  await 运营页.waitForURL('**/workbench');
   const 运营导航 = 运营页.getByRole('navigation', { name: '平台端主导航' });
   await 运营导航.waitFor();
   for (const 隐藏菜单 of ['异常规则', '操作审计']) {
@@ -347,7 +407,7 @@ try {
   for (const 分组 of ['睡眠监护', '机构管理']) {
     await 机构导航.getByText(分组, { exact: true }).waitFor();
   }
-  for (const 菜单 of ['机构工作台', '设备管理', '患者管理', '异常事件', '账号管理']) {
+  for (const 菜单 of ['机构工作台', '设备管理', '患者档案', '异常事件', '账号管理']) {
     await 机构导航.getByRole('link', { name: 菜单, exact: true }).waitFor();
   }
   assert.equal(await 机构导航.locator('[aria-current="page"]').count(), 1);
@@ -369,13 +429,14 @@ try {
 
   const 机构标题样式 = await 读取控件样式(机构页.getByRole('heading', { name: '账号管理', exact: true }));
   const 机构主按钮样式 = await 读取控件样式(机构页.getByRole('button', { name: '创建普通账号', exact: true }));
-  const 机构筛选输入样式 = await 读取控件样式(机构页.getByLabel('关键词'));
+  const 关键词输入 = 机构页.getByLabel('关键词', { exact: true });
+  const 机构筛选输入样式 = await 读取控件样式(机构页.locator('.el-input__wrapper').filter({ has: 关键词输入 }));
   const 机构状态标签样式 = await 读取控件样式(机构页.locator('.status-badge').first());
   assert.equal(机构标题样式.fontFamily, 平台标题样式.fontFamily, '机构端标题应使用微软雅黑');
   assert.equal(机构主按钮样式.fontFamily, 机构标题样式.fontFamily, '机构端按钮与标题应使用相同字体');
   assert.equal(机构筛选输入样式.fontFamily, 机构标题样式.fontFamily, '机构端输入框与标题应使用相同字体');
   assert.equal(机构状态标签样式.fontFamily, 机构标题样式.fontFamily, '机构端状态标签与标题应使用相同字体');
-  assert.equal(机构主按钮样式.backgroundColor, 平台主按钮样式.backgroundColor, '双端应使用同一青黛主按钮');
+  assert.equal(机构主按钮样式.backgroundColor, 平台主按钮样式.backgroundColor, '双端主按钮应使用同一个主题色');
   assert.equal(机构主按钮样式.borderRadius, 平台主按钮样式.borderRadius, '双端主按钮圆角必须统一');
   assert.equal(机构状态标签样式.borderRadius, 平台状态标签样式.borderRadius, '双端应使用同一台账标签圆角');
   assert.equal(机构筛选输入样式.borderRadius, 登录输入样式.borderRadius, '输入控件圆角必须统一');
@@ -425,10 +486,11 @@ try {
     0,
     '机构普通只读账号不应看到账号管理菜单',
   );
-  await 只读导航.getByRole('link', { name: '患者管理', exact: true }).waitFor();
+  await 只读导航.getByRole('link', { name: '患者档案', exact: true }).waitFor();
   await 只读页.getByRole('button', { name: '展开侧栏', exact: true }).waitFor();
+  await 只读页.getByRole('button', { name: '账号菜单', exact: true }).click();
   for (const 按钮名称 of ['修改密码', '退出登录']) {
-    const 控件 = 只读页.getByRole(按钮名称 === '修改密码' ? 'link' : 'button', {
+    const 控件 = 只读页.getByRole('button', {
       name: 按钮名称,
       exact: true,
     });

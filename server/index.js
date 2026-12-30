@@ -170,6 +170,7 @@ function 转换为机构账号(记录) {
     id: 记录.id,
     tenantId: 记录.tenant_id,
     mobile: 记录.mobile,
+    name: 记录.name,
     role: 记录.role,
     status: 记录.status,
     platformDisabled: Boolean(记录.platform_disabled),
@@ -235,7 +236,7 @@ function 转换外部数据状态(契约) {
   };
 }
 
-function 附加患者日报状态(患者, 日报契约) {
+function 附加患者日报状态(患者, 日报契约, 指定日期 = null) {
   const 绑定日期 = 转换上海日期(患者.boundAt);
   const 具备读取条件 =
     患者.deviceLinked &&
@@ -245,7 +246,12 @@ function 附加患者日报状态(患者, 日报契约) {
     Boolean(绑定日期);
   const 最新日报 =
     日报契约.status === 'ok' && 具备读取条件
-      ? 选择绑定后最新日报(日报契约.reportsByMac.get(患者.deviceMac), 绑定日期)
+      ? 选择绑定后最新日报(
+          指定日期
+            ? (日报契约.reportsByMac.get(患者.deviceMac) ?? []).filter((日报) => 日报.date === 指定日期)
+            : 日报契约.reportsByMac.get(患者.deviceMac),
+          绑定日期,
+        )
       : null;
   const 最新报告 = 最新日报
     ? { id: 最新日报.id, date: 最新日报.date, score: 最新日报.score }
@@ -827,6 +833,13 @@ function 校验平台账号创建输入(请求体) {
   return 规范化;
 }
 
+function 规范化成员姓名(姓名, 字段错误) {
+  const name = typeof 姓名 === 'string' ? 姓名.trim() : '';
+  if (!name) 字段错误.name = '请输入成员姓名';
+  else if (name.length > 30) 字段错误.name = '成员姓名不能超过 30 个字';
+  return name;
+}
+
 function 校验机构普通账号创建输入(请求体) {
   const 输入 = 请求体 && typeof 请求体 === 'object' && !Array.isArray(请求体) ? 请求体 : {};
   const mobile = String(输入.mobile ?? '').trim();
@@ -840,10 +853,11 @@ function 校验机构普通账号创建输入(请求体) {
     字段错误.mobile = '请输入正确的 11 位手机号';
   }
 
+  const name = Object.hasOwn(输入, 'name') ? 规范化成员姓名(输入.name, 字段错误) : '';
   if (Object.keys(字段错误).length) {
     throw new 业务错误(400, 'VALIDATION_ERROR', '请检查普通账号信息', 字段错误);
   }
-  return { mobile };
+  return { mobile, name };
 }
 
 function 校验机构账号更新输入(请求体) {
@@ -853,6 +867,9 @@ function 校验机构账号更新输入(请求体) {
   const 输入字段 = {};
   const 字段错误 = {};
 
+  if (Object.hasOwn(请求体, 'name')) {
+    输入字段.name = 规范化成员姓名(请求体.name, 字段错误);
+  }
   if (Object.hasOwn(请求体, 'mobile')) {
     输入字段.mobile = String(请求体.mobile ?? '').trim();
     if (!输入字段.mobile) 字段错误.mobile = '请填写账号手机号';
@@ -1384,6 +1401,7 @@ function 校验患者编辑输入(请求体) {
 }
 async function 获取机构患者分页(机构编号, 查询 = {}) {
   const 筛选 = 校验患者列表查询(查询);
+  const 当日 = 查询.reportOnly === '1' ? 转换上海日期(new Date().toISOString()) : null;
   if (筛选.presetTagId !== null) {
     const 筛选标签 = 存储.查询机构预设标签(机构编号, 筛选.presetTagId);
     if (!筛选标签 || !筛选标签.enabled) {
@@ -1410,9 +1428,10 @@ async function 获取机构患者分页(机构编号, 查询 = {}) {
   const 已转换列表 = 存储
     .机构患者列表(机构编号)
     .map((记录) =>
-      附加患者日报状态(转换为机构患者(记录, 契约, 标签视图(记录.id)), 日报契约),
+      附加患者日报状态(转换为机构患者(记录, 契约, 标签视图(记录.id)), 日报契约, 当日),
     )
     .filter((患者) => {
+      if (当日 && !患者.reportAvailable) return false;
       if (名称关键词 && !患者.name.toLowerCase().includes(名称关键词)) return false;
       if (手机号关键词 && !(患者.mobile ?? '').toLowerCase().includes(手机号关键词)) return false;
       if (mac关键词 && !(患者.deviceMac ?? '').toLowerCase().includes(mac关键词)) return false;
@@ -1765,17 +1784,11 @@ async function 构建机构工作台概览(机构编号) {
   const 绑定契约 = 设备同步结果.契约;
   const 设备列表 = 设备同步结果.记录列表.map((记录) => 转换为机构设备(记录, 绑定契约));
   const 在线设备数 = 设备列表.filter((设备) => 设备.onlineStatus === 'online').length;
-  const 当前绑定MAC = new Set(
-    设备列表
-      .filter((设备) => 设备.patient && !设备.patient.isPlaceholder)
-      .map((设备) => 设备.mac),
-  );
   const 今日睡眠报告数 =
     日报契约.status === 'ok'
-      ? [...当前绑定MAC].filter((mac) => {
-          const 日报列表 = 日报契约.reportsByMac.get(mac) ?? [];
-          return 日报列表.some((日报) => 日报.date === 监测日期);
-        }).length
+      ? 存储.机构患者列表(机构编号).filter((记录) =>
+          附加患者日报状态(转换为机构患者(记录), 日报契约, 监测日期).reportAvailable,
+        ).length
       : 0;
   const 全部异常 = 存储
     .机构异常事件列表(机构编号)
@@ -2501,7 +2514,7 @@ app.post('/api/tenant/accounts', { preHandler: 要求角色('tenant_admin') }, a
   断言机构账号手机号未占用(输入.mobile);
 
   try {
-    const 账号 = 存储.创建机构普通账号(request.当前用户.tenantId, 输入.mobile);
+    const 账号 = 存储.创建机构普通账号(request.当前用户.tenantId, 输入.mobile, 输入.name);
     return reply.code(201).send({ item: 转换为机构账号(账号) });
   } catch (错误) {
     if (String(错误?.message ?? '').includes('UNIQUE constraint failed: tenant_users.mobile')) {
@@ -2556,11 +2569,18 @@ app.patch('/api/tenant/accounts/:id', { preHandler: 要求角色('tenant_admin')
     });
   }
 
+  if (Object.hasOwn(输入, 'name') && 原账号.role !== 'tenant_viewer') {
+    throw new 业务错误(400, 'VALIDATION_ERROR', '仅普通账号支持修改成员姓名', {
+      name: '仅普通账号支持修改成员姓名',
+    });
+  }
   let 当前账号 = 原账号;
-  if (输入.mobile && 输入.mobile !== 原账号.mobile) {
-    断言机构账号手机号未占用(输入.mobile, 原账号.id);
+  const 手机号 = 输入.mobile ?? 原账号.mobile;
+  const 姓名 = 输入.name ?? 原账号.name;
+  if (手机号 !== 原账号.mobile || 姓名 !== 原账号.name) {
+    if (手机号 !== 原账号.mobile) 断言机构账号手机号未占用(手机号, 原账号.id);
     try {
-      当前账号 = 存储.更新机构账号手机号(原账号.id, 输入.mobile);
+      当前账号 = 存储.更新机构账号资料(原账号.id, 手机号, 姓名);
     } catch (错误) {
       if (String(错误?.message ?? '').includes('UNIQUE constraint failed: tenant_users.mobile')) {
         throw new 业务错误(409, 'TENANT_ACCOUNT_MOBILE_DUPLICATE', '该手机号已被其他账号使用', {

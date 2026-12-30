@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import AdminOverlay from './AdminOverlay.vue';
+import AdminButton from './AdminButton.vue';
 import type { RouteLocationRaw } from 'vue-router';
 import type { TenantPatient } from '../types';
 
-const props = defineProps<{
+defineProps<{
   patient: TenantPatient | null;
   loading: boolean;
   error: string;
@@ -16,60 +17,15 @@ const emit = defineEmits<{
   edit: [];
 }>();
 
-const 抽屉容器 = ref<HTMLElement | null>(null);
-let 打开前焦点: HTMLElement | null = null;
-
 function 关闭() {
   emit('close');
 }
-
-function 处理键盘(事件: KeyboardEvent) {
-  if (事件.key === 'Escape') {
-    事件.preventDefault();
-    关闭();
-  }
-}
-
-function 锁定页面滚动() {
-  document.body.style.overflow = 'hidden';
-}
-
-function 恢复页面滚动() {
-  document.body.style.overflow = '';
-}
-
-onMounted(async () => {
-  打开前焦点 = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  锁定页面滚动();
-  document.addEventListener('keydown', 处理键盘);
-  await nextTick();
-  抽屉容器.value?.focus();
-});
-
-watch(
-  () => props.patient?.id,
-  async () => {
-    await nextTick();
-    抽屉容器.value?.focus();
-  },
-);
-
-onBeforeUnmount(() => {
-  document.removeEventListener('keydown', 处理键盘);
-  恢复页面滚动();
-  打开前焦点?.focus();
-});
 </script>
 
 <template>
-  <div class="drawer-backdrop workbench-patient-layer" @click.self="关闭">
+  <AdminOverlay title="患者资料" drawer close-on-backdrop class="workbench-patient-layer" @close="关闭">
     <aside
-      ref="抽屉容器"
       class="drawer-panel patient-profile-drawer"
-      role="dialog"
-      aria-modal="true"
-      aria-label="患者资料"
-      tabindex="-1"
     >
       <header class="drawer-header">
         <div>
@@ -206,12 +162,12 @@ onBeforeUnmount(() => {
           </section>
 
           <div v-if="canEdit" class="drawer-actions patient-archive-actions">
-            <button class="button button-primary" type="button" @click="emit('edit')">
+            <AdminButton class="button button-primary" type="button" @click="emit('edit')">
               编辑档案
-            </button>
+            </AdminButton>
           </div>
         </template>
       </div>
     </aside>
-  </div>
+  </AdminOverlay>
 </template>

@@ -477,7 +477,7 @@ try {
 
   const 机构页面 = await 机构管理员上下文.newPage();
   await 机构页面.goto('/tenant/devices', { waitUntil: 'domcontentloaded' });
-  await 机构页面.getByRole('heading', { name: '机构设备', exact: true }).waitFor();
+  await 机构页面.getByRole('heading', { name: '设备管理', exact: true }).waitFor();
   const 机构表格 = 机构页面.getByRole('table', { name: '机构设备列表', exact: true });
   await 机构表格.getByRole('row', { name: new RegExp(运营探针MAC) }).waitFor();
   assert.equal(
@@ -486,7 +486,7 @@ try {
     '总后台页面删除后机构端对应设备行同步消失',
   );
   await 机构页面.reload({ waitUntil: 'domcontentloaded' });
-  await 机构页面.getByRole('heading', { name: '机构设备', exact: true }).waitFor();
+  await 机构页面.getByRole('heading', { name: '设备管理', exact: true }).waitFor();
 
   // 4. 超级管理员再通过接口删除剩余机构设备，机构列表应为空。
   const 删除探针响应 = await 超级管理员上下文.request.delete(

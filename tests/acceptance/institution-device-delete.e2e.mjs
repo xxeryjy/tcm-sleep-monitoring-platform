@@ -374,7 +374,7 @@ try {
   // 1. 普通账号页面没有删除入口，直接调用删除接口被拒绝。
   const 普通页面 = await 甲普通账号上下文.newPage();
   await 普通页面.goto('/tenant/devices', { waitUntil: 'domcontentloaded' });
-  await 普通页面.getByRole('heading', { name: '机构设备', exact: true }).waitFor();
+  await 普通页面.getByRole('heading', { name: '设备管理', exact: true }).waitFor();
   assert.equal(
     await 普通页面.getByRole('table', { name: '机构设备列表', exact: true }).getByRole('button', { name: '删除' }).count(),
     0,
@@ -466,7 +466,35 @@ try {
   const 甲页面 = await 甲管理员上下文.newPage();
   await 甲页面.goto('/tenant/devices', { waitUntil: 'domcontentloaded' });
   const 设备表格 = 甲页面.getByRole('table', { name: '机构设备列表', exact: true });
-  await 设备表格.getByRole('row', { name: new RegExp(同机构重导MAC) }).waitFor();
+  const 待移除行 = 设备表格.getByRole('row', { name: new RegExp(同机构重导MAC) });
+  await 待移除行.waitFor();
+  const 移除请求 = [];
+  甲页面.on('request', (request) => {
+    if (request.method() === 'DELETE' && new URL(request.url()).pathname.startsWith('/api/tenant/devices/')) {
+      移除请求.push(request);
+    }
+  });
+  await 待移除行.getByRole('button', { name: /^(删除|从本机构移除)$/ }).click();
+  const 移除确认 = 甲页面.getByRole('dialog', { name: '从本机构移除设备' });
+  await 移除确认.waitFor({ timeout: 3000 });
+  assert.match(await 移除确认.innerText(), new RegExp(同机构重导MAC));
+  assert.match(await 移除确认.innerText(), /患者关联/);
+  assert.equal(移除请求.length, 0, '首次点击不得发送删除请求');
+  await 移除确认.getByRole('button', { name: '取消', exact: true }).click();
+  await 移除确认.waitFor({ state: 'hidden' });
+  await 待移除行.waitFor();
+  assert.equal(移除请求.length, 0, '取消不得删除设备');
+
+  const 搜索 = 甲页面.getByRole('searchbox', { name: '搜索设备', exact: true });
+  await 搜索.fill(同机构重导MAC.toLowerCase());
+  assert.equal(await 设备表格.locator('tbody tr').count(), 1, 'MAC 支持忽略大小写搜索');
+  await 搜索.fill('跨机构重新导入');
+  await 设备表格.getByRole('row', { name: new RegExp(跨机构重导MAC) }).waitFor();
+  assert.equal(await 待移除行.count(), 0, '支持按设备名称搜索');
+  await 搜索.fill('查不到的设备');
+  await 设备表格.getByText('未找到匹配的设备', { exact: true }).waitFor();
+  await 甲页面.getByRole('button', { name: '清除搜索', exact: true }).click();
+  await 待移除行.getByRole('button', { name: '从本机构移除', exact: true }).click();
   const [页面删除响应] = await Promise.all([
     甲页面.waitForResponse((response) => {
       return (
@@ -474,13 +502,11 @@ try {
         new URL(response.url()).pathname === `/api/tenant/devices/${同机构重导设备.id}`
       );
     }),
-    设备表格
-      .getByRole('row', { name: new RegExp(同机构重导MAC) })
-      .getByRole('button', { name: '删除', exact: true })
-      .click(),
+    移除确认.getByRole('button', { name: '确认移除', exact: true }).click(),
   ]);
+  assert.equal(移除请求.length, 1, '只有明确确认才提交一次');
   assert.equal(页面删除响应.status(), 200, '页面删除按钮应调用生产删除接口');
-  await 甲页面.getByRole('status').filter({ hasText: '已删除设备' }).waitFor();
+  await 甲页面.getByRole('status').filter({ hasText: '已从本机构移除设备' }).waitFor();
   assert.equal(
     await 设备表格.getByRole('row', { name: new RegExp(同机构重导MAC) }).count(),
     0,

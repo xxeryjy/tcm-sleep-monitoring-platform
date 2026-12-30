@@ -171,15 +171,17 @@ try {
 
   await 超级页面.goto('/tenants');
   await 超级页面.getByRole('heading', { level: 1, name: '机构管理', exact: true }).waitFor();
-  await 超级页面.getByRole('link', { name: '新建机构', exact: true }).first().click();
-  await 超级页面.getByRole('heading', { level: 1, name: '新建机构', exact: true }).waitFor();
+  await 超级页面.getByRole('button', { name: '新建机构', exact: true }).first().click();
+  const 新建机构弹窗 = 超级页面.getByRole('dialog', { name: '新建机构', exact: true });
+  await 新建机构弹窗.waitFor();
   const 创建预览 = 超级页面.getByRole('region', { name: '机构品牌预览', exact: true });
   await 创建预览.waitFor();
   await 超级页面.getByRole('button', { name: '创建机构', exact: true }).click();
   await 超级页面.getByRole('alert').filter({ hasText: '请检查表单中的必填项和格式' }).waitFor();
-  await 超级页面.getByRole('link', { name: '取消', exact: true }).click();
+  await 新建机构弹窗.getByRole('button', { name: '取消', exact: true }).click();
+  await 新建机构弹窗.waitFor({ state: 'hidden' });
   await 超级页面.waitForURL('**/tenants');
-  await 超级页面.getByRole('link', { name: '新建机构', exact: true }).first().click();
+  await 超级页面.getByRole('button', { name: '新建机构', exact: true }).first().click();
   await 超级页面.getByLabel('机构全称').fill(长机构名);
   await 超级页面.getByLabel('机构简称').fill(长简称);
   await 超级页面.getByLabel('机构 Logo').setInputFiles({
@@ -201,9 +203,9 @@ try {
   const 长机构行 = 机构表格.getByRole('row', { name: new RegExp(长简称) });
   await 长机构行.waitFor();
   await 断言无横向溢出(超级页面, '.tenant-directory-wrap', '.tenant-directory-table', '1366 机构列表');
-  const 长机构链接 = 长机构行.getByRole('link', { name: '查看资料', exact: true });
-  const 长机构地址 = await 长机构链接.getAttribute('href');
-  const 长机构编号 = Number(长机构地址.split('/').pop());
+  const 长机构链接 = 长机构行.getByRole('button', { name: '查看资料', exact: true });
+  const 长机构列表 = await JSON内容(await 超级上下文.request.get(`${baseURL}/api/tenants`));
+  const 长机构编号 = 长机构列表.items.find((机构) => 机构.fullName === 长机构名).id;
 
   const 第二机构响应 = await 超级上下文.request.post(`${baseURL}/api/tenants`, {
     multipart: {
@@ -247,12 +249,15 @@ try {
   await 有数据概览.getByText('外部数据降级', { exact: true }).waitFor();
   await writeFile(绑定文件, JSON.stringify({ schemaVersion: 1, devices: [] }, null, 2), 'utf8');
 
-  await 超级页面.goto(`/tenants/${长机构编号}`);
-  await 超级页面.getByRole('heading', { level: 1, name: '机构资料', exact: true }).waitFor();
+  await 超级页面.goto('/tenants');
+  await 长机构链接.click();
+  const 资料弹窗 = 超级页面.getByRole('dialog', { name: '机构资料', exact: true });
+  await 资料弹窗.waitFor();
+  await 超级页面.waitForURL('**/tenants');
   const 详情概览 = 超级页面.getByRole('region', { name: '机构详情概览', exact: true });
   await 详情概览.waitFor();
   await 详情概览.getByText(长机构名, { exact: true }).waitFor();
-  await 超级页面.getByAltText(`${长简称} Logo`).waitFor();
+  await 资料弹窗.getByAltText(`${长简称} Logo`).waitFor();
   await 超级页面.getByText('暂无备注', { exact: true }).waitFor();
   await 超级页面.getByRole('button', { name: '停用机构', exact: true }).click();
   let 状态确认 = 超级页面.getByRole('dialog', { name: '确认停用机构', exact: true });
@@ -265,8 +270,16 @@ try {
   await 超级页面.getByRole('status').filter({ hasText: '机构已停用' }).waitFor();
   await 详情概览.getByText('停用', { exact: true }).first().waitFor();
 
-  await 超级页面.getByLabel('管理员手机号', { exact: true }).fill(管理员手机号);
-  await 超级页面.getByRole('button', { name: '创建机构管理员', exact: true }).click();
+  const 管理员入口 = 资料弹窗.getByRole('button', { name: '创建机构管理员', exact: true });
+  const 管理员弹窗 = 超级页面.getByRole('dialog', { name: '创建机构管理员', exact: true });
+  await 管理员入口.click();
+  await 管理员弹窗.waitFor();
+  await 超级页面.keyboard.press('Escape');
+  await 管理员弹窗.waitFor({ state: 'hidden' });
+  assert.equal(await 资料弹窗.isVisible(), true, 'Esc 只关闭内层弹窗');
+  await 管理员入口.click();
+  await 管理员弹窗.getByLabel('管理员手机号', { exact: true }).fill(管理员手机号);
+  await 管理员弹窗.getByRole('button', { name: '创建机构管理员', exact: true }).click();
   await 超级页面.getByRole('status').filter({ hasText: '机构管理员创建成功' }).waitFor();
   const 账号表格 = 超级页面.getByRole('table', { name: '机构账号列表', exact: true });
   await 账号表格.getByRole('row', { name: new RegExp(管理员手机号) }).waitFor();
@@ -277,7 +290,7 @@ try {
   for (const 菜单 of ['操作审计', '异常规则']) {
     assert.equal(await 运营页面.getByRole('link', { name: 菜单, exact: true }).count(), 0, `平台运营不应看到${菜单}`);
   }
-  for (const 菜单 of ['平台工作台', '机构管理', '设备目录', '患者管理', '标签模板', '平台账号']) {
+  for (const 菜单 of ['平台工作台', '机构管理', '设备目录', '患者管理', '预设标签', '平台账号']) {
     await 运营页面.getByRole('link', { name: 菜单, exact: true }).waitFor();
   }
   await 运营页面.goto(`/tenants/${长机构编号}`);

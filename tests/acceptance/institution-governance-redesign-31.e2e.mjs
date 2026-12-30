@@ -366,7 +366,7 @@ try {
   await 管理员甲页面.getByRole('tab', { name: '启用', exact: true }).waitFor();
   await 管理员甲页面.getByRole('tab', { name: '停用', exact: true }).waitFor();
   await 管理员甲页面.getByLabel('关键词', { exact: true }).waitFor();
-  await 管理员甲页面.getByLabel('角色', { exact: true }).waitFor();
+  await 管理员甲页面.getByRole('combobox', { name: '角色', exact: true }).waitFor();
   await 管理员甲页面.getByLabel('创建日期', { exact: true }).waitFor();
   await 管理员甲页面.getByRole('button', { name: '下一页', exact: true }).waitFor();
   const 账号表格 = 管理员甲页面.getByRole('table', { name: '机构账号列表', exact: true });
@@ -380,6 +380,7 @@ try {
   await 创建对话框.waitFor({ state: 'detached' });
 
   await 管理员甲页面.getByRole('button', { name: '创建普通账号', exact: true }).click();
+  await 创建对话框.getByLabel('成员姓名', { exact: true }).fill('治理验收医师');
   await 创建对话框.getByLabel('账号手机号', { exact: true }).fill('13700031999');
   await 创建对话框.getByRole('button', { name: '确认创建', exact: true }).click();
   await 管理员甲页面.getByText(/普通账号创建成功/).waitFor();

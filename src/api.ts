@@ -158,17 +158,17 @@ export function 获取机构账号列表(筛选?: TenantAccountFilters) {
   return 请求<TenantAccountListResponse>(`/api/tenant/accounts${构造机构账号查询(筛选)}`);
 }
 
-export function 创建机构普通账号(mobile: string) {
+export function 创建机构普通账号(输入: { mobile: string; name: string }) {
   return 请求<TenantAccountResponse>('/api/tenant/accounts', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ mobile }),
+    body: JSON.stringify(输入),
   });
 }
 
 export function 更新机构账号(
   编号: number,
-  输入: Partial<{ mobile: string; status: AccountStatus; role: 'tenant_admin' | 'tenant_viewer' }>,
+  输入: Partial<{ mobile: string; name: string; status: AccountStatus; role: 'tenant_admin' | 'tenant_viewer' }>,
 ) {
   return 请求<TenantAccountResponse>(`/api/tenant/accounts/${编号}`, {
     method: 'PATCH',
@@ -286,6 +286,7 @@ export function 删除机构设备(编号: number) {
 
 function 构造患者查询(筛选: TenantPatientFilters = {}) {
   const 参数 = new URLSearchParams();
+  if (筛选.reportOnly) 参数.set('reportOnly', '1');
   if (筛选.name) 参数.set('name', 筛选.name);
   if (筛选.mobile) 参数.set('mobile', 筛选.mobile);
   if (筛选.mac) 参数.set('mac', 筛选.mac);
